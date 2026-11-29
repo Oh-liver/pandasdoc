@@ -1,0 +1,1096 @@
+<!-- ===== Reshaping and pivot tables ===== -->
+<section id="reshaping-and-pivot-tables" class="sekcia" hidden>
+
+<p>pandas provides methods for manipulating a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> to alter the
+representation of the data for further data processing or data summarization.</p>
+
+<ul>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.pivot.html#pandas.pivot" target="_blank" rel="noopener"><code>pivot()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.pivot_table.html#pandas.pivot_table" target="_blank" rel="noopener"><code>pivot_table()</code></a>: Group unique values within one or more discrete categories.</p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.stack.html#pandas.DataFrame.stack" target="_blank" rel="noopener"><code>stack()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.unstack.html#pandas.DataFrame.unstack" target="_blank" rel="noopener"><code>unstack()</code></a>: Pivot a column or row level to the opposite axis respectively.</p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.melt.html#pandas.melt" target="_blank" rel="noopener"><code>melt()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.wide_to_long.html#pandas.wide_to_long" target="_blank" rel="noopener"><code>wide_to_long()</code></a>: Unpivot a wide <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> to a long format.</p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.get_dummies.html#pandas.get_dummies" target="_blank" rel="noopener"><code>get_dummies()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.from_dummies.html#pandas.from_dummies" target="_blank" rel="noopener"><code>from_dummies()</code></a>: Conversions with indicator variables.</p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.explode.html#pandas.Series.explode" target="_blank" rel="noopener"><code>explode()</code></a>: Convert a column of list-like values to individual rows.</p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.crosstab.html#pandas.crosstab" target="_blank" rel="noopener"><code>crosstab()</code></a>: Calculate a cross-tabulation of multiple 1 dimensional factor arrays.</p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.cut.html#pandas.cut" target="_blank" rel="noopener"><code>cut()</code></a>: Transform continuous variables to discrete, categorical values</p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.factorize.html#pandas.factorize" target="_blank" rel="noopener"><code>factorize()</code></a>: Encode 1 dimensional variables into integer labels.</p>
+
+</li>
+</ul>
+
+<h2><a href="https://pandas.pydata.org/docs/reference/api/pandas.pivot.html#pandas.pivot" target="_blank" rel="noopener"><code>pivot()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.pivot_table.html#pandas.pivot_table" target="_blank" rel="noopener"><code>pivot_table()</code></a></h2>
+
+<p><img src="https://pandas.pydata.org/docs/_images/reshaping_pivot.png" alt="reshaping_pivot.png" style="max-width:100%;height:auto"></p>
+
+<h3><a href="https://pandas.pydata.org/docs/reference/api/pandas.pivot.html#pandas.pivot" target="_blank" rel="noopener"><code>pivot()</code></a></h3>
+
+<p>Data is often stored in so-called “stacked” or “record” format. In a “record” or “wide” format,
+typically there is one row for each subject. In the “stacked” or “long” format there are
+multiple rows for each subject where applicable.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>data = {
+   "value": range(12),
+   "variable": ["A"] * 3 + ["B"] * 3 + ["C"] * 3 + ["D"] * 3,
+   "date": pd.to_datetime(["2020-01-03", "2020-01-04", "2020-01-05"] * 4)
+}</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(data)</code></pre>
+</div>
+
+<p>To perform time series operations with each unique variable, a better
+representation would be where the <code>columns</code> are the unique variables and an
+<code>index</code> of dates identifies individual observations. To reshape the data into
+this form, we use the <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.pivot.html#pandas.DataFrame.pivot" target="_blank" rel="noopener"><code>DataFrame.pivot()</code></a> method (also implemented as a
+top level function <a href="https://pandas.pydata.org/docs/reference/api/pandas.pivot.html#pandas.pivot" target="_blank" rel="noopener"><code>pivot()</code></a>):</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pivoted = df.pivot(index="date", columns="variable", values="value")</code></pre>
+<pre class="code-in"><code>pivoted</code></pre>
+<pre class="code-out"><code>variable    A  B  C   D
+date
+2020-01-03  0  3  6   9
+2020-01-04  1  4  7  10
+2020-01-05  2  5  8  11</code></pre>
+</div>
+
+<p>If the <code>values</code> argument is omitted, and the input <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> has more than
+one column of values which are not used as column or index inputs to <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.pivot.html#pandas.DataFrame.pivot" target="_blank" rel="noopener"><code>pivot()</code></a>,
+then the resulting “pivoted” <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> will have <a href="#multiindex-advanced-indexing">hierarchical columns</a> whose topmost level indicates the respective value
+column:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df["value2"] = df["value"] * 2</code></pre>
+<pre class="code-in"><code>pivoted = df.pivot(index="date", columns="variable")</code></pre>
+<pre class="code-in"><code>pivoted</code></pre>
+<pre class="code-out"><code>           value           value2
+variable       A  B  C   D      A   B   C   D
+date
+2020-01-03     0  3  6   9      0   6  12  18
+2020-01-04     1  4  7  10      2   8  14  20
+2020-01-05     2  5  8  11      4  10  16  22</code></pre>
+</div>
+
+<p>You can then select subsets from the pivoted <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pivoted["value2"]</code></pre>
+<pre class="code-out"><code>variable    A   B   C   D
+date
+2020-01-03  0   6  12  18
+2020-01-04  2   8  14  20
+2020-01-05  4  10  16  22</code></pre>
+</div>
+
+<p>Note that this returns a view on the underlying data in the case where the data
+are homogeneously-typed.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.pivot.html#pandas.pivot" target="_blank" rel="noopener"><code>pivot()</code></a> can only handle unique rows specified by <code>index</code> and <code>columns</code>.
+If you data contains duplicates, use <a href="https://pandas.pydata.org/docs/reference/api/pandas.pivot_table.html#pandas.pivot_table" target="_blank" rel="noopener"><code>pivot_table()</code></a>.</p>
+
+</div>
+
+<h3><a href="https://pandas.pydata.org/docs/reference/api/pandas.pivot_table.html#pandas.pivot_table" target="_blank" rel="noopener"><code>pivot_table()</code></a></h3>
+
+<p>While <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.pivot.html#pandas.DataFrame.pivot" target="_blank" rel="noopener"><code>pivot()</code></a> provides general purpose pivoting with various
+data types, pandas also provides <a href="https://pandas.pydata.org/docs/reference/api/pandas.pivot_table.html#pandas.pivot_table" target="_blank" rel="noopener"><code>pivot_table()</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.pivot_table.html#pandas.DataFrame.pivot_table" target="_blank" rel="noopener"><code>pivot_table()</code></a>
+for pivoting with aggregation of numeric data.</p>
+
+<p>The function <a href="https://pandas.pydata.org/docs/reference/api/pandas.pivot_table.html#pandas.pivot_table" target="_blank" rel="noopener"><code>pivot_table()</code></a> can be used to create spreadsheet-style
+pivot tables. See the <a href="#cookbook">cookbook</a> for some advanced
+strategies.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import datetime</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(
+    {
+        "A": ["one", "one", "two", "three"] * 6,
+        "B": ["A", "B", "C"] * 8,
+        "C": ["foo", "foo", "foo", "bar", "bar", "bar"] * 4,
+        "D": np.random.randn(24),
+        "E": np.random.randn(24),
+        "F": [datetime.datetime(2013, i, 1) for i in range(1, 13)]
+        + [datetime.datetime(2013, i, 15) for i in range(1, 13)],
+    }
+)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>        A  B    C         D         E          F
+0     one  A  foo  0.469112  0.404705 2013-01-01
+1     one  B  foo -0.282863  0.577046 2013-02-01
+2     two  C  foo -1.509059 -1.715002 2013-03-01
+3   three  A  bar -1.135632 -1.039268 2013-04-01
+4     one  B  bar  1.212112 -0.370647 2013-05-01
+..    ... ..  ...       ...       ...        ...
+19  three  B  foo -1.087401 -0.472035 2013-08-15
+20    one  C  foo -0.673690 -0.013960 2013-09-15
+21    one  A  bar  0.113648 -0.362543 2013-10-15
+22    two  B  bar -1.478427 -0.006154 2013-11-15
+23  three  C  bar  0.524988 -0.923061 2013-12-15
+
+[24 rows x 6 columns]</code></pre>
+<pre class="code-in"><code>pd.pivot_table(df, values="D", index=["A", "B"], columns=["C"])</code></pre>
+<pre class="code-out"><code>C             bar       foo
+A     B
+one   A -0.995460  0.595334
+      B  0.393570 -0.494817
+      C  0.196903 -0.767769
+three A -0.431886       NaN
+      B       NaN -1.065818
+      C  0.798396       NaN
+two   A       NaN  0.197720
+      B -0.986678       NaN
+      C       NaN -1.274317</code></pre>
+<pre class="code-in"><code>pd.pivot_table(
+    df, values=["D", "E"],
+    index=["B"],
+    columns=["A", "C"],
+    aggfunc="sum",
+)</code></pre>
+<pre class="code-out"><code>          D                      ...         E
+A       one               three  ...     three      two
+C       bar       foo       bar  ...       foo      bar       foo
+B                                ...
+A -1.990921  1.190667 -0.863772  ...       NaN      NaN -1.067650
+B  0.787140 -0.989634       NaN  ...  0.372851  1.63741       NaN
+C  0.393806 -1.535539  1.596791  ...       NaN      NaN -3.491906
+
+[3 rows x 12 columns]</code></pre>
+<pre class="code-in"><code>pd.pivot_table(
+    df, values="E",
+    index=["B", "C"],
+    columns=["A"],
+    aggfunc=["sum", "mean"],
+)</code></pre>
+<pre class="code-out"><code>            sum                          mean
+A           one     three       two       one     three       two
+B C
+A bar -0.471593 -2.008182       NaN -0.235796 -1.004091       NaN
+  foo  0.761726       NaN -1.067650  0.380863       NaN -0.533825
+B bar -1.665170       NaN  1.637410 -0.832585       NaN  0.818705
+  foo -0.097554  0.372851       NaN -0.048777  0.186425       NaN
+C bar -0.744154 -2.392449       NaN -0.372077 -1.196224       NaN
+  foo  1.061810       NaN -3.491906  0.530905       NaN -1.745953</code></pre>
+</div>
+
+<p>The result is a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> potentially having a <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.html#pandas.MultiIndex" target="_blank" rel="noopener"><code>MultiIndex</code></a> on the
+index or column. If the <code>values</code> column name is not given, the pivot table
+will include all of the data in an additional level of hierarchy in the columns:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.pivot_table(df[["A", "B", "C", "D", "E"]], index=["A", "B"], columns=["C"])</code></pre>
+<pre class="code-out"><code>                D                   E
+C             bar       foo       bar       foo
+A     B
+one   A -0.995460  0.595334 -0.235796  0.380863
+      B  0.393570 -0.494817 -0.832585 -0.048777
+      C  0.196903 -0.767769 -0.372077  0.530905
+three A -0.431886       NaN -1.004091       NaN
+      B       NaN -1.065818       NaN  0.186425
+      C  0.798396       NaN -1.196224       NaN
+two   A       NaN  0.197720       NaN -0.533825
+      B -0.986678       NaN  0.818705       NaN
+      C       NaN -1.274317       NaN -1.745953</code></pre>
+</div>
+
+<p>Also, you can use <a href="https://pandas.pydata.org/docs/reference/api/pandas.Grouper.html#pandas.Grouper" target="_blank" rel="noopener"><code>Grouper</code></a> for <code>index</code> and <code>columns</code> keywords. For detail of <a href="https://pandas.pydata.org/docs/reference/api/pandas.Grouper.html#pandas.Grouper" target="_blank" rel="noopener"><code>Grouper</code></a>, see <a href="#group-by-split-apply-combine">Grouping with a Grouper specification</a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.pivot_table(df, values="D", index=pd.Grouper(freq="ME", key="F"), columns="C")</code></pre>
+<pre class="code-out"><code>C                bar       foo
+F
+2013-01-31       NaN  0.595334
+2013-02-28       NaN -0.494817
+2013-03-31       NaN -1.274317
+2013-04-30 -0.431886       NaN
+2013-05-31  0.393570       NaN
+2013-06-30  0.196903       NaN
+2013-07-31       NaN  0.197720
+2013-08-31       NaN -1.065818
+2013-09-30       NaN -0.767769
+2013-10-31 -0.995460       NaN
+2013-11-30 -0.986678       NaN
+2013-12-31  0.798396       NaN</code></pre>
+</div>
+
+<h4>Adding margins</h4>
+
+<p>Passing <code>margins=True</code> to <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.pivot_table.html#pandas.DataFrame.pivot_table" target="_blank" rel="noopener"><code>pivot_table()</code></a> will add a row and column with an
+<code>All</code> label with partial group aggregates across the categories on the
+rows and columns:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>table = df.pivot_table(
+    index=["A", "B"],
+    columns="C",
+    values=["D", "E"],
+    margins=True,
+    aggfunc="std"
+)</code></pre>
+<pre class="code-in"><code>table</code></pre>
+<pre class="code-out"><code>                D                             E
+C             bar       foo       All       bar       foo       All
+A     B
+one   A  1.568517  0.178504  1.293926  0.179247  0.033718  0.371275
+      B  1.157593  0.299748  0.860059  0.653280  0.885047  0.779837
+      C  0.523425  0.133049  0.638297  1.111310  0.770555  0.938819
+three A  0.995247       NaN  0.995247  0.049748       NaN  0.049748
+      B       NaN  0.030522  0.030522       NaN  0.931203  0.931203
+      C  0.386657       NaN  0.386657  0.386312       NaN  0.386312
+two   A       NaN  0.111032  0.111032       NaN  1.146201  1.146201
+      B  0.695438       NaN  0.695438  1.166526       NaN  1.166526
+      C       NaN  0.331975  0.331975       NaN  0.043771  0.043771
+All      1.014073  0.713941  0.871016  0.881376  0.984017  0.923568</code></pre>
+</div>
+
+<p>Additionally, you can call <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.stack.html#pandas.DataFrame.stack" target="_blank" rel="noopener"><code>DataFrame.stack()</code></a> to display a pivoted DataFrame
+as having a multi-level index:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>table.stack()</code></pre>
+<pre class="code-out"><code>                  D         E
+A   B C
+one A bar  1.568517  0.179247
+      foo  0.178504  0.033718
+      All  1.293926  0.371275
+    B bar  1.157593  0.653280
+      foo  0.299748  0.885047
+...             ...       ...
+two C foo  0.331975  0.043771
+      All  0.331975  0.043771
+All   bar  1.014073  0.881376
+      foo  0.713941  0.984017
+      All  0.871016  0.923568
+
+[30 rows x 2 columns]</code></pre>
+</div>
+
+<h2><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.stack.html#pandas.DataFrame.stack" target="_blank" rel="noopener"><code>stack()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.unstack.html#pandas.DataFrame.unstack" target="_blank" rel="noopener"><code>unstack()</code></a></h2>
+
+<p><img src="https://pandas.pydata.org/docs/_images/reshaping_stack.png" alt="reshaping_stack.png" style="max-width:100%;height:auto"></p>
+
+<p>Closely related to the <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.pivot.html#pandas.DataFrame.pivot" target="_blank" rel="noopener"><code>pivot()</code></a> method are the related
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.stack.html#pandas.DataFrame.stack" target="_blank" rel="noopener"><code>stack()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.unstack.html#pandas.DataFrame.unstack" target="_blank" rel="noopener"><code>unstack()</code></a> methods available on
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>. These methods are designed to work together with
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.html#pandas.MultiIndex" target="_blank" rel="noopener"><code>MultiIndex</code></a> objects (see the section on <a href="#multiindex-advanced-indexing">hierarchical indexing</a>).</p>
+
+<ul>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.stack.html#pandas.DataFrame.stack" target="_blank" rel="noopener"><code>stack()</code></a>: “pivot” a level of the (possibly hierarchical) column labels,
+returning a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> with an index with a new inner-most level of row
+labels.</p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.unstack.html#pandas.DataFrame.unstack" target="_blank" rel="noopener"><code>unstack()</code></a>: (inverse operation of <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.stack.html#pandas.DataFrame.stack" target="_blank" rel="noopener"><code>stack()</code></a>) “pivot” a level of the
+(possibly hierarchical) row index to the column axis, producing a reshaped
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> with a new inner-most level of column labels.</p>
+
+</li>
+</ul>
+
+<p><img src="https://pandas.pydata.org/docs/_images/reshaping_unstack.png" alt="reshaping_unstack.png" style="max-width:100%;height:auto"></p>
+
+<div class="code-block">
+<pre class="code-in"><code>tuples = [
+   ["bar", "bar", "baz", "baz", "foo", "foo", "qux", "qux"],
+   ["one", "two", "one", "two", "one", "two", "one", "two"],
+]</code></pre>
+<pre class="code-in"><code>index = pd.MultiIndex.from_arrays(tuples, names=["first", "second"])</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(8, 2), index=index, columns=["A", "B"])</code></pre>
+<pre class="code-in"><code>df2 = df[:4]</code></pre>
+<pre class="code-in"><code>df2</code></pre>
+<pre class="code-out"><code>                     A         B
+first second
+bar   one     0.895717  0.805244
+      two    -1.206412  2.565646
+baz   one     1.431256  1.340309
+      two    -1.170299 -0.226169</code></pre>
+</div>
+
+<p>The <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.stack.html#pandas.DataFrame.stack" target="_blank" rel="noopener"><code>stack()</code></a> function “compresses” a level in the <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> columns to
+produce either:</p>
+
+<ul>
+<li><p>A <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a>, in the case of a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Index.html#pandas.Index" target="_blank" rel="noopener"><code>Index</code></a> in the columns.</p>
+
+</li>
+<li><p>A <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>, in the case of a <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.html#pandas.MultiIndex" target="_blank" rel="noopener"><code>MultiIndex</code></a> in the columns.</p>
+
+</li>
+</ul>
+
+<p>If the columns have a <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.html#pandas.MultiIndex" target="_blank" rel="noopener"><code>MultiIndex</code></a>, you can choose which level to stack. The
+stacked level becomes the new lowest level in a <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.html#pandas.MultiIndex" target="_blank" rel="noopener"><code>MultiIndex</code></a> on the columns:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>stacked = df2.stack()</code></pre>
+<pre class="code-in"><code>stacked</code></pre>
+<pre class="code-out"><code>first  second
+bar    one     A    0.895717
+               B    0.805244
+       two     A   -1.206412
+               B    2.565646
+baz    one     A    1.431256
+               B    1.340309
+       two     A   -1.170299
+               B   -0.226169
+dtype: float64</code></pre>
+</div>
+
+<p>With a “stacked” <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> (having a <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.html#pandas.MultiIndex" target="_blank" rel="noopener"><code>MultiIndex</code></a> as the
+<code>index</code>), the inverse operation of <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.stack.html#pandas.DataFrame.stack" target="_blank" rel="noopener"><code>stack()</code></a> is <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.unstack.html#pandas.DataFrame.unstack" target="_blank" rel="noopener"><code>unstack()</code></a>, which by default
+unstacks the <strong>last level</strong>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>stacked.unstack()</code></pre>
+<pre class="code-out"><code>                     A         B
+first second
+bar   one     0.895717  0.805244
+      two    -1.206412  2.565646
+baz   one     1.431256  1.340309
+      two    -1.170299 -0.226169</code></pre>
+<pre class="code-in"><code>stacked.unstack(1)</code></pre>
+<pre class="code-out"><code>second        one       two
+first
+bar   A  0.895717 -1.206412
+      B  0.805244  2.565646
+baz   A  1.431256 -1.170299
+      B  1.340309 -0.226169</code></pre>
+<pre class="code-in"><code>stacked.unstack(0)</code></pre>
+<pre class="code-out"><code>first          bar       baz
+second
+one    A  0.895717  1.431256
+       B  0.805244  1.340309
+two    A -1.206412 -1.170299
+       B  2.565646 -0.226169</code></pre>
+</div>
+
+<p><img src="https://pandas.pydata.org/docs/_images/reshaping_unstack_1.png" alt="reshaping_unstack_1.png" style="max-width:100%;height:auto"></p>
+
+<p>If the indexes have names, you can use the level names instead of specifying
+the level numbers:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>stacked.unstack("second")</code></pre>
+<pre class="code-out"><code>second        one       two
+first
+bar   A  0.895717 -1.206412
+      B  0.805244  2.565646
+baz   A  1.431256 -1.170299
+      B  1.340309 -0.226169</code></pre>
+</div>
+
+<p><img src="https://pandas.pydata.org/docs/_images/reshaping_unstack_0.png" alt="reshaping_unstack_0.png" style="max-width:100%;height:auto"></p>
+
+<p>Notice that the <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.stack.html#pandas.DataFrame.stack" target="_blank" rel="noopener"><code>stack()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.unstack.html#pandas.DataFrame.unstack" target="_blank" rel="noopener"><code>unstack()</code></a> methods implicitly sort the index
+levels involved. Hence a call to <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.stack.html#pandas.DataFrame.stack" target="_blank" rel="noopener"><code>stack()</code></a> and then <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.unstack.html#pandas.DataFrame.unstack" target="_blank" rel="noopener"><code>unstack()</code></a>, or vice versa,
+will result in a <strong>sorted</strong> copy of the original <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>index = pd.MultiIndex.from_product([[2, 1], ["a", "b"]])</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(4), index=index, columns=["A"])</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>            A
+2 a -1.413681
+  b  1.607920
+1 a  1.024180
+  b  0.569605</code></pre>
+<pre class="code-in"><code>all(df.unstack().stack() == df.sort_index())</code></pre>
+<pre class="code-out"><code>True</code></pre>
+</div>
+
+<h3>Multiple levels</h3>
+
+<p>You may also stack or unstack more than one level at a time by passing a list
+of levels, in which case the end result is as if each level in the list were
+processed individually.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>columns = pd.MultiIndex.from_tuples(
+    [
+        ("A", "cat", "long"),
+        ("B", "cat", "long"),
+        ("A", "dog", "short"),
+        ("B", "dog", "short"),
+    ],
+    names=["exp", "animal", "hair_length"],
+)</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(4, 4), columns=columns)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>exp                 A         B         A         B
+animal            cat       cat       dog       dog
+hair_length      long      long     short     short
+0            0.875906 -2.211372  0.974466 -2.006747
+1           -0.410001 -0.078638  0.545952 -1.219217
+2           -1.226825  0.769804 -1.281247 -0.727707
+3           -0.121306 -0.097883  0.695775  0.341734</code></pre>
+<pre class="code-in"><code>df.stack(level=["animal", "hair_length"])</code></pre>
+<pre class="code-out"><code>exp                          A         B
+  animal hair_length
+0 cat    long         0.875906 -2.211372
+  dog    short        0.974466 -2.006747
+1 cat    long        -0.410001 -0.078638
+  dog    short        0.545952 -1.219217
+2 cat    long        -1.226825  0.769804
+  dog    short       -1.281247 -0.727707
+3 cat    long        -0.121306 -0.097883
+  dog    short        0.695775  0.341734</code></pre>
+</div>
+
+<p>The list of levels can contain either level names or level numbers but
+not a mixture of the two.</p>
+
+<div class="code-block">
+<pre class="code-out"><code># df.stack(level=['animal', 'hair_length'])
+# from above is equivalent to:</code></pre>
+<pre class="code-in"><code>df.stack(level=[1, 2])</code></pre>
+<pre class="code-out"><code>exp                          A         B
+  animal hair_length
+0 cat    long         0.875906 -2.211372
+  dog    short        0.974466 -2.006747
+1 cat    long        -0.410001 -0.078638
+  dog    short        0.545952 -1.219217
+2 cat    long        -1.226825  0.769804
+  dog    short       -1.281247 -0.727707
+3 cat    long        -0.121306 -0.097883
+  dog    short        0.695775  0.341734</code></pre>
+</div>
+
+<h3>Missing data</h3>
+
+<p>Unstacking can result in missing values if subgroups do not have the same
+set of labels. By default, missing values will be replaced with the default
+fill value for that data type.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>columns = pd.MultiIndex.from_tuples(
+    [
+        ("A", "cat"),
+        ("B", "dog"),
+        ("B", "cat"),
+        ("A", "dog"),
+    ],
+    names=["exp", "animal"],
+)</code></pre>
+<pre class="code-in"><code>index = pd.MultiIndex.from_product(
+    [("bar", "baz", "foo", "qux"), ("one", "two")], names=["first", "second"]
+)</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(8, 4), index=index, columns=columns)</code></pre>
+<pre class="code-in"><code>df3 = df.iloc[[0, 1, 4, 7], [1, 2]]</code></pre>
+<pre class="code-in"><code>df3</code></pre>
+<pre class="code-out"><code>exp                  B
+animal             dog       cat
+first second
+bar   one    -1.110336 -0.619976
+      two     0.687738  0.176444
+foo   one     1.314232  0.690579
+qux   two     0.380396  0.084844</code></pre>
+<pre class="code-in"><code>df3.unstack()</code></pre>
+<pre class="code-out"><code>exp            B
+animal       dog                 cat
+second       one       two       one       two
+first
+bar    -1.110336  0.687738 -0.619976  0.176444
+foo     1.314232       NaN  0.690579       NaN
+qux          NaN  0.380396       NaN  0.084844</code></pre>
+</div>
+
+<p>The missing value can be filled with a specific value with the <code>fill_value</code> argument.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df3.unstack(fill_value=-1e9)</code></pre>
+<pre class="code-out"><code>exp                B
+animal           dog                         cat
+second           one           two           one           two
+first
+bar    -1.110336e+00  6.877384e-01 -6.199759e-01  1.764443e-01
+foo     1.314232e+00 -1.000000e+09  6.905793e-01 -1.000000e+09
+qux    -1.000000e+09  3.803956e-01 -1.000000e+09  8.484421e-02</code></pre>
+</div>
+
+<h2><a href="https://pandas.pydata.org/docs/reference/api/pandas.melt.html#pandas.melt" target="_blank" rel="noopener"><code>melt()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.wide_to_long.html#pandas.wide_to_long" target="_blank" rel="noopener"><code>wide_to_long()</code></a></h2>
+
+<p><img src="https://pandas.pydata.org/docs/_images/reshaping_melt.png" alt="reshaping_melt.png" style="max-width:100%;height:auto"></p>
+
+<p>The top-level <a href="https://pandas.pydata.org/docs/reference/api/pandas.melt.html#pandas.melt" target="_blank" rel="noopener"><code>melt()</code></a> function and the corresponding <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.melt.html#pandas.DataFrame.melt" target="_blank" rel="noopener"><code>DataFrame.melt()</code></a>
+are useful to reshape a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> into a format where one or more columns
+are <em>identifier variables</em>, while all other columns, considered <em>measured
+variables</em>, are “unpivoted” to the row axis, leaving just two non-identifier
+columns, “variable” and “value”. The names of those columns can be customized
+by supplying the <code>var_name</code> and <code>value_name</code> parameters.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>cheese = pd.DataFrame(
+    {
+        "first": ["John", "Mary"],
+        "last": ["Doe", "Bo"],
+        "height": [5.5, 6.0],
+        "weight": [130, 150],
+    }
+)</code></pre>
+<pre class="code-in"><code>cheese</code></pre>
+<pre class="code-out"><code>  first last  height  weight
+0  John  Doe     5.5     130
+1  Mary   Bo     6.0     150</code></pre>
+<pre class="code-in"><code>cheese.melt(id_vars=["first", "last"])</code></pre>
+<pre class="code-out"><code>  first last variable  value
+0  John  Doe   height    5.5
+1  Mary   Bo   height    6.0
+2  John  Doe   weight  130.0
+3  Mary   Bo   weight  150.0</code></pre>
+<pre class="code-in"><code>cheese.melt(id_vars=["first", "last"], var_name="quantity")</code></pre>
+<pre class="code-out"><code>  first last quantity  value
+0  John  Doe   height    5.5
+1  Mary   Bo   height    6.0
+2  John  Doe   weight  130.0
+3  Mary   Bo   weight  150.0</code></pre>
+</div>
+
+<p>When transforming a DataFrame using <a href="https://pandas.pydata.org/docs/reference/api/pandas.melt.html#pandas.melt" target="_blank" rel="noopener"><code>melt()</code></a>, the index will be ignored.
+The original index values can be kept by setting the <code>ignore_index</code> parameter to <code>False</code> (default is <code>True</code>).
+<code>ignore_index=False</code> will however duplicate index values.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>index = pd.MultiIndex.from_tuples([("person", "A"), ("person", "B")])</code></pre>
+<pre class="code-in"><code>cheese = pd.DataFrame(
+    {
+        "first": ["John", "Mary"],
+        "last": ["Doe", "Bo"],
+        "height": [5.5, 6.0],
+        "weight": [130, 150],
+    },
+    index=index,
+)</code></pre>
+<pre class="code-in"><code>cheese</code></pre>
+<pre class="code-out"><code>         first last  height  weight
+person A  John  Doe     5.5     130
+       B  Mary   Bo     6.0     150</code></pre>
+<pre class="code-in"><code>cheese.melt(id_vars=["first", "last"])</code></pre>
+<pre class="code-out"><code>  first last variable  value
+0  John  Doe   height    5.5
+1  Mary   Bo   height    6.0
+2  John  Doe   weight  130.0
+3  Mary   Bo   weight  150.0</code></pre>
+<pre class="code-in"><code>cheese.melt(id_vars=["first", "last"], ignore_index=False)</code></pre>
+<pre class="code-out"><code>         first last variable  value
+person A  John  Doe   height    5.5
+       B  Mary   Bo   height    6.0
+       A  John  Doe   weight  130.0
+       B  Mary   Bo   weight  150.0</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.wide_to_long.html#pandas.wide_to_long" target="_blank" rel="noopener"><code>wide_to_long()</code></a> is similar to <a href="https://pandas.pydata.org/docs/reference/api/pandas.melt.html#pandas.melt" target="_blank" rel="noopener"><code>melt()</code></a> with more customization for
+column matching.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dft = pd.DataFrame(
+    {
+        "A1970": {0: "a", 1: "b", 2: "c"},
+        "A1980": {0: "d", 1: "e", 2: "f"},
+        "B1970": {0: 2.5, 1: 1.2, 2: 0.7},
+        "B1980": {0: 3.2, 1: 1.3, 2: 0.1},
+        "X": dict(zip(range(3), np.random.randn(3))),
+    }
+)</code></pre>
+<pre class="code-in"><code>dft["id"] = dft.index</code></pre>
+<pre class="code-in"><code>dft</code></pre>
+<pre class="code-out"><code>  A1970 A1980  B1970  B1980         X  id
+0     a     d    2.5    3.2  1.519970   0
+1     b     e    1.2    1.3 -0.493662   1
+2     c     f    0.7    0.1  0.600178   2</code></pre>
+<pre class="code-in"><code>pd.wide_to_long(dft, ["A", "B"], i="id", j="year")</code></pre>
+<pre class="code-out"><code>                X  A    B
+id year
+0  1970  1.519970  a  2.5
+1  1970 -0.493662  b  1.2
+2  1970  0.600178  c  0.7
+0  1980  1.519970  d  3.2
+1  1980 -0.493662  e  1.3
+2  1980  0.600178  f  0.1</code></pre>
+</div>
+
+<h2><a href="https://pandas.pydata.org/docs/reference/api/pandas.get_dummies.html#pandas.get_dummies" target="_blank" rel="noopener"><code>get_dummies()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.from_dummies.html#pandas.from_dummies" target="_blank" rel="noopener"><code>from_dummies()</code></a></h2>
+
+<p>To convert categorical variables of a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> into a “dummy” or “indicator”,
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.get_dummies.html#pandas.get_dummies" target="_blank" rel="noopener"><code>get_dummies()</code></a> creates a new <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> with columns of the unique
+variables and the values representing the presence of those variables per row.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"key": list("bbacab"), "data1": range(6)})</code></pre>
+<pre class="code-in"><code>pd.get_dummies(df["key"])</code></pre>
+<pre class="code-out"><code>       a      b      c
+0  False   True  False
+1  False   True  False
+2   True  False  False
+3  False  False   True
+4   True  False  False
+5  False   True  False</code></pre>
+<pre class="code-in"><code>df["key"].str.get_dummies()</code></pre>
+<pre class="code-out"><code>   a  b  c
+0  0  1  0
+1  0  1  0
+2  1  0  0
+3  0  0  1
+4  1  0  0
+5  0  1  0</code></pre>
+</div>
+
+<p><code>prefix</code> adds a prefix to the column names which is useful for merging the result
+with the original <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dummies = pd.get_dummies(df["key"], prefix="key")</code></pre>
+<pre class="code-in"><code>dummies</code></pre>
+<pre class="code-out"><code>   key_a  key_b  key_c
+0  False   True  False
+1  False   True  False
+2   True  False  False
+3  False  False   True
+4   True  False  False
+5  False   True  False</code></pre>
+<pre class="code-in"><code>df[["data1"]].join(dummies)</code></pre>
+<pre class="code-out"><code>   data1  key_a  key_b  key_c
+0      0  False   True  False
+1      1  False   True  False
+2      2   True  False  False
+3      3  False  False   True
+4      4   True  False  False
+5      5  False   True  False</code></pre>
+</div>
+
+<p>This function is often used along with discretization functions like <a href="https://pandas.pydata.org/docs/reference/api/pandas.cut.html#pandas.cut" target="_blank" rel="noopener"><code>cut()</code></a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>values = np.random.randn(10)</code></pre>
+<pre class="code-in"><code>values</code></pre>
+<pre class="code-out"><code>array([ 0.2742,  0.1329, -0.0237,  2.4102,  1.4505,  0.2061, -0.2519,
+       -2.2136,  1.0633,  1.2661])</code></pre>
+<pre class="code-in"><code>bins = [0, 0.2, 0.4, 0.6, 0.8, 1]</code></pre>
+<pre class="code-in"><code>pd.get_dummies(pd.cut(values, bins))</code></pre>
+<pre class="code-out"><code>   (0.0, 0.2]  (0.2, 0.4]  (0.4, 0.6]  (0.6, 0.8]  (0.8, 1.0]
+0       False        True       False       False       False
+1        True       False       False       False       False
+2       False       False       False       False       False
+3       False       False       False       False       False
+4       False       False       False       False       False
+5       False        True       False       False       False
+6       False       False       False       False       False
+7       False       False       False       False       False
+8       False       False       False       False       False
+9       False       False       False       False       False</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.get_dummies.html#pandas.get_dummies" target="_blank" rel="noopener"><code>get_dummies()</code></a> also accepts a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>. By default, <code>object</code>, <code>string</code>,
+or <code>categorical</code> type columns are encoded as dummy variables with other columns unaltered.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"A": ["a", "b", "a"], "B": ["c", "c", "b"], "C": [1, 2, 3]})</code></pre>
+<pre class="code-in"><code>pd.get_dummies(df)</code></pre>
+<pre class="code-out"><code>   C    A_a    A_b    B_b    B_c
+0  1   True  False  False   True
+1  2  False   True  False   True
+2  3   True  False   True  False</code></pre>
+</div>
+
+<p>Specifying the <code>columns</code> keyword will encode a column of any type.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.get_dummies(df, columns=["A"])</code></pre>
+<pre class="code-out"><code>   B  C    A_a    A_b
+0  c  1   True  False
+1  c  2  False   True
+2  b  3   True  False</code></pre>
+</div>
+
+<p>As with the <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> version, you can pass values for the <code>prefix</code> and
+<code>prefix_sep</code>. By default the column name is used as the prefix and <code>_</code> as
+the prefix separator. You can specify <code>prefix</code> and <code>prefix_sep</code> in 3 ways:</p>
+
+<ul>
+<li><p>string: Use the same value for <code>prefix</code> or <code>prefix_sep</code> for each column
+to be encoded.</p>
+
+</li>
+<li><p>list: Must be the same length as the number of columns being encoded.</p>
+
+</li>
+<li><p>dict: Mapping column name to prefix.</p>
+
+</li>
+</ul>
+
+<div class="code-block">
+<pre class="code-in"><code>simple = pd.get_dummies(df, prefix="new_prefix")</code></pre>
+<pre class="code-in"><code>simple</code></pre>
+<pre class="code-out"><code>   C  new_prefix_a  new_prefix_b  new_prefix_b  new_prefix_c
+0  1          True         False         False          True
+1  2         False          True         False          True
+2  3          True         False          True         False</code></pre>
+<pre class="code-in"><code>from_list = pd.get_dummies(df, prefix=["from_A", "from_B"])</code></pre>
+<pre class="code-in"><code>from_list</code></pre>
+<pre class="code-out"><code>   C  from_A_a  from_A_b  from_B_b  from_B_c
+0  1      True     False     False      True
+1  2     False      True     False      True
+2  3      True     False      True     False</code></pre>
+<pre class="code-in"><code>from_dict = pd.get_dummies(df, prefix={"B": "from_B", "A": "from_A"})</code></pre>
+<pre class="code-in"><code>from_dict</code></pre>
+<pre class="code-out"><code>   C  from_A_a  from_A_b  from_B_b  from_B_c
+0  1      True     False     False      True
+1  2     False      True     False      True
+2  3      True     False      True     False</code></pre>
+</div>
+
+<p>To avoid collinearity when feeding the result to statistical models,
+specify <code>drop_first=True</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(list("abcaa"))</code></pre>
+<pre class="code-in"><code>pd.get_dummies(s)</code></pre>
+<pre class="code-out"><code>       a      b      c
+0   True  False  False
+1  False   True  False
+2  False  False   True
+3   True  False  False
+4   True  False  False</code></pre>
+<pre class="code-in"><code>pd.get_dummies(s, drop_first=True)</code></pre>
+<pre class="code-out"><code>       b      c
+0  False  False
+1   True  False
+2  False   True
+3  False  False
+4  False  False</code></pre>
+</div>
+
+<p>When a column contains only one level, it will be omitted in the result.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"A": list("aaaaa"), "B": list("ababc")})</code></pre>
+<pre class="code-in"><code>pd.get_dummies(df)</code></pre>
+<pre class="code-out"><code>    A_a    B_a    B_b    B_c
+0  True   True  False  False
+1  True  False   True  False
+2  True   True  False  False
+3  True  False   True  False
+4  True  False  False   True</code></pre>
+<pre class="code-in"><code>pd.get_dummies(df, drop_first=True)</code></pre>
+<pre class="code-out"><code>     B_b    B_c
+0  False  False
+1   True  False
+2  False  False
+3   True  False
+4  False   True</code></pre>
+</div>
+
+<p>The values can be cast to a different type using the <code>dtype</code> argument.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"A": list("abc"), "B": [1.1, 2.2, 3.3]})</code></pre>
+<pre class="code-in"><code>pd.get_dummies(df, dtype=np.float32).dtypes</code></pre>
+<pre class="code-out"><code>B      float64
+A_a    float32
+A_b    float32
+A_c    float32
+dtype: object</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.from_dummies.html#pandas.from_dummies" target="_blank" rel="noopener"><code>from_dummies()</code></a> converts the output of <a href="https://pandas.pydata.org/docs/reference/api/pandas.get_dummies.html#pandas.get_dummies" target="_blank" rel="noopener"><code>get_dummies()</code></a> back into
+a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> of categorical values from indicator values.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"prefix_a": [0, 1, 0], "prefix_b": [1, 0, 1]})</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   prefix_a  prefix_b
+0         0         1
+1         1         0
+2         0         1</code></pre>
+<pre class="code-in"><code>pd.from_dummies(df, sep="_")</code></pre>
+<pre class="code-out"><code>  prefix
+0      b
+1      a
+2      b</code></pre>
+</div>
+
+<p>Dummy coded data only requires <code>k - 1</code> categories to be included, in this case
+the last category is the default category. The default category can be modified with
+<code>default_category</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"prefix_a": [0, 1, 0]})</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   prefix_a
+0         0
+1         1
+2         0</code></pre>
+<pre class="code-in"><code>pd.from_dummies(df, sep="_", default_category="b")</code></pre>
+<pre class="code-out"><code>  prefix
+0      b
+1      a
+2      b</code></pre>
+</div>
+
+<h2><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.explode.html#pandas.Series.explode" target="_blank" rel="noopener"><code>explode()</code></a></h2>
+
+<p>For a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> column with nested, list-like values, <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.explode.html#pandas.Series.explode" target="_blank" rel="noopener"><code>explode()</code></a> will transform
+each list-like value to a separate row. The resulting <a href="https://pandas.pydata.org/docs/reference/api/pandas.Index.html#pandas.Index" target="_blank" rel="noopener"><code>Index</code></a> will be duplicated corresponding
+to the index label from the original row:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>keys = ["panda1", "panda2", "panda3"]</code></pre>
+<pre class="code-in"><code>values = [["eats", "shoots"], ["shoots", "leaves"], ["eats", "leaves"]]</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame({"keys": keys, "values": values})</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>     keys            values
+0  panda1    [eats, shoots]
+1  panda2  [shoots, leaves]
+2  panda3    [eats, leaves]</code></pre>
+<pre class="code-in"><code>df["values"].explode()</code></pre>
+<pre class="code-out"><code>0      eats
+0    shoots
+1    shoots
+1    leaves
+2      eats
+2    leaves
+Name: values, dtype: str</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.explode.html#pandas.DataFrame.explode" target="_blank" rel="noopener"><code>DataFrame.explode</code></a> can also explode the column in the <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.explode("values")</code></pre>
+<pre class="code-out"><code>     keys  values
+0  panda1    eats
+0  panda1  shoots
+1  panda2  shoots
+1  panda2  leaves
+2  panda3    eats
+2  panda3  leaves</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.explode.html#pandas.Series.explode" target="_blank" rel="noopener"><code>Series.explode()</code></a> will replace empty lists with a missing value indicator and preserve scalar entries.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series([[1, 2, 3], "foo", [], ["a", "b"]])</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    [1, 2, 3]
+1          foo
+2           []
+3       [a, b]
+dtype: object</code></pre>
+<pre class="code-in"><code>s.explode()</code></pre>
+<pre class="code-out"><code>0      1
+0      2
+0      3
+1    foo
+2    NaN
+3      a
+3      b
+dtype: object</code></pre>
+</div>
+
+<p>A comma-separated string value can be split into individual values in a list and then exploded to a new row.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame([{"var1": "a,b,c", "var2": 1}, {"var1": "d,e,f", "var2": 2}])</code></pre>
+<pre class="code-in"><code>df.assign(var1=df.var1.str.split(",")).explode("var1")</code></pre>
+<pre class="code-out"><code>  var1  var2
+0    a     1
+0    b     1
+0    c     1
+1    d     2
+1    e     2
+1    f     2</code></pre>
+</div>
+
+<h2><a href="https://pandas.pydata.org/docs/reference/api/pandas.crosstab.html#pandas.crosstab" target="_blank" rel="noopener"><code>crosstab()</code></a></h2>
+
+<p>Use <a href="https://pandas.pydata.org/docs/reference/api/pandas.crosstab.html#pandas.crosstab" target="_blank" rel="noopener"><code>crosstab()</code></a> to compute a cross-tabulation of two (or more)
+factors. By default <a href="https://pandas.pydata.org/docs/reference/api/pandas.crosstab.html#pandas.crosstab" target="_blank" rel="noopener"><code>crosstab()</code></a> computes a frequency table of the factors
+unless an array of values and an aggregation function are passed.</p>
+
+<p>Any <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> passed will have their name attributes used unless row or column
+names for the cross-tabulation are specified</p>
+
+<div class="code-block">
+<pre class="code-in"><code>a = np.array(["foo", "foo", "bar", "bar", "foo", "foo"], dtype=object)</code></pre>
+<pre class="code-in"><code>b = np.array(["one", "one", "two", "one", "two", "one"], dtype=object)</code></pre>
+<pre class="code-in"><code>c = np.array(["dull", "dull", "shiny", "dull", "dull", "shiny"], dtype=object)</code></pre>
+<pre class="code-in"><code>pd.crosstab(a, [b, c], rownames=["a"], colnames=["b", "c"])</code></pre>
+<pre class="code-out"><code>b    one        two
+c   dull shiny dull shiny
+a
+bar    1     0    0     1
+foo    2     1    1     0</code></pre>
+</div>
+
+<p>If <a href="https://pandas.pydata.org/docs/reference/api/pandas.crosstab.html#pandas.crosstab" target="_blank" rel="noopener"><code>crosstab()</code></a> receives only two <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a>, it will provide a frequency table.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    {"A": [1, 2, 2, 2, 2], "B": [3, 3, 4, 4, 4], "C": [1, 1, np.nan, 1, 1]}
+)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   A  B    C
+0  1  3  1.0
+1  2  3  1.0
+2  2  4  NaN
+3  2  4  1.0
+4  2  4  1.0</code></pre>
+<pre class="code-in"><code>pd.crosstab(df["A"], df["B"])</code></pre>
+<pre class="code-out"><code>B  3  4
+A
+1  1  0
+2  1  3</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.crosstab.html#pandas.crosstab" target="_blank" rel="noopener"><code>crosstab()</code></a> can also summarize to <a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.html#pandas.Categorical" target="_blank" rel="noopener"><code>Categorical</code></a> data.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>foo = pd.Categorical(["a", "b"], categories=["a", "b", "c"])</code></pre>
+<pre class="code-in"><code>bar = pd.Categorical(["d", "e"], categories=["d", "e", "f"])</code></pre>
+<pre class="code-in"><code>pd.crosstab(foo, bar)</code></pre>
+<pre class="code-out"><code>col_0  d  e
+row_0
+a      1  0
+b      0  1</code></pre>
+</div>
+
+<p>For <a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.html#pandas.Categorical" target="_blank" rel="noopener"><code>Categorical</code></a> data, to include <strong>all</strong> of data categories even if the actual data does
+not contain any instances of a particular category, use <code>dropna=False</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.crosstab(foo, bar, dropna=False)</code></pre>
+<pre class="code-out"><code>col_0  d  e  f
+row_0
+a      1  0  0
+b      0  1  0
+c      0  0  0</code></pre>
+</div>
+
+<h3>Normalization</h3>
+
+<p>Frequency tables can also be normalized to show percentages rather than counts
+using the <code>normalize</code> argument:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.crosstab(df["A"], df["B"], normalize=True)</code></pre>
+<pre class="code-out"><code>B    3    4
+A
+1  0.2  0.0
+2  0.2  0.6</code></pre>
+</div>
+
+<p><code>normalize</code> can also normalize values within each row or within each column:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.crosstab(df["A"], df["B"], normalize="columns")</code></pre>
+<pre class="code-out"><code>B    3    4
+A
+1  0.5  0.0
+2  0.5  1.0</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.crosstab.html#pandas.crosstab" target="_blank" rel="noopener"><code>crosstab()</code></a> can also accept a third <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> and an aggregation function
+(<code>aggfunc</code>) that will be applied to the values of the third <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> within
+each group defined by the first two <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.crosstab(df["A"], df["B"], values=df["C"], aggfunc="sum")</code></pre>
+<pre class="code-out"><code>B    3    4
+A
+1  1.0  NaN
+2  1.0  2.0</code></pre>
+</div>
+
+<h3>Adding margins</h3>
+
+<p><code>margins=True</code> will add a row and column with an <code>All</code> label with partial group aggregates
+across the categories on the rows and columns:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.crosstab(
+    df["A"], df["B"], values=df["C"], aggfunc="sum", normalize=True, margins=True
+)</code></pre>
+<pre class="code-out"><code>B       3    4   All
+A
+1    0.25  0.0  0.25
+2    0.25  0.5  0.75
+All  0.50  0.5  1.00</code></pre>
+</div>
+
+<h2><a href="https://pandas.pydata.org/docs/reference/api/pandas.cut.html#pandas.cut" target="_blank" rel="noopener"><code>cut()</code></a></h2>
+
+<p>The <a href="https://pandas.pydata.org/docs/reference/api/pandas.cut.html#pandas.cut" target="_blank" rel="noopener"><code>cut()</code></a> function computes groupings for the values of the input
+array and is often used to transform continuous variables to discrete or
+categorical variables:</p>
+
+<p>An integer <code>bins</code> will form equal-width bins.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ages = np.array([10, 15, 13, 12, 23, 25, 28, 59, 60])</code></pre>
+<pre class="code-in"><code>pd.cut(ages, bins=3)</code></pre>
+<pre class="code-out"><code>[(9.95, 26.667], (9.95, 26.667], (9.95, 26.667], (9.95, 26.667], (9.95, 26.667], (9.95, 26.667], (26.667, 43.333], (43.333, 60.0], (43.333, 60.0]]
+Categories (3, interval[float64, right]): [(9.95, 26.667] &lt; (26.667, 43.333] &lt; (43.333, 60.0]]</code></pre>
+</div>
+
+<p>A list of ordered bin edges will assign an interval for each variable.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.cut(ages, bins=[0, 18, 35, 70])</code></pre>
+<pre class="code-out"><code>[(0, 18], (0, 18], (0, 18], (0, 18], (18, 35], (18, 35], (18, 35], (35, 70], (35, 70]]
+Categories (3, interval[int64, right]): [(0, 18] &lt; (18, 35] &lt; (35, 70]]</code></pre>
+</div>
+
+<p>If the <code>bins</code> keyword is an <a href="https://pandas.pydata.org/docs/reference/api/pandas.IntervalIndex.html#pandas.IntervalIndex" target="_blank" rel="noopener"><code>IntervalIndex</code></a>, then these will be
+used to bin the passed data.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.cut(ages, bins=pd.IntervalIndex.from_breaks([0, 40, 70]))</code></pre>
+<pre class="code-out"><code>[(0, 40], (0, 40], (0, 40], (0, 40], (0, 40], (0, 40], (0, 40], (40, 70], (40, 70]]
+Categories (2, interval[int64, right]): [(0, 40] &lt; (40, 70]]</code></pre>
+</div>
+
+<h2><a href="https://pandas.pydata.org/docs/reference/api/pandas.factorize.html#pandas.factorize" target="_blank" rel="noopener"><code>factorize()</code></a></h2>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.factorize.html#pandas.factorize" target="_blank" rel="noopener"><code>factorize()</code></a> encodes 1 dimensional values into integer labels. Missing values
+are encoded as <code>-1</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>x = pd.Series(["A", "A", np.nan, "B", 3.14, np.inf])</code></pre>
+<pre class="code-in"><code>x</code></pre>
+<pre class="code-out"><code>0       A
+1       A
+2     NaN
+3       B
+4    3.14
+5     inf
+dtype: object</code></pre>
+<pre class="code-in"><code>labels, uniques = pd.factorize(x)</code></pre>
+<pre class="code-in"><code>labels</code></pre>
+<pre class="code-out"><code>array([ 0,  0, -1,  1,  2,  3])</code></pre>
+<pre class="code-in"><code>uniques</code></pre>
+<pre class="code-out"><code>Index(['A', 'B', 3.14, inf], dtype='object')</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.html#pandas.Categorical" target="_blank" rel="noopener"><code>Categorical</code></a> will similarly encode 1 dimensional values for further
+categorical operations</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Categorical(x)</code></pre>
+<pre class="code-out"><code>['A', 'A', NaN, 'B', 3.14, inf]
+Categories (4, object): [3.14, inf, 'A', 'B']</code></pre>
+</div>
+
+</section>

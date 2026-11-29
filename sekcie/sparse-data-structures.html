@@ -1,0 +1,375 @@
+<!-- ===== Sparse data structures ===== -->
+<section id="sparse-data-structures" class="sekcia" hidden>
+
+<p>pandas provides data structures for efficiently storing sparse data.
+These are not necessarily sparse in the typical “mostly 0”. Rather, you can view these
+objects as being “compressed” where any data matching a specific value (<code>NaN</code> / missing value, though any value
+can be chosen, including 0) is omitted. The compressed values are not actually stored in the array.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>arr = np.random.randn(10)</code></pre>
+<pre class="code-in"><code>arr[2:-2] = np.nan</code></pre>
+<pre class="code-in"><code>ts = pd.Series(pd.arrays.SparseArray(arr))</code></pre>
+<pre class="code-in"><code>ts</code></pre>
+<pre class="code-out"><code>0    0.469112
+1   -0.282863
+2         NaN
+3         NaN
+4         NaN
+5         NaN
+6         NaN
+7         NaN
+8   -0.861849
+9   -2.104569
+dtype: Sparse[float64, nan]</code></pre>
+</div>
+
+<p>Notice the dtype, <code>Sparse[float64, nan]</code>. The <code>nan</code> means that elements in the
+array that are <code>nan</code> aren’t actually stored, only the non-<code>nan</code> elements are.
+Those non-<code>nan</code> elements have a <code>float64</code> dtype.</p>
+
+<p>The sparse objects exist for memory efficiency reasons. Suppose you had a
+large, mostly NA <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(10000, 4))</code></pre>
+<pre class="code-in"><code>df.iloc[:9998] = np.nan</code></pre>
+<pre class="code-in"><code>sdf = df.astype(pd.SparseDtype("float", np.nan))</code></pre>
+<pre class="code-in"><code>sdf.head()</code></pre>
+<pre class="code-out"><code>     0    1    2    3
+0  NaN  NaN  NaN  NaN
+1  NaN  NaN  NaN  NaN
+2  NaN  NaN  NaN  NaN
+3  NaN  NaN  NaN  NaN
+4  NaN  NaN  NaN  NaN</code></pre>
+<pre class="code-in"><code>sdf.dtypes</code></pre>
+<pre class="code-out"><code>0    Sparse[float64, nan]
+1    Sparse[float64, nan]
+2    Sparse[float64, nan]
+3    Sparse[float64, nan]
+dtype: object</code></pre>
+<pre class="code-in"><code>sdf.sparse.density</code></pre>
+<pre class="code-out"><code>np.float64(0.0002)</code></pre>
+</div>
+
+<p>As you can see, the density (% of values that have not been “compressed”) is
+extremely low. This sparse object takes up much less memory on disk (pickled)
+and in the Python interpreter.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>f'dense: {df.memory_usage().sum()} bytes'</code></pre>
+<pre class="code-out"><code>'dense: 320132 bytes'</code></pre>
+<pre class="code-in"><code>f'sparse: {sdf.memory_usage().sum()} bytes'</code></pre>
+<pre class="code-out"><code>'sparse: 228 bytes'</code></pre>
+</div>
+
+<p>Functionally, their behavior should be nearly
+identical to their dense counterparts.</p>
+
+<h2>SparseArray</h2>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.arrays.SparseArray.html#pandas.arrays.SparseArray" target="_blank" rel="noopener"><code>arrays.SparseArray</code></a> is a <a href="https://pandas.pydata.org/docs/reference/api/pandas.api.extensions.ExtensionArray.html#pandas.api.extensions.ExtensionArray" target="_blank" rel="noopener"><code>ExtensionArray</code></a>
+for storing an array of sparse values (see <a href="#essential-basic-functionality">dtypes</a> for more
+on extension arrays). It is a 1-dimensional ndarray-like object storing
+only values distinct from the <code>fill_value</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>arr = np.random.randn(10)</code></pre>
+<pre class="code-in"><code>arr[2:5] = np.nan</code></pre>
+<pre class="code-in"><code>arr[7:8] = np.nan</code></pre>
+<pre class="code-in"><code>sparr = pd.arrays.SparseArray(arr)</code></pre>
+<pre class="code-in"><code>sparr</code></pre>
+<pre class="code-out"><code>[-1.9556635297215477, -1.6588664275960427, nan, nan, nan, 1.1589328886422277, 0.14529711373305043, nan, 0.6060271905134522, 1.3342113401317768]
+Fill: nan
+IntIndex
+Indices: array([0, 1, 5, 6, 8, 9], dtype=int32)</code></pre>
+</div>
+
+<p>A sparse array can be converted to a regular (dense) ndarray with <code>numpy.asarray()</code></p>
+
+<div class="code-block">
+<pre class="code-in"><code>np.asarray(sparr)</code></pre>
+<pre class="code-out"><code>array([-1.9557, -1.6589,     nan,     nan,     nan,  1.1589,  0.1453,
+           nan,  0.606 ,  1.3342])</code></pre>
+</div>
+
+<h2>SparseDtype</h2>
+
+<p>The <code>SparseArray.dtype</code> property stores two pieces of information</p>
+
+<ol>
+<li><p>The dtype of the non-sparse values</p>
+
+</li>
+<li><p>The scalar fill value</p>
+
+</li>
+</ol>
+
+<div class="code-block">
+<pre class="code-in"><code>sparr.dtype</code></pre>
+<pre class="code-out"><code>Sparse[float64, nan]</code></pre>
+</div>
+
+<p>A <a href="https://pandas.pydata.org/docs/reference/api/pandas.SparseDtype.html#pandas.SparseDtype" target="_blank" rel="noopener"><code>SparseDtype</code></a> may be constructed by passing only a dtype</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.SparseDtype(np.dtype('datetime64[ns]'))</code></pre>
+<pre class="code-out"><code>Sparse[datetime64[ns], np.datetime64('NaT','ns')]</code></pre>
+</div>
+
+<p>in which case a default fill value will be used (for NumPy dtypes this is often the
+“missing” value for that dtype). To override this default an explicit fill value may be
+passed instead</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.SparseDtype(np.dtype('datetime64[ns]'),
+               fill_value=pd.Timestamp('2017-01-01'))</code></pre>
+<pre class="code-out"><code>Sparse[datetime64[ns], Timestamp('2017-01-01 00:00:00')]</code></pre>
+</div>
+
+<p>Finally, the string alias <code>'Sparse[dtype]'</code> may be used to specify a sparse dtype
+in many places</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.array([1, 0, 0, 2], dtype='Sparse[int]')</code></pre>
+<pre class="code-out"><code>[1, 0, 0, 2]
+Fill: 0
+IntIndex
+Indices: array([0, 3], dtype=int32)</code></pre>
+</div>
+
+<h2>Sparse accessor</h2>
+
+<p>pandas provides a <code>.sparse</code> accessor, similar to <code>.str</code> for string data, <code>.cat</code>
+for categorical data, and <code>.dt</code> for datetime-like data. This namespace provides
+attributes and methods that are specific to sparse data.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series([0, 0, 1, 2], dtype="Sparse[int]")</code></pre>
+<pre class="code-in"><code>s.sparse.density</code></pre>
+<pre class="code-out"><code>0.5</code></pre>
+<pre class="code-in"><code>s.sparse.fill_value</code></pre>
+<pre class="code-out"><code>0</code></pre>
+</div>
+
+<p>This accessor is available only on data with <code>SparseDtype</code>, and on the <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a>
+class itself for creating a Series with sparse data from a scipy COO matrix with.</p>
+
+<p>A <code>.sparse</code> accessor has been added for <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> as well.
+See Sparse accessor for more.</p>
+
+<h2>Sparse calculation</h2>
+
+<p>You can apply NumPy <a href="https://numpy.org/doc/stable/reference/ufuncs.html" target="_blank" rel="noopener">ufuncs</a>
+to <a href="https://pandas.pydata.org/docs/reference/api/pandas.arrays.SparseArray.html#pandas.arrays.SparseArray" target="_blank" rel="noopener"><code>arrays.SparseArray</code></a> and get a <a href="https://pandas.pydata.org/docs/reference/api/pandas.arrays.SparseArray.html#pandas.arrays.SparseArray" target="_blank" rel="noopener"><code>arrays.SparseArray</code></a> as a result.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>arr = pd.arrays.SparseArray([1., np.nan, np.nan, -2., np.nan])</code></pre>
+<pre class="code-in"><code>np.abs(arr)</code></pre>
+<pre class="code-out"><code>[1.0, nan, nan, 2.0, nan]
+Fill: nan
+IntIndex
+Indices: array([0, 3], dtype=int32)</code></pre>
+</div>
+
+<p>The <em>ufunc</em> is also applied to <code>fill_value</code>. This is needed to get
+the correct dense result.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>arr = pd.arrays.SparseArray([1., -1, -1, -2., -1], fill_value=-1)</code></pre>
+<pre class="code-in"><code>np.abs(arr)</code></pre>
+<pre class="code-out"><code>[1, 1, 1, 2.0, 1]
+Fill: 1
+IntIndex
+Indices: array([3], dtype=int32)</code></pre>
+<pre class="code-in"><code>np.abs(arr).to_dense()</code></pre>
+<pre class="code-out"><code>array([1., 1., 1., 2., 1.])</code></pre>
+</div>
+
+<p><strong>Conversion</strong></p>
+
+<p>To convert data from sparse to dense, use the <code>.sparse</code> accessors</p>
+
+<div class="code-block">
+<pre class="code-in"><code>sdf.sparse.to_dense()</code></pre>
+<pre class="code-out"><code>             0         1         2         3
+0          NaN       NaN       NaN       NaN
+1          NaN       NaN       NaN       NaN
+2          NaN       NaN       NaN       NaN
+3          NaN       NaN       NaN       NaN
+4          NaN       NaN       NaN       NaN
+...        ...       ...       ...       ...
+9995       NaN       NaN       NaN       NaN
+9996       NaN       NaN       NaN       NaN
+9997       NaN       NaN       NaN       NaN
+9998  0.509184 -0.774928 -1.369894 -0.382141
+9999  0.280249 -1.648493  1.490865 -0.890819
+
+[10000 rows x 4 columns]</code></pre>
+</div>
+
+<p>From dense to sparse, use <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.astype.html#pandas.DataFrame.astype" target="_blank" rel="noopener"><code>DataFrame.astype()</code></a> with a <a href="https://pandas.pydata.org/docs/reference/api/pandas.SparseDtype.html#pandas.SparseDtype" target="_blank" rel="noopener"><code>SparseDtype</code></a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dense = pd.DataFrame({"A": [1, 0, 0, 1]})</code></pre>
+<pre class="code-in"><code>dtype = pd.SparseDtype(int, fill_value=0)</code></pre>
+<pre class="code-in"><code>dense.astype(dtype)</code></pre>
+<pre class="code-out"><code>   A
+0  1
+1  0
+2  0
+3  1</code></pre>
+</div>
+
+<h2>Interaction with <em>scipy.sparse</em></h2>
+
+<p>Use <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.sparse.from_spmatrix.html#pandas.DataFrame.sparse.from_spmatrix" target="_blank" rel="noopener"><code>DataFrame.sparse.from_spmatrix()</code></a> to create a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> with sparse values from a sparse matrix.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from scipy.sparse import csr_matrix</code></pre>
+<pre class="code-in"><code>arr = np.random.random(size=(1000, 5))</code></pre>
+<pre class="code-in"><code>arr[arr &lt; .9] = 0</code></pre>
+<pre class="code-in"><code>sp_arr = csr_matrix(arr)</code></pre>
+<pre class="code-in"><code>sp_arr</code></pre>
+<pre class="code-out"><code>&lt;Compressed Sparse Row sparse matrix of dtype 'float64'
+	with 517 stored elements and shape (1000, 5)&gt;</code></pre>
+<pre class="code-in"><code>sdf = pd.DataFrame.sparse.from_spmatrix(sp_arr)</code></pre>
+<pre class="code-in"><code>sdf.head()</code></pre>
+<pre class="code-out"><code>          0    1    2         3    4
+0   0.95638  NaN  NaN       NaN  NaN
+1       NaN  NaN  NaN       NaN  NaN
+2       NaN  NaN  NaN       NaN  NaN
+3       NaN  NaN  NaN       NaN  NaN
+4  0.999552  NaN  NaN  0.956153  NaN</code></pre>
+<pre class="code-in"><code>sdf.dtypes</code></pre>
+<pre class="code-out"><code>0    Sparse[float64, nan]
+1    Sparse[float64, nan]
+2    Sparse[float64, nan]
+3    Sparse[float64, nan]
+4    Sparse[float64, nan]
+dtype: object</code></pre>
+</div>
+
+<p>All sparse formats are supported, but matrices that are not in <a href="https://docs.scipy.org/doc/scipy/reference/sparse.html#module-scipy.sparse" target="_blank" rel="noopener"><code>COOrdinate</code></a> format will be converted, copying data as needed.
+To convert back to sparse SciPy matrix in COO format, you can use the <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.sparse.to_coo.html#pandas.DataFrame.sparse.to_coo" target="_blank" rel="noopener"><code>DataFrame.sparse.to_coo()</code></a> method:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>sdf.sparse.to_coo()</code></pre>
+<pre class="code-out"><code>&lt;COOrdinate sparse matrix of dtype 'float64'
+	with 517 stored elements and shape (1000, 5)&gt;</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.sparse.to_coo.html#pandas.Series.sparse.to_coo" target="_blank" rel="noopener"><code>Series.sparse.to_coo()</code></a> is implemented for transforming a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> with sparse values indexed by a <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.html#pandas.MultiIndex" target="_blank" rel="noopener"><code>MultiIndex</code></a> to a <a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.coo_matrix.html#scipy.sparse.coo_matrix" target="_blank" rel="noopener"><code>scipy.sparse.coo_matrix</code></a>.</p>
+
+<p>The method requires a <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.html#pandas.MultiIndex" target="_blank" rel="noopener"><code>MultiIndex</code></a> with two or more levels.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series([3.0, np.nan, 1.0, 3.0, np.nan, np.nan])</code></pre>
+<pre class="code-in"><code>s.index = pd.MultiIndex.from_tuples(
+    [
+        (1, 2, "a", 0),
+        (1, 2, "a", 1),
+        (1, 1, "b", 0),
+        (1, 1, "b", 1),
+        (2, 1, "b", 0),
+        (2, 1, "b", 1),
+    ],
+    names=["A", "B", "C", "D"],
+)</code></pre>
+<pre class="code-in"><code>ss = s.astype('Sparse')</code></pre>
+<pre class="code-in"><code>ss</code></pre>
+<pre class="code-out"><code>A  B  C  D
+1  2  a  0    3.0
+         1    NaN
+   1  b  0    1.0
+         1    3.0
+2  1  b  0    NaN
+         1    NaN
+dtype: Sparse[float64, nan]</code></pre>
+</div>
+
+<p>In the example below, we transform the <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> to a sparse representation of a 2-d array by specifying that the first and second <code>MultiIndex</code> levels define labels for the rows and the third and fourth levels define labels for the columns. We also specify that the column and row labels should be sorted in the final sparse representation.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>A, rows, columns = ss.sparse.to_coo(
+    row_levels=["A", "B"], column_levels=["C", "D"], sort_labels=True
+)</code></pre>
+<pre class="code-in"><code>A</code></pre>
+<pre class="code-out"><code>&lt;COOrdinate sparse matrix of dtype 'float64'
+	with 3 stored elements and shape (3, 4)&gt;</code></pre>
+<pre class="code-in"><code>A.todense()</code></pre>
+<pre class="code-out"><code>matrix([[0., 0., 1., 3.],
+        [3., 0., 0., 0.],
+        [0., 0., 0., 0.]])</code></pre>
+<pre class="code-in"><code>rows</code></pre>
+<pre class="code-out"><code>[(1, 1), (1, 2), (2, 1)]</code></pre>
+<pre class="code-in"><code>columns</code></pre>
+<pre class="code-out"><code>[('a', 0), ('a', 1), ('b', 0), ('b', 1)]</code></pre>
+</div>
+
+<p>Specifying different row and column labels (and not sorting them) yields a different sparse matrix:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>A, rows, columns = ss.sparse.to_coo(
+    row_levels=["A", "B", "C"], column_levels=["D"], sort_labels=False
+)</code></pre>
+<pre class="code-in"><code>A</code></pre>
+<pre class="code-out"><code>&lt;COOrdinate sparse matrix of dtype 'float64'
+	with 3 stored elements and shape (3, 2)&gt;</code></pre>
+<pre class="code-in"><code>A.todense()</code></pre>
+<pre class="code-out"><code>matrix([[3., 0.],
+        [1., 3.],
+        [0., 0.]])</code></pre>
+<pre class="code-in"><code>rows</code></pre>
+<pre class="code-out"><code>[(1, 2, 'a'), (1, 1, 'b'), (2, 1, 'b')]</code></pre>
+<pre class="code-in"><code>columns</code></pre>
+<pre class="code-out"><code>[(0,), (1,)]</code></pre>
+</div>
+
+<p>A convenience method <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.sparse.from_coo.html#pandas.Series.sparse.from_coo" target="_blank" rel="noopener"><code>Series.sparse.from_coo()</code></a> is implemented for creating a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> with sparse values from a <code>scipy.sparse.coo_matrix</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from scipy import sparse</code></pre>
+<pre class="code-in"><code>A = sparse.coo_matrix(([3.0, 1.0, 2.0], ([1, 0, 0], [0, 2, 3])), shape=(3, 4))</code></pre>
+<pre class="code-in"><code>A</code></pre>
+<pre class="code-out"><code>&lt;COOrdinate sparse matrix of dtype 'float64'
+	with 3 stored elements and shape (3, 4)&gt;</code></pre>
+<pre class="code-in"><code>A.todense()</code></pre>
+<pre class="code-out"><code>matrix([[0., 0., 1., 2.],
+        [3., 0., 0., 0.],
+        [0., 0., 0., 0.]])</code></pre>
+</div>
+
+<p>The default behaviour (with <code>dense_index=False</code>) simply returns a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> containing
+only the non-null entries.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ss = pd.Series.sparse.from_coo(A)</code></pre>
+<pre class="code-in"><code>ss</code></pre>
+<pre class="code-out"><code>0  2    1.0
+   3    2.0
+1  0    3.0
+dtype: Sparse[float64, nan]</code></pre>
+</div>
+
+<p>Specifying <code>dense_index=True</code> will result in an index that is the Cartesian product of the
+row and columns coordinates of the matrix. Note that this will consume a significant amount of memory
+(relative to <code>dense_index=False</code>) if the sparse matrix is large (and sparse) enough.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ss_dense = pd.Series.sparse.from_coo(A, dense_index=True)</code></pre>
+<pre class="code-in"><code>ss_dense</code></pre>
+<pre class="code-out"><code>1  0    3.0
+   2    NaN
+   3    NaN
+0  0    NaN
+   2    1.0
+   3    2.0
+   0    NaN
+   2    1.0
+   3    2.0
+dtype: Sparse[float64, nan]</code></pre>
+</div>
+
+</section>

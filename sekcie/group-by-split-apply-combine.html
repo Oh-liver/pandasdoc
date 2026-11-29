@@ -1,0 +1,2647 @@
+<!-- ===== Group by: split-apply-combine ===== -->
+<section id="group-by-split-apply-combine" class="sekcia" hidden>
+
+<p>By “group by” we are referring to a process involving one or more of the following
+steps:</p>
+
+<ul>
+<li><p><strong>Splitting</strong> the data into groups based on some criteria.</p>
+
+</li>
+<li><p><strong>Applying</strong> a function to each group independently.</p>
+
+</li>
+<li><p><strong>Combining</strong> the results into a data structure.</p>
+
+</li>
+</ul>
+
+<p>Out of these, the split step is the most straightforward. In the apply step, we
+might wish to do one of the following:</p>
+
+<ul>
+<li><p><strong>Aggregation</strong>: compute a summary statistic (or statistics) for each
+group. Some examples:</p>
+
+<blockquote>
+<ul>
+<li><p>Compute group sums or means.</p>
+
+</li>
+<li><p>Compute group sizes / counts.</p>
+
+</li>
+</ul>
+
+</blockquote>
+</li>
+<li><p><strong>Transformation</strong>: perform some group-specific computations and return a
+like-indexed object. Some examples:</p>
+
+<blockquote>
+<ul>
+<li><p>Standardize data (zscore) within a group.</p>
+
+</li>
+<li><p>Filling NAs within groups with a value derived from each group.</p>
+
+</li>
+</ul>
+
+</blockquote>
+</li>
+<li><p><strong>Filtration</strong>: discard some groups, according to a group-wise computation
+that evaluates to True or False. Some examples:</p>
+
+<blockquote>
+<ul>
+<li><p>Discard data that belong to groups with only a few members.</p>
+
+</li>
+<li><p>Filter out data based on the group sum or mean.</p>
+
+</li>
+</ul>
+
+</blockquote>
+</li>
+</ul>
+
+<p>Many of these operations are defined on GroupBy objects. These operations are similar
+to those of the <a href="#essential-basic-functionality">aggregating API</a>,
+<a href="#windowing-operations">window API</a>, and <a href="#time-series-date-functionality">resample API</a>.</p>
+
+<p>It is possible that a given operation does not fall into one of these categories or
+is some combination of them. In such a case, it may be possible to compute the
+operation using GroupBy’s <code>apply</code> method. This method will examine the results of the
+apply step and try to sensibly combine them into a single result if it doesn’t fit into either
+of the above three categories.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>An operation that is split into multiple steps using built-in GroupBy operations
+will be more efficient than using the <code>apply</code> method with a user-defined Python
+function.</p>
+
+</div>
+
+<p>The name GroupBy should be quite familiar to those who have used
+a SQL-based tool (or <code>itertools</code>), in which you can write code like:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>SELECT Column1, Column2, mean(Column3), sum(Column4)
+FROM SomeTable
+GROUP BY Column1, Column2</code></pre>
+</div>
+
+<p>We aim to make operations like this natural and easy to express using
+pandas. We’ll address each area of GroupBy functionality, then provide some
+non-trivial examples / use cases.</p>
+
+<p>See the <a href="#cookbook">cookbook</a> for some advanced strategies.</p>
+
+<h2>Splitting an object into groups</h2>
+
+<p>The abstract definition of grouping is to provide a mapping of labels to
+group names. To create a GroupBy object (more on what the GroupBy object is
+later), you may do the following:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>speeds = pd.DataFrame(
+    [
+        ("bird", "Falconiformes", 389.0),
+        ("bird", "Psittaciformes", 24.0),
+        ("mammal", "Carnivora", 80.2),
+        ("mammal", "Primates", np.nan),
+        ("mammal", "Carnivora", 58),
+    ],
+    index=["falcon", "parrot", "lion", "monkey", "leopard"],
+    columns=("class", "order", "max_speed"),
+)</code></pre>
+<pre class="code-in"><code>speeds</code></pre>
+<pre class="code-out"><code>          class           order  max_speed
+falcon     bird   Falconiformes      389.0
+parrot     bird  Psittaciformes       24.0
+lion     mammal       Carnivora       80.2
+monkey   mammal        Primates        NaN
+leopard  mammal       Carnivora       58.0</code></pre>
+<pre class="code-in"><code>grouped = speeds.groupby("class")</code></pre>
+<pre class="code-in"><code>grouped = speeds.groupby(["class", "order"])</code></pre>
+</div>
+
+<p>The mapping can be specified many different ways:</p>
+
+<ul>
+<li><p>A Python function, to be called on each of the index labels.</p>
+
+</li>
+<li><p>A list or NumPy array of the same length as the index.</p>
+
+</li>
+<li><p>A dict or <code>Series</code>, providing a <code>label -&gt; group name</code> mapping.</p>
+
+</li>
+<li><p>For <code>DataFrame</code> objects, a string indicating either a column name or
+an index level name to be used to group.</p>
+
+</li>
+<li><p>A list of any of the above things.</p>
+
+</li>
+</ul>
+
+<p>Collectively we refer to the grouping objects as the <strong>keys</strong>. For example,
+consider the following <code>DataFrame</code>:</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>A string passed to <code>groupby</code> may refer to either a column or an index level.
+If a string matches both a column name and an index level name, a
+<code>ValueError</code> will be raised.</p>
+
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    {
+        "A": ["foo", "bar", "foo", "bar", "foo", "bar", "foo", "foo"],
+        "B": ["one", "one", "two", "three", "two", "two", "one", "three"],
+        "C": np.random.randn(8),
+        "D": np.random.randn(8),
+    }
+)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>     A      B         C         D
+0  foo    one  0.469112 -0.861849
+1  bar    one -0.282863 -2.104569
+2  foo    two -1.509059 -0.494929
+3  bar  three -1.135632  1.071804
+4  foo    two  1.212112  0.721555
+5  bar    two -0.173215 -0.706771
+6  foo    one  0.119209 -1.039575
+7  foo  three -1.044236  0.271860</code></pre>
+</div>
+
+<p>On a DataFrame, we obtain a GroupBy object by calling <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.groupby.html#pandas.DataFrame.groupby" target="_blank" rel="noopener"><code>groupby()</code></a>.
+This method returns a <code>pandas.api.typing.DataFrameGroupBy</code> instance.
+We could naturally group by either the <code>A</code> or <code>B</code> columns, or both:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped = df.groupby("A")</code></pre>
+<pre class="code-in"><code>grouped = df.groupby("B")</code></pre>
+<pre class="code-in"><code>grouped = df.groupby(["A", "B"])</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p><code>df.groupby('A')</code> is just syntactic sugar for <code>df.groupby(df['A'])</code>.</p>
+
+</div>
+
+<p>DataFrame groupby always operates along axis 0 (rows). To split by columns, first do
+a transpose:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>def get_letter_type(letter):
+    if letter.lower() in 'aeiou':
+        return 'vowel'
+    else:
+        return 'consonant'</code></pre>
+<pre class="code-in"><code>grouped = df.T.groupby(get_letter_type)</code></pre>
+</div>
+
+<p>pandas <a href="https://pandas.pydata.org/docs/reference/api/pandas.Index.html#pandas.Index" target="_blank" rel="noopener"><code>Index</code></a> objects support duplicate values. If a
+non-unique index is used as the group key in a groupby operation, all values
+for the same index value will be considered to be in one group and thus the
+output of aggregation functions will only contain unique index values:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>index = [1, 2, 3, 1, 2, 3]</code></pre>
+<pre class="code-in"><code>s = pd.Series([1, 2, 3, 10, 20, 30], index=index)</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>1     1
+2     2
+3     3
+1    10
+2    20
+3    30
+dtype: int64</code></pre>
+<pre class="code-in"><code>grouped = s.groupby(level=0)</code></pre>
+<pre class="code-in"><code>grouped.first()</code></pre>
+<pre class="code-out"><code>1    1
+2    2
+3    3
+dtype: int64</code></pre>
+<pre class="code-in"><code>grouped.last()</code></pre>
+<pre class="code-out"><code>1    10
+2    20
+3    30
+dtype: int64</code></pre>
+<pre class="code-in"><code>grouped.sum()</code></pre>
+<pre class="code-out"><code>1    11
+2    22
+3    33
+dtype: int64</code></pre>
+</div>
+
+<p>Note that <strong>no splitting occurs</strong> until it’s needed. Creating the GroupBy object
+only verifies that you’ve passed a valid mapping.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Many kinds of complicated data manipulations can be expressed in terms of
+GroupBy operations (though it can’t be guaranteed to be the most efficient implementation).
+You can get quite creative with the label mapping functions.</p>
+
+</div>
+
+<h3>GroupBy sorting</h3>
+
+<p>By default the group keys are sorted during the <code>groupby</code> operation. You may however pass <code>sort=False</code> for potential speedups. With <code>sort=False</code> the order among group-keys follows the order of appearance of the keys in the original dataframe:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df2 = pd.DataFrame({"X": ["B", "B", "A", "A"], "Y": [1, 2, 3, 4]})</code></pre>
+<pre class="code-in"><code>df2.groupby(["X"]).sum()</code></pre>
+<pre class="code-out"><code>   Y
+X
+A  7
+B  3</code></pre>
+<pre class="code-in"><code>df2.groupby(["X"], sort=False).sum()</code></pre>
+<pre class="code-out"><code>   Y
+X
+B  3
+A  7</code></pre>
+</div>
+
+<p>Note that <code>groupby</code> will preserve the order in which <em>observations</em> are sorted <em>within</em> each group.
+For example, the groups created by <code>groupby()</code> below are in the order they appeared in the original <code>DataFrame</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df3 = pd.DataFrame({"X": ["A", "B", "A", "B"], "Y": [1, 4, 3, 2]})</code></pre>
+<pre class="code-in"><code>df3.groupby("X").get_group("A")</code></pre>
+<pre class="code-out"><code>   X  Y
+0  A  1
+2  A  3</code></pre>
+<pre class="code-in"><code>df3.groupby(["X"]).get_group(("B",))</code></pre>
+<pre class="code-out"><code>   X  Y
+1  B  4
+3  B  2</code></pre>
+</div>
+
+<h4>GroupBy dropna</h4>
+
+<p>By default <code>NA</code> values are excluded from group keys during the <code>groupby</code> operation. However,
+in case you want to include <code>NA</code> values in group keys, you could pass <code>dropna=False</code> to achieve it.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df_list = [[1, 2, 3], [1, None, 4], [2, 1, 3], [1, 2, 2]]</code></pre>
+<pre class="code-in"><code>df_dropna = pd.DataFrame(df_list, columns=["a", "b", "c"])</code></pre>
+<pre class="code-in"><code>df_dropna</code></pre>
+<pre class="code-out"><code>   a    b  c
+0  1  2.0  3
+1  1  NaN  4
+2  2  1.0  3
+3  1  2.0  2</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-out"><code># Default ``dropna`` is set to True, which will exclude NaNs in keys</code></pre>
+<pre class="code-in"><code>df_dropna.groupby(by=["b"], dropna=True).sum()</code></pre>
+<pre class="code-out"><code>     a  c
+b
+1.0  2  3
+2.0  2  5
+
+# In order to allow NaN in keys, set ``dropna`` to False</code></pre>
+<pre class="code-in"><code>df_dropna.groupby(by=["b"], dropna=False).sum()</code></pre>
+<pre class="code-out"><code>     a  c
+b
+1.0  2  3
+2.0  2  5
+NaN  1  4</code></pre>
+</div>
+
+<p>The default setting of <code>dropna</code> argument is <code>True</code> which means <code>NA</code> are not included in group keys.</p>
+
+<h3>GroupBy object attributes</h3>
+
+<p>The <code>groups</code> attribute of a GroupBy object is a dictionary that maps each
+unique group key to the index labels belonging to that group. In the above
+example:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.groupby("A").groups</code></pre>
+<pre class="code-out"><code>{'bar': [1, 3, 5], 'foo': [0, 2, 4, 6, 7]}</code></pre>
+<pre class="code-in"><code>df.T.groupby(get_letter_type).groups</code></pre>
+<pre class="code-out"><code>{'consonant': ['B', 'C', 'D'], 'vowel': ['A']}</code></pre>
+</div>
+
+<p>Calling the standard Python <code>len</code> function on the GroupBy object returns
+the number of groups, which is the same as the length of the <code>groups</code> dictionary:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped = df.groupby(["A", "B"])</code></pre>
+<pre class="code-in"><code>grouped.groups</code></pre>
+<pre class="code-out"><code>{('bar', 'one'): RangeIndex(start=1, stop=2, step=1),
+ ('bar', 'three'): RangeIndex(start=3, stop=4, step=1),
+ ('bar', 'two'): RangeIndex(start=5, stop=6, step=1),
+ ('foo', 'one'): RangeIndex(start=0, stop=12, step=6),
+ ('foo', 'three'): RangeIndex(start=7, stop=8, step=1),
+ ('foo', 'two'): RangeIndex(start=2, stop=6, step=2)}</code></pre>
+<pre class="code-in"><code>len(grouped)</code></pre>
+<pre class="code-out"><code>6</code></pre>
+</div>
+
+<p><code>GroupBy</code> will tab complete column names, GroupBy operations, and other attributes:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>n = 10</code></pre>
+<pre class="code-in"><code>weight = np.random.normal(166, 20, size=n)</code></pre>
+<pre class="code-in"><code>height = np.random.normal(60, 10, size=n)</code></pre>
+<pre class="code-in"><code>time = pd.date_range("1/1/2000", periods=n)</code></pre>
+<pre class="code-in"><code>gender = np.random.choice(["male", "female"], size=n)</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(
+    {"height": height, "weight": weight, "gender": gender}, index=time
+)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>               height      weight  gender
+2000-01-01  42.849980  157.500553    male
+2000-01-02  49.607315  177.340407    male
+2000-01-03  56.293531  171.524640    male
+2000-01-04  48.421077  144.251986  female
+2000-01-05  46.556882  152.526206    male
+2000-01-06  68.448851  168.272968  female
+2000-01-07  70.757698  136.431469    male
+2000-01-08  58.909500  176.499753  female
+2000-01-09  76.435631  174.094104  female
+2000-01-10  45.306120  177.540920    male</code></pre>
+<pre class="code-in"><code>gb = df.groupby("gender")</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>gb.&lt;TAB&gt;  # noqa: E225, E999</code></pre>
+<pre class="code-out"><code>gb.agg        gb.boxplot    gb.cummin     gb.describe   gb.filter     gb.get_group  gb.height     gb.last       gb.median     gb.ngroups    gb.plot       gb.rank       gb.std        gb.transform
+gb.aggregate  gb.count      gb.cumprod    gb.dtype      gb.first      gb.groups     gb.hist       gb.max        gb.min        gb.nth        gb.prod       gb.resample   gb.sum        gb.var
+gb.apply      gb.cummax     gb.cumsum     gb.gender     gb.head       gb.indices    gb.mean       gb.name       gb.ohlc       gb.quantile   gb.size       gb.tail       gb.weight</code></pre>
+</div>
+
+<h3>GroupBy with MultiIndex</h3>
+
+<p>With <a href="#multiindex-advanced-indexing">hierarchically-indexed data</a>, it’s quite
+natural to group by one of the levels of the hierarchy.</p>
+
+<p>Let’s create a Series with a two-level <code>MultiIndex</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>arrays = [
+    ["bar", "bar", "baz", "baz", "foo", "foo", "qux", "qux"],
+    ["one", "two", "one", "two", "one", "two", "one", "two"],
+]</code></pre>
+<pre class="code-in"><code>index = pd.MultiIndex.from_arrays(arrays, names=["first", "second"])</code></pre>
+<pre class="code-in"><code>s = pd.Series(np.random.randn(8), index=index)</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>first  second
+bar    one      -0.919854
+       two      -0.042379
+baz    one       1.247642
+       two      -0.009920
+foo    one       0.290213
+       two       0.495767
+qux    one       0.362949
+       two       1.548106
+dtype: float64</code></pre>
+</div>
+
+<p>We can then group by one of the levels in <code>s</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped = s.groupby(level=0)</code></pre>
+<pre class="code-in"><code>grouped.sum()</code></pre>
+<pre class="code-out"><code>first
+bar   -0.962232
+baz    1.237723
+foo    0.785980
+qux    1.911055
+dtype: float64</code></pre>
+</div>
+
+<p>If the MultiIndex has names specified, these can be passed instead of the level
+number:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.groupby(level="second").sum()</code></pre>
+<pre class="code-out"><code>second
+one    0.980950
+two    1.991575
+dtype: float64</code></pre>
+</div>
+
+<p>Grouping with multiple levels is supported.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>arrays = [
+    ["bar", "bar", "baz", "baz", "foo", "foo", "qux", "qux"],
+    ["doo", "doo", "bee", "bee", "bop", "bop", "bop", "bop"],
+    ["one", "two", "one", "two", "one", "two", "one", "two"],
+]</code></pre>
+<pre class="code-in"><code>index = pd.MultiIndex.from_arrays(arrays, names=["first", "second", "third"])</code></pre>
+<pre class="code-in"><code>s = pd.Series(np.random.randn(8), index=index)</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>first  second  third
+bar    doo     one     -1.131345
+               two     -0.089329
+baz    bee     one      0.337863
+               two     -0.945867
+foo    bop     one     -0.932132
+               two      1.956030
+qux    bop     one      0.017587
+               two     -0.016692
+dtype: float64</code></pre>
+<pre class="code-in"><code>s.groupby(level=["first", "second"]).sum()</code></pre>
+<pre class="code-out"><code>first  second
+bar    doo      -1.220674
+baz    bee      -0.608004
+foo    bop       1.023898
+qux    bop       0.000895
+dtype: float64</code></pre>
+</div>
+
+<p>Index level names may be supplied as keys.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.groupby(["first", "second"]).sum()</code></pre>
+<pre class="code-out"><code>first  second
+bar    doo      -1.220674
+baz    bee      -0.608004
+foo    bop       1.023898
+qux    bop       0.000895
+dtype: float64</code></pre>
+</div>
+
+<p>More on the <code>sum</code> function and aggregation later.</p>
+
+<h3>Grouping DataFrame with Index levels and columns</h3>
+
+<p>A DataFrame may be grouped by a combination of columns and index levels. You
+can specify both column and index names, or use a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Grouper.html#pandas.Grouper" target="_blank" rel="noopener"><code>Grouper</code></a>.</p>
+
+<p>Let’s first create a DataFrame with a MultiIndex:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>arrays = [
+    ["bar", "bar", "baz", "baz", "foo", "foo", "qux", "qux"],
+    ["one", "two", "one", "two", "one", "two", "one", "two"],
+]</code></pre>
+<pre class="code-in"><code>index = pd.MultiIndex.from_arrays(arrays, names=["first", "second"])</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame({"A": [1, 1, 1, 1, 2, 2, 3, 3], "B": np.arange(8)}, index=index)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>              A  B
+first second
+bar   one     1  0
+      two     1  1
+baz   one     1  2
+      two     1  3
+foo   one     2  4
+      two     2  5
+qux   one     3  6
+      two     3  7</code></pre>
+</div>
+
+<p>Then we group <code>df</code> by the <code>second</code> index level and the <code>A</code> column.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.groupby([pd.Grouper(level=1), "A"]).sum()</code></pre>
+<pre class="code-out"><code>          B
+second A
+one    1  2
+       2  4
+       3  6
+two    1  4
+       2  5
+       3  7</code></pre>
+</div>
+
+<p>Index levels may also be specified by name.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.groupby([pd.Grouper(level="second"), "A"]).sum()</code></pre>
+<pre class="code-out"><code>          B
+second A
+one    1  2
+       2  4
+       3  6
+two    1  4
+       2  5
+       3  7</code></pre>
+</div>
+
+<p>Index level names may be specified as keys directly to <code>groupby</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.groupby(["second", "A"]).sum()</code></pre>
+<pre class="code-out"><code>          B
+second A
+one    1  2
+       2  4
+       3  6
+two    1  4
+       2  5
+       3  7</code></pre>
+</div>
+
+<h3>DataFrame column selection in GroupBy</h3>
+
+<p>Once you have created the GroupBy object from a DataFrame, you might want to do
+something different for each of the columns. Thus, by using <code>[]</code> on the GroupBy
+object in a similar way as the one used to get a column from a DataFrame, you can do:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    {
+        "A": ["foo", "bar", "foo", "bar", "foo", "bar", "foo", "foo"],
+        "B": ["one", "one", "two", "three", "two", "two", "one", "three"],
+        "C": np.random.randn(8),
+        "D": np.random.randn(8),
+    }
+)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>     A      B         C         D
+0  foo    one -0.575247  1.346061
+1  bar    one  0.254161  1.511763
+2  foo    two -1.143704  1.627081
+3  bar  three  0.215897 -0.990582
+4  foo    two  1.193555 -0.441652
+5  bar    two -0.077118  1.211526
+6  foo    one -0.408530  0.268520
+7  foo  three -0.862495  0.024580</code></pre>
+<pre class="code-in"><code>grouped = df.groupby(["A"])</code></pre>
+<pre class="code-in"><code>grouped_C = grouped["C"]</code></pre>
+<pre class="code-in"><code>grouped_D = grouped["D"]</code></pre>
+</div>
+
+<p>This is mainly syntactic sugar for the alternative, which is much more verbose:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df["C"].groupby(df["A"])</code></pre>
+<pre class="code-out"><code>&lt;pandas.api.typing.SeriesGroupBy object at 0x7ff6138b2390&gt;</code></pre>
+</div>
+
+<p>Additionally, this method avoids recomputing the internal grouping information
+derived from the passed key.</p>
+
+<p>You can also include the grouping columns if you want to operate on them.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped[["A", "B"]].sum()</code></pre>
+<pre class="code-out"><code>                   A                  B
+A
+bar        barbarbar        onethreetwo
+foo  foofoofoofoofoo  onetwotwoonethree</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>The <code>groupby</code> operation in pandas drops the <code>name</code> field of the columns Index object
+after the operation. This change ensures consistency in syntax between different
+column selection methods within groupby operations.</p>
+
+</div>
+
+<h2>Iterating through groups</h2>
+
+<p>With the GroupBy object in hand, iterating through the grouped data is very
+natural and functions similarly to <a href="https://docs.python.org/3/library/itertools.html#itertools.groupby" target="_blank" rel="noopener"><code>itertools.groupby()</code></a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped = df.groupby('A')</code></pre>
+<pre class="code-in"><code>for name, group in grouped:
+    print(name)
+    print(group)</code></pre>
+<pre class="code-out"><code>bar
+     A      B         C         D
+1  bar    one  0.254161  1.511763
+3  bar  three  0.215897 -0.990582
+5  bar    two -0.077118  1.211526
+foo
+     A      B         C         D
+0  foo    one -0.575247  1.346061
+2  foo    two -1.143704  1.627081
+4  foo    two  1.193555 -0.441652
+6  foo    one -0.408530  0.268520
+7  foo  three -0.862495  0.024580</code></pre>
+</div>
+
+<p>In the case of grouping by multiple keys, the group name will be a tuple:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>for name, group in df.groupby(['A', 'B']):
+    print(name)
+    print(group)</code></pre>
+<pre class="code-out"><code>('bar', 'one')
+     A    B         C         D
+1  bar  one  0.254161  1.511763
+('bar', 'three')
+     A      B         C         D
+3  bar  three  0.215897 -0.990582
+('bar', 'two')
+     A    B         C         D
+5  bar  two -0.077118  1.211526
+('foo', 'one')
+     A    B         C         D
+0  foo  one -0.575247  1.346061
+6  foo  one -0.408530  0.268520
+('foo', 'three')
+     A      B         C        D
+7  foo  three -0.862495  0.02458
+('foo', 'two')
+     A    B         C         D
+2  foo  two -1.143704  1.627081
+4  foo  two  1.193555 -0.441652</code></pre>
+</div>
+
+<p>See <a href="#time-series-date-functionality">Iterating through groups</a>.</p>
+
+<h2>Selecting a group</h2>
+
+<p>A single group can be selected using
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.get_group.html#pandas.api.typing.DataFrameGroupBy.get_group" target="_blank" rel="noopener"><code>DataFrameGroupBy.get_group()</code></a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped.get_group("bar")</code></pre>
+<pre class="code-out"><code>     A      B         C         D
+1  bar    one  0.254161  1.511763
+3  bar  three  0.215897 -0.990582
+5  bar    two -0.077118  1.211526</code></pre>
+</div>
+
+<p>Or for an object grouped on multiple columns:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.groupby(["A", "B"]).get_group(("bar", "one"))</code></pre>
+<pre class="code-out"><code>     A    B         C         D
+1  bar  one  0.254161  1.511763</code></pre>
+</div>
+
+<h2>Aggregation</h2>
+
+<p>An aggregation is a GroupBy operation that reduces the dimension of the grouping
+object. The result of an aggregation is, or at least is treated as,
+a scalar value for each column in a group. For example, producing the sum of each
+column in a group of values.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>animals = pd.DataFrame(
+    {
+        "kind": ["cat", "dog", "cat", "dog"],
+        "height": [9.1, 6.0, 9.5, 34.0],
+        "weight": [7.9, 7.5, 9.9, 198.0],
+    }
+)</code></pre>
+<pre class="code-in"><code>animals</code></pre>
+<pre class="code-out"><code>  kind  height  weight
+0  cat     9.1     7.9
+1  dog     6.0     7.5
+2  cat     9.5     9.9
+3  dog    34.0   198.0</code></pre>
+<pre class="code-in"><code>animals.groupby("kind").sum()</code></pre>
+<pre class="code-out"><code>      height  weight
+kind
+cat     18.6    17.8
+dog     40.0   205.5</code></pre>
+</div>
+
+<p>In the result, the keys of the groups appear in the index by default. They can be
+instead included in the columns by passing <code>as_index=False</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>animals.groupby("kind", as_index=False).sum()</code></pre>
+<pre class="code-out"><code>  kind  height  weight
+0  cat    18.6    17.8
+1  dog    40.0   205.5</code></pre>
+</div>
+
+<h3>Built-in aggregation methods</h3>
+
+<p>Many common aggregations are built-in to GroupBy objects as methods. Of the methods
+listed below, those with a <code>*</code> do <em>not</em> have an efficient, GroupBy-specific, implementation.</p>
+
+<table>
+<thead>
+<tr><th>Method</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.any.html#pandas.api.typing.DataFrameGroupBy.any" target="_blank" rel="noopener"><code>any()</code></a></td><td>Compute whether any of the values in the groups are truthy</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.all.html#pandas.api.typing.DataFrameGroupBy.all" target="_blank" rel="noopener"><code>all()</code></a></td><td>Compute whether all of the values in the groups are truthy</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.count.html#pandas.api.typing.DataFrameGroupBy.count" target="_blank" rel="noopener"><code>count()</code></a></td><td>Compute the number of non-NA values in the groups</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.cov.html#pandas.api.typing.DataFrameGroupBy.cov" target="_blank" rel="noopener"><code>cov()</code></a> *</td><td>Compute the covariance of the groups</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.first.html#pandas.api.typing.DataFrameGroupBy.first" target="_blank" rel="noopener"><code>first()</code></a></td><td>Compute the first occurring value in each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.idxmax.html#pandas.api.typing.DataFrameGroupBy.idxmax" target="_blank" rel="noopener"><code>idxmax()</code></a></td><td>Compute the index of the maximum value in each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.idxmin.html#pandas.api.typing.DataFrameGroupBy.idxmin" target="_blank" rel="noopener"><code>idxmin()</code></a></td><td>Compute the index of the minimum value in each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.last.html#pandas.api.typing.DataFrameGroupBy.last" target="_blank" rel="noopener"><code>last()</code></a></td><td>Compute the last occurring value in each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.max.html#pandas.api.typing.DataFrameGroupBy.max" target="_blank" rel="noopener"><code>max()</code></a></td><td>Compute the maximum value in each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.mean.html#pandas.api.typing.DataFrameGroupBy.mean" target="_blank" rel="noopener"><code>mean()</code></a></td><td>Compute the mean of each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.median.html#pandas.api.typing.DataFrameGroupBy.median" target="_blank" rel="noopener"><code>median()</code></a></td><td>Compute the median of each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.min.html#pandas.api.typing.DataFrameGroupBy.min" target="_blank" rel="noopener"><code>min()</code></a></td><td>Compute the minimum value in each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.nunique.html#pandas.api.typing.DataFrameGroupBy.nunique" target="_blank" rel="noopener"><code>nunique()</code></a></td><td>Compute the number of unique values in each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.prod.html#pandas.api.typing.DataFrameGroupBy.prod" target="_blank" rel="noopener"><code>prod()</code></a></td><td>Compute the product of the values in each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.quantile.html#pandas.api.typing.DataFrameGroupBy.quantile" target="_blank" rel="noopener"><code>quantile()</code></a></td><td>Compute a given quantile of the values in each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.sem.html#pandas.api.typing.DataFrameGroupBy.sem" target="_blank" rel="noopener"><code>sem()</code></a></td><td>Compute the standard error of the mean of the values in each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.size.html#pandas.api.typing.DataFrameGroupBy.size" target="_blank" rel="noopener"><code>size()</code></a></td><td>Compute the number of values in each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.skew.html#pandas.api.typing.DataFrameGroupBy.skew" target="_blank" rel="noopener"><code>skew()</code></a> *</td><td>Compute the skew of the values in each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.std.html#pandas.api.typing.DataFrameGroupBy.std" target="_blank" rel="noopener"><code>std()</code></a></td><td>Compute the standard deviation of the values in each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.sum.html#pandas.api.typing.DataFrameGroupBy.sum" target="_blank" rel="noopener"><code>sum()</code></a></td><td>Compute the sum of the values in each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.var.html#pandas.api.typing.DataFrameGroupBy.var" target="_blank" rel="noopener"><code>var()</code></a></td><td>Compute the variance of the values in each group</td></tr>
+</tbody>
+</table>
+
+<p>Some examples:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.groupby("A")[["C", "D"]].max()</code></pre>
+<pre class="code-out"><code>            C         D
+A
+bar  0.254161  1.511763
+foo  1.193555  1.627081</code></pre>
+<pre class="code-in"><code>df.groupby(["A", "B"]).mean()</code></pre>
+<pre class="code-out"><code>                  C         D
+A   B
+bar one    0.254161  1.511763
+    three  0.215897 -0.990582
+    two   -0.077118  1.211526
+foo one   -0.491888  0.807291
+    three -0.862495  0.024580
+    two    0.024925  0.592714</code></pre>
+</div>
+
+<p>Another aggregation example is to compute the size of each group.
+This is included in GroupBy as the <code>size</code> method. It returns a Series whose
+index consists of the group names and the values are the sizes of each group.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped = df.groupby(["A", "B"])</code></pre>
+<pre class="code-in"><code>grouped.size()</code></pre>
+<pre class="code-out"><code>A    B
+bar  one      1
+     three    1
+     two      1
+foo  one      2
+     three    1
+     two      2
+dtype: int64</code></pre>
+</div>
+
+<p>While the <a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.describe.html#pandas.api.typing.DataFrameGroupBy.describe" target="_blank" rel="noopener"><code>DataFrameGroupBy.describe()</code></a> method is not itself a reducer, it
+can be used to conveniently produce a collection of summary statistics about each of
+the groups.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped.describe()</code></pre>
+<pre class="code-out"><code>              C                      ...         D
+          count      mean       std  ...       50%       75%       max
+A   B                                ...
+bar one     1.0  0.254161       NaN  ...  1.511763  1.511763  1.511763
+    three   1.0  0.215897       NaN  ... -0.990582 -0.990582 -0.990582
+    two     1.0 -0.077118       NaN  ...  1.211526  1.211526  1.211526
+foo one     2.0 -0.491888  0.117887  ...  0.807291  1.076676  1.346061
+    three   1.0 -0.862495       NaN  ...  0.024580  0.024580  0.024580
+    two     2.0  0.024925  1.652692  ...  0.592714  1.109898  1.627081
+
+[6 rows x 16 columns]</code></pre>
+</div>
+
+<p>Another aggregation example is to compute the number of unique values of each group.
+This is similar to the <a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.value_counts.html#pandas.api.typing.DataFrameGroupBy.value_counts" target="_blank" rel="noopener"><code>DataFrameGroupBy.value_counts()</code></a> function, except that it only counts the
+number of unique values.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ll = [['foo', 1], ['foo', 2], ['foo', 2], ['bar', 1], ['bar', 1]]</code></pre>
+<pre class="code-in"><code>df4 = pd.DataFrame(ll, columns=["A", "B"])</code></pre>
+<pre class="code-in"><code>df4</code></pre>
+<pre class="code-out"><code>     A  B
+0  foo  1
+1  foo  2
+2  foo  2
+3  bar  1
+4  bar  1</code></pre>
+<pre class="code-in"><code>df4.groupby("A")["B"].nunique()</code></pre>
+<pre class="code-out"><code>A
+bar    1
+foo    2
+Name: B, dtype: int64</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Aggregation functions <strong>will not</strong> return the groups that you are aggregating over
+as named <em>columns</em> when <code>as_index=True</code>, the default. The grouped columns will
+be the <strong>indices</strong> of the returned object.</p>
+
+<p>Passing <code>as_index=False</code> <strong>will</strong> return the groups that you are aggregating over as
+named columns, regardless if they are named <strong>indices</strong> or <em>columns</em> in the inputs.</p>
+
+</div>
+
+<h3>The <a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.aggregate.html#pandas.api.typing.DataFrameGroupBy.aggregate" target="_blank" rel="noopener"><code>aggregate()</code></a> method</h3>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>The <a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.aggregate.html#pandas.api.typing.DataFrameGroupBy.aggregate" target="_blank" rel="noopener"><code>aggregate()</code></a> method can accept many different types of
+inputs. This section details using string aliases for various GroupBy methods; other
+inputs are detailed in the sections below.</p>
+
+</div>
+
+<p>Any reduction method that pandas implements can be passed as a string to
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.aggregate.html#pandas.api.typing.DataFrameGroupBy.aggregate" target="_blank" rel="noopener"><code>aggregate()</code></a>. Users are encouraged to use the shorthand,
+<code>agg</code>. It will operate as if the corresponding method was called.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped = df.groupby("A")</code></pre>
+<pre class="code-in"><code>grouped[["C", "D"]].aggregate("sum")</code></pre>
+<pre class="code-out"><code>            C         D
+A
+bar  0.392940  1.732707
+foo -1.796421  2.824590</code></pre>
+<pre class="code-in"><code>grouped = df.groupby(["A", "B"])</code></pre>
+<pre class="code-in"><code>grouped.agg("sum")</code></pre>
+<pre class="code-out"><code>                  C         D
+A   B
+bar one    0.254161  1.511763
+    three  0.215897 -0.990582
+    two   -0.077118  1.211526
+foo one   -0.983776  1.614581
+    three -0.862495  0.024580
+    two    0.049851  1.185429</code></pre>
+</div>
+
+<p>The result of the aggregation will have the group names as the
+new index. In the case of multiple keys, the result is a
+<a href="#multiindex-advanced-indexing">MultiIndex</a> by default. As mentioned above, this can be
+changed by using the <code>as_index</code> option:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped = df.groupby(["A", "B"], as_index=False)</code></pre>
+<pre class="code-in"><code>grouped.agg("sum")</code></pre>
+<pre class="code-out"><code>     A      B         C         D
+0  bar    one  0.254161  1.511763
+1  bar  three  0.215897 -0.990582
+2  bar    two -0.077118  1.211526
+3  foo    one -0.983776  1.614581
+4  foo  three -0.862495  0.024580
+5  foo    two  0.049851  1.185429</code></pre>
+<pre class="code-in"><code>df.groupby("A", as_index=False)[["C", "D"]].agg("sum")</code></pre>
+<pre class="code-out"><code>     A         C         D
+0  bar  0.392940  1.732707
+1  foo -1.796421  2.824590</code></pre>
+</div>
+
+<p>Note that you could use the <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.reset_index.html#pandas.DataFrame.reset_index" target="_blank" rel="noopener"><code>DataFrame.reset_index()</code></a> DataFrame function to achieve
+the same result as the column names are stored in the resulting <code>MultiIndex</code>, although
+this will make an extra copy.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.groupby(["A", "B"]).agg("sum").reset_index()</code></pre>
+<pre class="code-out"><code>     A      B         C         D
+0  bar    one  0.254161  1.511763
+1  bar  three  0.215897 -0.990582
+2  bar    two -0.077118  1.211526
+3  foo    one -0.983776  1.614581
+4  foo  three -0.862495  0.024580
+5  foo    two  0.049851  1.185429</code></pre>
+</div>
+
+<h3>Aggregation with user-defined functions</h3>
+
+<p>Users can also provide their own User-Defined Functions (UDFs) for custom aggregations.</p>
+
+<div class="admonition">
+<p class="admonition-title">Warning</p>
+
+<p>When aggregating with a UDF, the UDF should not mutate the
+provided <code>Series</code>. See <a href="#frequently-asked-questions-faq">Mutating with User Defined Function (UDF) methods</a> for more information.</p>
+
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Aggregating with a UDF is often less performant than using
+the pandas built-in methods on GroupBy. Consider breaking up a complex operation
+into a chain of operations that utilize the built-in methods.</p>
+
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>animals</code></pre>
+<pre class="code-out"><code>  kind  height  weight
+0  cat     9.1     7.9
+1  dog     6.0     7.5
+2  cat     9.5     9.9
+3  dog    34.0   198.0</code></pre>
+<pre class="code-in"><code>animals.groupby("kind")[["height"]].agg(lambda x: set(x))</code></pre>
+<pre class="code-out"><code>           height
+kind
+cat    {9.1, 9.5}
+dog   {34.0, 6.0}</code></pre>
+</div>
+
+<p>The resulting dtype will reflect that of the aggregating function. If the results from different groups have
+different dtypes, then a common dtype will be determined in the same way as <code>DataFrame</code> construction.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>animals.groupby("kind")[["height"]].agg(lambda x: x.astype(int).sum())</code></pre>
+<pre class="code-out"><code>      height
+kind
+cat       18
+dog       40</code></pre>
+</div>
+
+<h3>Applying multiple functions at once</h3>
+
+<p>On a grouped <code>Series</code>, you can pass a list or dict of functions to
+<code>SeriesGroupBy.agg()</code>, outputting a DataFrame:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped = df.groupby("A")</code></pre>
+<pre class="code-in"><code>grouped["C"].agg(["sum", "mean", "std"])</code></pre>
+<pre class="code-out"><code>          sum      mean       std
+A
+bar  0.392940  0.130980  0.181231
+foo -1.796421 -0.359284  0.912265</code></pre>
+</div>
+
+<p>On a grouped <code>DataFrame</code>, you can pass a list of functions to
+<code>DataFrameGroupBy.agg()</code> to aggregate each
+column, which produces an aggregated result with a hierarchical column index:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped[["C", "D"]].agg(["sum", "mean", "std"])</code></pre>
+<pre class="code-out"><code>            C                             D
+          sum      mean       std       sum      mean       std
+A
+bar  0.392940  0.130980  0.181231  1.732707  0.577569  1.366330
+foo -1.796421 -0.359284  0.912265  2.824590  0.564918  0.884785</code></pre>
+</div>
+
+<p>The resulting aggregations are named after the functions themselves.</p>
+
+<p>For a <code>Series</code>, if you need to rename, you can add in a chained operation like this:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>(
+    grouped["C"]
+    .agg(["sum", "mean", "std"])
+    .rename(columns={"sum": "foo", "mean": "bar", "std": "baz"})
+)</code></pre>
+<pre class="code-out"><code>          foo       bar       baz
+A
+bar  0.392940  0.130980  0.181231
+foo -1.796421 -0.359284  0.912265</code></pre>
+</div>
+
+<p>Or, you can simply pass a list of tuples each with the name of the new column and the aggregate function:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>(
+   grouped["C"]
+   .agg([("foo", "sum"), ("bar", "mean"), ("baz", "std")])
+)</code></pre>
+<pre class="code-out"><code>          foo       bar       baz
+A
+bar  0.392940  0.130980  0.181231
+foo -1.796421 -0.359284  0.912265</code></pre>
+</div>
+
+<p>For a grouped <code>DataFrame</code>, you can rename in a similar manner:</p>
+
+<p>By chaining <code>rename</code> operation,</p>
+
+<div class="code-block">
+<pre class="code-in"><code>(
+    grouped[["C", "D"]].agg(["sum", "mean", "std"]).rename(
+        columns={"sum": "foo", "mean": "bar", "std": "baz"}
+    )
+)</code></pre>
+<pre class="code-out"><code>            C                             D
+          foo       bar       baz       foo       bar       baz
+A
+bar  0.392940  0.130980  0.181231  1.732707  0.577569  1.366330
+foo -1.796421 -0.359284  0.912265  2.824590  0.564918  0.884785</code></pre>
+</div>
+
+<p>Or, passing a list of tuples,</p>
+
+<div class="code-block">
+<pre class="code-in"><code>(
+   grouped[["C", "D"]].agg(
+      [("foo", "sum"), ("bar", "mean"), ("baz", "std")]
+   )
+)</code></pre>
+<pre class="code-out"><code>            C                             D
+          foo       bar       baz       foo       bar       baz
+A
+bar  0.392940  0.130980  0.181231  1.732707  0.577569  1.366330
+foo -1.796421 -0.359284  0.912265  2.824590  0.564918  0.884785</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>In general, the output column names should be unique, but pandas will allow
+you apply to the same function (or two functions with the same name) to the same
+column.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped["C"].agg(["sum", "sum"])</code></pre>
+<pre class="code-out"><code>          sum       sum
+A
+bar  0.392940  0.392940
+foo -1.796421 -1.796421</code></pre>
+</div>
+
+<p>pandas also allows you to provide multiple lambdas. In this case, pandas
+will mangle the name of the (nameless) lambda functions, appending <code>_&lt;i&gt;</code>
+to each subsequent lambda.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped["C"].agg([lambda x: x.max() - x.min(), lambda x: x.median() - x.mean()])</code></pre>
+<pre class="code-out"><code>     &lt;lambda_0&gt;  &lt;lambda_1&gt;
+A
+bar    0.331279    0.084917
+foo    2.337259   -0.215962</code></pre>
+</div>
+
+</div>
+
+<h3>Named aggregation</h3>
+
+<p>To support column-specific aggregation <em>with control over the output column names</em>, pandas
+accepts the special syntax in <a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.agg.html#pandas.api.typing.DataFrameGroupBy.agg" target="_blank" rel="noopener"><code>DataFrameGroupBy.agg()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.SeriesGroupBy.agg.html#pandas.api.typing.SeriesGroupBy.agg" target="_blank" rel="noopener"><code>SeriesGroupBy.agg()</code></a>, known as “named aggregation”, where</p>
+
+<ul>
+<li><p>The keywords are the <em>output</em> column names</p>
+
+</li>
+<li><p>The values are tuples whose first element is the column to select
+and the second element is the aggregation to apply to that column. pandas
+provides the <a href="https://pandas.pydata.org/docs/reference/api/pandas.NamedAgg.html#pandas.NamedAgg" target="_blank" rel="noopener"><code>NamedAgg</code></a> namedtuple with the fields <code>['column', 'aggfunc']</code>
+to make it clearer what the arguments are. As usual, the aggregation can
+be a callable or a string alias.</p>
+
+</li>
+</ul>
+
+<div class="code-block">
+<pre class="code-in"><code>animals</code></pre>
+<pre class="code-out"><code>  kind  height  weight
+0  cat     9.1     7.9
+1  dog     6.0     7.5
+2  cat     9.5     9.9
+3  dog    34.0   198.0</code></pre>
+<pre class="code-in"><code>animals.groupby("kind").agg(
+    min_height=pd.NamedAgg(column="height", aggfunc="min"),
+    max_height=pd.NamedAgg(column="height", aggfunc="max"),
+    average_weight=pd.NamedAgg(column="weight", aggfunc="mean"),
+)</code></pre>
+<pre class="code-out"><code>      min_height  max_height  average_weight
+kind
+cat          9.1         9.5            8.90
+dog          6.0        34.0          102.75</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.NamedAgg.html#pandas.NamedAgg" target="_blank" rel="noopener"><code>NamedAgg</code></a> is just a <code>namedtuple</code>. Plain tuples are allowed as well.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>animals.groupby("kind").agg(
+    min_height=("height", "min"),
+    max_height=("height", "max"),
+    average_weight=("weight", "mean"),
+)</code></pre>
+<pre class="code-out"><code>      min_height  max_height  average_weight
+kind
+cat          9.1         9.5            8.90
+dog          6.0        34.0          102.75</code></pre>
+</div>
+
+<p>If the column names you want are not valid Python keywords, construct a dictionary
+and unpack the keyword arguments</p>
+
+<div class="code-block">
+<pre class="code-in"><code>animals.groupby("kind").agg(
+    **{
+        "total weight": pd.NamedAgg(column="weight", aggfunc="sum")
+    }
+)</code></pre>
+<pre class="code-out"><code>      total weight
+kind
+cat           17.8
+dog          205.5</code></pre>
+</div>
+
+<p>When using named aggregation, additional keyword arguments are not passed through
+to the aggregation functions; only pairs
+of <code>(column, aggfunc)</code> should be passed as <code>**kwargs</code>. If your aggregation functions
+require additional arguments, apply them partially with <code>functools.partial()</code>.</p>
+
+<p>Named aggregation is also valid for Series groupby aggregations. In this case there’s
+no column selection, so the values are just the functions.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>animals.groupby("kind").height.agg(
+    min_height="min",
+    max_height="max",
+)</code></pre>
+<pre class="code-out"><code>      min_height  max_height
+kind
+cat          9.1         9.5
+dog          6.0        34.0</code></pre>
+</div>
+
+<h3>Applying different functions to DataFrame columns</h3>
+
+<p>By passing a dict to <code>aggregate</code> you can apply a different aggregation to the
+columns of a DataFrame:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped.agg({"C": "sum", "D": lambda x: np.std(x, ddof=1)})</code></pre>
+<pre class="code-out"><code>            C         D
+A
+bar  0.392940  1.366330
+foo -1.796421  0.884785</code></pre>
+</div>
+
+<p>The function names can also be strings. In order for a string to be valid it
+must be implemented on GroupBy:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped.agg({"C": "sum", "D": "std"})</code></pre>
+<pre class="code-out"><code>            C         D
+A
+bar  0.392940  1.366330
+foo -1.796421  0.884785</code></pre>
+</div>
+
+<h2>Transformation</h2>
+
+<p>A transformation is a GroupBy operation whose result is indexed the same
+as the one being grouped. Common examples include <a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.cumsum.html#pandas.api.typing.DataFrameGroupBy.cumsum" target="_blank" rel="noopener"><code>cumsum()</code></a> and
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.diff.html#pandas.api.typing.DataFrameGroupBy.diff" target="_blank" rel="noopener"><code>diff()</code></a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>speeds</code></pre>
+<pre class="code-out"><code>          class           order  max_speed
+falcon     bird   Falconiformes      389.0
+parrot     bird  Psittaciformes       24.0
+lion     mammal       Carnivora       80.2
+monkey   mammal        Primates        NaN
+leopard  mammal       Carnivora       58.0</code></pre>
+<pre class="code-in"><code>grouped = speeds.groupby("class")["max_speed"]</code></pre>
+<pre class="code-in"><code>grouped.cumsum()</code></pre>
+<pre class="code-out"><code>falcon     389.0
+parrot     413.0
+lion        80.2
+monkey       NaN
+leopard    138.2
+Name: max_speed, dtype: float64</code></pre>
+<pre class="code-in"><code>grouped.diff()</code></pre>
+<pre class="code-out"><code>falcon       NaN
+parrot    -365.0
+lion         NaN
+monkey       NaN
+leopard      NaN
+Name: max_speed, dtype: float64</code></pre>
+</div>
+
+<p>Unlike aggregations, the groupings that are used to split
+the original object are not included in the result.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Since transformations do not include the groupings that are used to split the result,
+the arguments <code>as_index</code> and <code>sort</code> in <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.groupby.html#pandas.DataFrame.groupby" target="_blank" rel="noopener"><code>DataFrame.groupby()</code></a> and
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.groupby.html#pandas.Series.groupby" target="_blank" rel="noopener"><code>Series.groupby()</code></a> have no effect.</p>
+
+</div>
+
+<p>A common use of a transformation is to add the result back into the original DataFrame.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>result = speeds.copy()</code></pre>
+<pre class="code-in"><code>result["cumsum"] = grouped.cumsum()</code></pre>
+<pre class="code-in"><code>result["diff"] = grouped.diff()</code></pre>
+<pre class="code-in"><code>result</code></pre>
+<pre class="code-out"><code>          class           order  max_speed  cumsum   diff
+falcon     bird   Falconiformes      389.0   389.0    NaN
+parrot     bird  Psittaciformes       24.0   413.0 -365.0
+lion     mammal       Carnivora       80.2    80.2    NaN
+monkey   mammal        Primates        NaN     NaN    NaN
+leopard  mammal       Carnivora       58.0   138.2    NaN</code></pre>
+</div>
+
+<h3>Built-in transformation methods</h3>
+
+<p>The following methods on GroupBy act as transformations.</p>
+
+<table>
+<thead>
+<tr><th>Method</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.bfill.html#pandas.api.typing.DataFrameGroupBy.bfill" target="_blank" rel="noopener"><code>bfill()</code></a></td><td>Back fill NA values within each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.cumcount.html#pandas.api.typing.DataFrameGroupBy.cumcount" target="_blank" rel="noopener"><code>cumcount()</code></a></td><td>Compute the cumulative count within each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.cummax.html#pandas.api.typing.DataFrameGroupBy.cummax" target="_blank" rel="noopener"><code>cummax()</code></a></td><td>Compute the cumulative max within each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.cummin.html#pandas.api.typing.DataFrameGroupBy.cummin" target="_blank" rel="noopener"><code>cummin()</code></a></td><td>Compute the cumulative min within each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.cumprod.html#pandas.api.typing.DataFrameGroupBy.cumprod" target="_blank" rel="noopener"><code>cumprod()</code></a></td><td>Compute the cumulative product within each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.cumsum.html#pandas.api.typing.DataFrameGroupBy.cumsum" target="_blank" rel="noopener"><code>cumsum()</code></a></td><td>Compute the cumulative sum within each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.diff.html#pandas.api.typing.DataFrameGroupBy.diff" target="_blank" rel="noopener"><code>diff()</code></a></td><td>Compute the difference between adjacent values within each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.ffill.html#pandas.api.typing.DataFrameGroupBy.ffill" target="_blank" rel="noopener"><code>ffill()</code></a></td><td>Forward fill NA values within each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.pct_change.html#pandas.api.typing.DataFrameGroupBy.pct_change" target="_blank" rel="noopener"><code>pct_change()</code></a></td><td>Compute the percent change between adjacent values within each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.rank.html#pandas.api.typing.DataFrameGroupBy.rank" target="_blank" rel="noopener"><code>rank()</code></a></td><td>Compute the rank of each value within each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.shift.html#pandas.api.typing.DataFrameGroupBy.shift" target="_blank" rel="noopener"><code>shift()</code></a></td><td>Shift values up or down within each group</td></tr>
+</tbody>
+</table>
+
+<p>In addition, passing any built-in aggregation method as a string to
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.transform.html#pandas.api.typing.DataFrameGroupBy.transform" target="_blank" rel="noopener"><code>transform()</code></a> (see the next section) will broadcast the result
+across the group, producing a transformed result. If the aggregation method has an efficient
+implementation, this will be performant as well.</p>
+
+<h3>The <a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.transform.html#pandas.api.typing.DataFrameGroupBy.transform" target="_blank" rel="noopener"><code>transform()</code></a> method</h3>
+
+<p>Similar to the aggregation method, the
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.transform.html#pandas.api.typing.DataFrameGroupBy.transform" target="_blank" rel="noopener"><code>transform()</code></a> method can accept string aliases to the built-in
+transformation methods in the previous section. It can <em>also</em> accept string aliases to
+the built-in aggregation methods. When an aggregation method is provided, the result
+will be broadcast across the group.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>speeds</code></pre>
+<pre class="code-out"><code>          class           order  max_speed
+falcon     bird   Falconiformes      389.0
+parrot     bird  Psittaciformes       24.0
+lion     mammal       Carnivora       80.2
+monkey   mammal        Primates        NaN
+leopard  mammal       Carnivora       58.0</code></pre>
+<pre class="code-in"><code>grouped = speeds.groupby("class")[["max_speed"]]</code></pre>
+<pre class="code-in"><code>grouped.transform("cumsum")</code></pre>
+<pre class="code-out"><code>         max_speed
+falcon       389.0
+parrot       413.0
+lion          80.2
+monkey         NaN
+leopard      138.2</code></pre>
+<pre class="code-in"><code>grouped.transform("sum")</code></pre>
+<pre class="code-out"><code>         max_speed
+falcon       413.0
+parrot       413.0
+lion         138.2
+monkey       138.2
+leopard      138.2</code></pre>
+</div>
+
+<p>In addition to string aliases, the <a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.transform.html#pandas.api.typing.DataFrameGroupBy.transform" target="_blank" rel="noopener"><code>transform()</code></a> method can
+also accept User-Defined Functions (UDFs). The UDF must:</p>
+
+<ul>
+<li><p>Return a result that is either the same size as the group chunk or
+broadcastable to the size of the group chunk (e.g., a scalar,
+<code>grouped.transform(lambda x: x.iloc[-1])</code>).</p>
+
+</li>
+<li><p>Operate column-by-column on the group chunk.  The transform is applied to
+the first group chunk using chunk.apply.</p>
+
+</li>
+<li><p>Not perform in-place operations on the group chunk. Group chunks should
+be treated as immutable, and changes to a group chunk may produce unexpected
+results. See <a href="#frequently-asked-questions-faq">Mutating with User Defined Function (UDF) methods</a> for more information.</p>
+
+</li>
+<li><p>(Optionally) operates on all columns of the entire group chunk at once. If this is
+supported, a fast path is used starting from the <em>second</em> chunk.</p>
+
+</li>
+</ul>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Transforming by supplying <code>transform</code> with a UDF is
+often less performant than using the built-in methods on GroupBy.
+Consider breaking up a complex operation into a chain of operations that utilize
+the built-in methods.</p>
+
+<p>All of the examples in this section can be made more performant by calling
+built-in methods instead of using UDFs.
+See below for examples.</p>
+
+</div>
+
+<p>Changed in version 2.0.0: When using <code>.transform</code> on a grouped DataFrame and the transformation function
+returns a DataFrame, pandas now aligns the result’s index
+with the input’s index. You can call <code>.to_numpy()</code> within the transformation
+function to avoid alignment.</p>
+
+<p>Similar to The aggregate() method, the resulting dtype will reflect that of the
+transformation function. If the results from different groups have different dtypes, then
+a common dtype will be determined in the same way as <code>DataFrame</code> construction.</p>
+
+<p>Suppose we wish to standardize the data within each group:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>index = pd.date_range("10/1/1999", periods=1100)</code></pre>
+<pre class="code-in"><code>ts = pd.Series(np.random.normal(0.5, 2, 1100), index)</code></pre>
+<pre class="code-in"><code>ts = ts.rolling(window=100, min_periods=100).mean().dropna()</code></pre>
+<pre class="code-in"><code>ts.head()</code></pre>
+<pre class="code-out"><code>2000-01-08    0.779333
+2000-01-09    0.778852
+2000-01-10    0.786476
+2000-01-11    0.782797
+2000-01-12    0.798110
+Freq: D, dtype: float64</code></pre>
+<pre class="code-in"><code>ts.tail()</code></pre>
+<pre class="code-out"><code>2002-09-30    0.660294
+2002-10-01    0.631095
+2002-10-02    0.673601
+2002-10-03    0.709213
+2002-10-04    0.719369
+Freq: D, dtype: float64</code></pre>
+<pre class="code-in"><code>transformed = ts.groupby(lambda x: x.year).transform(
+    lambda x: (x - x.mean()) / x.std()
+)</code></pre>
+</div>
+
+<p>We would expect the result to now have mean 0 and standard deviation 1 within
+each group (up to floating-point error), which we can easily check:</p>
+
+<div class="code-block">
+<pre class="code-out"><code># Original Data</code></pre>
+<pre class="code-in"><code>grouped = ts.groupby(lambda x: x.year)</code></pre>
+<pre class="code-in"><code>grouped.mean()</code></pre>
+<pre class="code-out"><code>2000    0.442441
+2001    0.526246
+2002    0.459365
+dtype: float64</code></pre>
+<pre class="code-in"><code>grouped.std()</code></pre>
+<pre class="code-out"><code>2000    0.131752
+2001    0.210945
+2002    0.128753
+dtype: float64
+
+# Transformed Data</code></pre>
+<pre class="code-in"><code>grouped_trans = transformed.groupby(lambda x: x.year)</code></pre>
+<pre class="code-in"><code>grouped_trans.mean()</code></pre>
+<pre class="code-out"><code>2000   -4.870756e-16
+2001   -1.545187e-16
+2002    4.136282e-16
+dtype: float64</code></pre>
+<pre class="code-in"><code>grouped_trans.std()</code></pre>
+<pre class="code-out"><code>2000    1.0
+2001    1.0
+2002    1.0
+dtype: float64</code></pre>
+</div>
+
+<p>We can also visually compare the original and transformed data sets.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>compare = pd.DataFrame({"Original": ts, "Transformed": transformed})</code></pre>
+<pre class="code-in"><code>compare.plot()</code></pre>
+<pre class="code-out"><code>&lt;Axes: &gt;</code></pre>
+</div>
+
+<p><img src="https://pandas.pydata.org/docs/_images/groupby_transform_plot.png" alt="groupby_transform_plot.png" style="max-width:100%;height:auto"></p>
+
+<p>Transformation functions that have lower dimension outputs are broadcast to
+match the shape of the input array.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ts.groupby(lambda x: x.year).transform(lambda x: x.max() - x.min())</code></pre>
+<pre class="code-out"><code>2000-01-08    0.623893
+2000-01-09    0.623893
+2000-01-10    0.623893
+2000-01-11    0.623893
+2000-01-12    0.623893
+                ...
+2002-09-30    0.558275
+2002-10-01    0.558275
+2002-10-02    0.558275
+2002-10-03    0.558275
+2002-10-04    0.558275
+Freq: D, Length: 1001, dtype: float64</code></pre>
+</div>
+
+<p>Another common data transform is to replace missing data with the group mean.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>cols = ["A", "B", "C"]</code></pre>
+<pre class="code-in"><code>values = np.random.randn(1000, 3)</code></pre>
+<pre class="code-in"><code>values[np.random.randint(0, 1000, 100), 0] = np.nan</code></pre>
+<pre class="code-in"><code>values[np.random.randint(0, 1000, 50), 1] = np.nan</code></pre>
+<pre class="code-in"><code>values[np.random.randint(0, 1000, 200), 2] = np.nan</code></pre>
+<pre class="code-in"><code>data_df = pd.DataFrame(values, columns=cols)</code></pre>
+<pre class="code-in"><code>data_df</code></pre>
+<pre class="code-out"><code>            A         B         C
+0    1.539708 -1.166480  0.533026
+1    1.302092 -0.505754       NaN
+2   -0.371983  1.104803 -0.651520
+3   -1.309622  1.118697 -1.161657
+4   -1.924296  0.396437  0.812436
+..        ...       ...       ...
+995 -0.093110  0.683847 -0.774753
+996 -0.185043  1.438572       NaN
+997 -0.394469 -0.642343  0.011374
+998 -1.174126  1.857148       NaN
+999  0.234564  0.517098  0.393534
+
+[1000 rows x 3 columns]</code></pre>
+<pre class="code-in"><code>countries = np.array(["US", "UK", "GR", "JP"])</code></pre>
+<pre class="code-in"><code>key = countries[np.random.randint(0, 4, 1000)]</code></pre>
+<pre class="code-in"><code>grouped = data_df.groupby(key)</code></pre>
+<pre class="code-out"><code># Non-NA count in each group</code></pre>
+<pre class="code-in"><code>grouped.count()</code></pre>
+<pre class="code-out"><code>      A    B    C
+GR  209  217  189
+JP  240  255  217
+UK  216  231  193
+US  239  250  217</code></pre>
+<pre class="code-in"><code>transformed = grouped.transform(lambda x: x.fillna(x.mean()))</code></pre>
+</div>
+
+<p>We can verify that the group means have not changed in the transformed data,
+and that the transformed data contains no NAs.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped_trans = transformed.groupby(key)</code></pre>
+<pre class="code-in"><code>grouped.mean()  # original group means</code></pre>
+<pre class="code-out"><code>           A         B         C
+GR -0.098371 -0.015420  0.068053
+JP  0.069025  0.023100 -0.077324
+UK  0.034069 -0.052580 -0.116525
+US  0.058664 -0.020399  0.028603</code></pre>
+<pre class="code-in"><code>grouped_trans.mean()  # transformation did not change group means</code></pre>
+<pre class="code-out"><code>           A         B         C
+GR -0.098371 -0.015420  0.068053
+JP  0.069025  0.023100 -0.077324
+UK  0.034069 -0.052580 -0.116525
+US  0.058664 -0.020399  0.028603</code></pre>
+<pre class="code-in"><code>grouped.count()  # original has some missing data points</code></pre>
+<pre class="code-out"><code>      A    B    C
+GR  209  217  189
+JP  240  255  217
+UK  216  231  193
+US  239  250  217</code></pre>
+<pre class="code-in"><code>grouped_trans.count()  # counts after transformation</code></pre>
+<pre class="code-out"><code>      A    B    C
+GR  228  228  228
+JP  267  267  267
+UK  247  247  247
+US  258  258  258</code></pre>
+<pre class="code-in"><code>grouped_trans.size()  # Verify non-NA count equals group size</code></pre>
+<pre class="code-out"><code>GR    228
+JP    267
+UK    247
+US    258
+dtype: int64</code></pre>
+</div>
+
+<p>As mentioned in the note above, each of the examples in this section can be computed
+more efficiently using built-in methods. In the code below, the inefficient way
+using a UDF is commented out and the faster alternative appears below.</p>
+
+<div class="code-block">
+<pre class="code-out"><code># result = ts.groupby(lambda x: x.year).transform(
+#     lambda x: (x - x.mean()) / x.std()
+# )</code></pre>
+<pre class="code-in"><code>grouped = ts.groupby(lambda x: x.year)</code></pre>
+<pre class="code-in"><code>result = (ts - grouped.transform("mean")) / grouped.transform("std")</code></pre>
+<pre class="code-out"><code># result = ts.groupby(lambda x: x.year).transform(lambda x: x.max() - x.min())</code></pre>
+<pre class="code-in"><code>grouped = ts.groupby(lambda x: x.year)</code></pre>
+<pre class="code-in"><code>result = grouped.transform("max") - grouped.transform("min")</code></pre>
+<pre class="code-out"><code># grouped = data_df.groupby(key)
+# result = grouped.transform(lambda x: x.fillna(x.mean()))</code></pre>
+<pre class="code-in"><code>grouped = data_df.groupby(key)</code></pre>
+<pre class="code-in"><code>result = data_df.fillna(grouped.transform("mean"))</code></pre>
+</div>
+
+<h3>Window and resample operations</h3>
+
+<p>It is possible to use <code>resample()</code>, <code>expanding()</code> and
+<code>rolling()</code> as methods on groupbys.</p>
+
+<p>The example below will apply the <code>rolling()</code> method on the samples of
+the column B, based on the groups of column A.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df_re = pd.DataFrame({"A": [1] * 10 + [5] * 10, "B": np.arange(20)})</code></pre>
+<pre class="code-in"><code>df_re</code></pre>
+<pre class="code-out"><code>    A   B
+0   1   0
+1   1   1
+2   1   2
+3   1   3
+4   1   4
+.. ..  ..
+15  5  15
+16  5  16
+17  5  17
+18  5  18
+19  5  19
+
+[20 rows x 2 columns]</code></pre>
+<pre class="code-in"><code>df_re.groupby("A").rolling(4).B.mean()</code></pre>
+<pre class="code-out"><code>A
+1  0      NaN
+   1      NaN
+   2      NaN
+   3      1.5
+   4      2.5
+         ...
+5  15    13.5
+   16    14.5
+   17    15.5
+   18    16.5
+   19    17.5
+Name: B, Length: 20, dtype: float64</code></pre>
+</div>
+
+<p>The <code>expanding()</code> method will accumulate a given operation
+(<code>sum()</code> in the example) for all the members of each particular
+group.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df_re.groupby("A").expanding().sum()</code></pre>
+<pre class="code-out"><code>          B
+A
+1 0     0.0
+  1     1.0
+  2     3.0
+  3     6.0
+  4    10.0
+...     ...
+5 15   75.0
+  16   91.0
+  17  108.0
+  18  126.0
+  19  145.0
+
+[20 rows x 1 columns]</code></pre>
+</div>
+
+<p>Suppose you want to use the <code>resample()</code> method to get a daily
+frequency in each group of your dataframe, and wish to complete the
+missing values with the <code>ffill()</code> method.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df_re = pd.DataFrame(
+    {
+        "date": pd.date_range(start="2016-01-01", periods=4, freq="W"),
+        "group": [1, 1, 2, 2],
+        "val": [5, 6, 7, 8],
+    }
+).set_index("date")</code></pre>
+<pre class="code-in"><code>df_re</code></pre>
+<pre class="code-out"><code>            group  val
+date
+2016-01-03      1    5
+2016-01-10      1    6
+2016-01-17      2    7
+2016-01-24      2    8</code></pre>
+<pre class="code-in"><code>df_re.groupby("group").resample("1D").ffill()</code></pre>
+<pre class="code-out"><code>                  val
+group date
+1     2016-01-03    5
+      2016-01-04    5
+      2016-01-05    5
+      2016-01-06    5
+      2016-01-07    5
+...               ...
+2     2016-01-20    7
+      2016-01-21    7
+      2016-01-22    7
+      2016-01-23    7
+      2016-01-24    8
+
+[16 rows x 1 columns]</code></pre>
+</div>
+
+<h2>Filtration</h2>
+
+<p>A filtration is a GroupBy operation that subsets the original grouping object. It
+may either filter out entire groups, part of groups, or both. Filtrations return
+a filtered version of the calling object, including the grouping columns when provided.
+In the following example, <code>class</code> is included in the result.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>speeds</code></pre>
+<pre class="code-out"><code>          class           order  max_speed
+falcon     bird   Falconiformes      389.0
+parrot     bird  Psittaciformes       24.0
+lion     mammal       Carnivora       80.2
+monkey   mammal        Primates        NaN
+leopard  mammal       Carnivora       58.0</code></pre>
+<pre class="code-in"><code>speeds.groupby("class").nth(1)</code></pre>
+<pre class="code-out"><code>         class           order  max_speed
+parrot    bird  Psittaciformes       24.0
+monkey  mammal        Primates        NaN</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Unlike aggregations, filtrations do not add the group keys to the index of the
+result. Because of this, passing <code>as_index=False</code> or <code>sort=True</code> will not
+affect these methods.</p>
+
+</div>
+
+<p>Filtrations will respect subsetting the columns of the GroupBy object.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>speeds.groupby("class")[["order", "max_speed"]].nth(1)</code></pre>
+<pre class="code-out"><code>                 order  max_speed
+parrot  Psittaciformes       24.0
+monkey        Primates        NaN</code></pre>
+</div>
+
+<h3>Built-in filtrations</h3>
+
+<p>The following methods on GroupBy act as filtrations. All these methods have an
+efficient, GroupBy-specific, implementation.</p>
+
+<table>
+<thead>
+<tr><th>Method</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.head.html#pandas.api.typing.DataFrameGroupBy.head" target="_blank" rel="noopener"><code>head()</code></a></td><td>Select the top row(s) of each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.nth.html#pandas.api.typing.DataFrameGroupBy.nth" target="_blank" rel="noopener"><code>nth()</code></a></td><td>Select the nth row(s) of each group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.tail.html#pandas.api.typing.DataFrameGroupBy.tail" target="_blank" rel="noopener"><code>tail()</code></a></td><td>Select the bottom row(s) of each group</td></tr>
+</tbody>
+</table>
+
+<p>Users can also use transformations along with Boolean indexing to construct complex
+filtrations within groups. For example, suppose we are given groups of products and
+their volumes, and we wish to subset the data to only the largest products capturing no
+more than 90% of the total volume within each group.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>product_volumes = pd.DataFrame(
+    {
+        "group": list("xxxxyyy"),
+        "product": list("abcdefg"),
+        "volume": [10, 30, 20, 15, 40, 10, 20],
+    }
+)</code></pre>
+<pre class="code-in"><code>product_volumes</code></pre>
+<pre class="code-out"><code>  group product  volume
+0     x       a      10
+1     x       b      30
+2     x       c      20
+3     x       d      15
+4     y       e      40
+5     y       f      10
+6     y       g      20
+
+# Sort by volume to select the largest products first</code></pre>
+<pre class="code-in"><code>product_volumes = product_volumes.sort_values("volume", ascending=False)</code></pre>
+<pre class="code-in"><code>grouped = product_volumes.groupby("group")["volume"]</code></pre>
+<pre class="code-in"><code>cumpct = grouped.cumsum() / grouped.transform("sum")</code></pre>
+<pre class="code-in"><code>cumpct</code></pre>
+<pre class="code-out"><code>4    0.571429
+1    0.400000
+2    0.666667
+6    0.857143
+3    0.866667
+0    1.000000
+5    1.000000
+Name: volume, dtype: float64</code></pre>
+<pre class="code-in"><code>significant_products = product_volumes[cumpct &lt;= 0.9]</code></pre>
+<pre class="code-in"><code>significant_products.sort_values(["group", "product"])</code></pre>
+<pre class="code-out"><code>  group product  volume
+1     x       b      30
+2     x       c      20
+3     x       d      15
+4     y       e      40
+6     y       g      20</code></pre>
+</div>
+
+<h3>The <code>filter</code> method</h3>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Filtering by supplying <code>filter</code> with a User-Defined Function (UDF) is
+often less performant than using the built-in methods on GroupBy.
+Consider breaking up a complex operation into a chain of operations that utilize
+the built-in methods.</p>
+
+</div>
+
+<p>The <code>filter</code> method takes a User-Defined Function (UDF) that, when applied to
+an entire group, returns either <code>True</code> or <code>False</code>. The result of the <code>filter</code>
+method is then the subset of groups for which the UDF returned <code>True</code>.</p>
+
+<p>Suppose we want to take only elements that belong to groups with a group sum greater
+than 2.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>sf = pd.Series([1, 1, 2, 3, 3, 3])</code></pre>
+<pre class="code-in"><code>sf.groupby(sf).filter(lambda x: x.sum() &gt; 2)</code></pre>
+<pre class="code-out"><code>3    3
+4    3
+5    3
+dtype: int64</code></pre>
+</div>
+
+<p>Another useful operation is filtering out elements that belong to groups
+with only a couple members.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dff = pd.DataFrame({"A": np.arange(8), "B": list("aabbbbcc")})</code></pre>
+<pre class="code-in"><code>dff.groupby("B").filter(lambda x: len(x) &gt; 2)</code></pre>
+<pre class="code-out"><code>   A  B
+2  2  b
+3  3  b
+4  4  b
+5  5  b</code></pre>
+</div>
+
+<p>Alternatively, instead of dropping the offending groups, we can return a
+like-indexed objects where the groups that do not pass the filter are filled
+with NaNs.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dff.groupby("B").filter(lambda x: len(x) &gt; 2, dropna=False)</code></pre>
+<pre class="code-out"><code>     A    B
+0  NaN  NaN
+1  NaN  NaN
+2  2.0    b
+3  3.0    b
+4  4.0    b
+5  5.0    b
+6  NaN  NaN
+7  NaN  NaN</code></pre>
+</div>
+
+<p>For DataFrames with multiple columns, filters should explicitly specify a column as the filter criterion.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dff["C"] = np.arange(8)</code></pre>
+<pre class="code-in"><code>dff.groupby("B").filter(lambda x: len(x["C"]) &gt; 2)</code></pre>
+<pre class="code-out"><code>   A  B  C
+2  2  b  2
+3  3  b  3
+4  4  b  4
+5  5  b  5</code></pre>
+</div>
+
+<h2>Flexible <code>apply</code></h2>
+
+<p>Some operations on the grouped data might not fit into the aggregation,
+transformation, or filtration categories. For these, you can use the <code>apply</code>
+function.</p>
+
+<div class="admonition">
+<p class="admonition-title">Warning</p>
+
+<p><code>apply</code> has to try to infer from the result whether it should act as a reducer,
+transformer, <em>or</em> filter, depending on exactly what is passed to it. Thus the
+grouped column(s) may be included in the output or not. While
+it tries to intelligently guess how to behave, it can sometimes guess wrong.</p>
+
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>All of the examples in this section can be more reliably, and more efficiently,
+computed using other pandas functionality.</p>
+
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>     A      B         C         D
+0  foo    one -0.575247  1.346061
+1  bar    one  0.254161  1.511763
+2  foo    two -1.143704  1.627081
+3  bar  three  0.215897 -0.990582
+4  foo    two  1.193555 -0.441652
+5  bar    two -0.077118  1.211526
+6  foo    one -0.408530  0.268520
+7  foo  three -0.862495  0.024580</code></pre>
+<pre class="code-in"><code>grouped = df.groupby("A")</code></pre>
+<pre class="code-out"><code># could also just call .describe()</code></pre>
+<pre class="code-in"><code>grouped["C"].apply(lambda x: x.describe())</code></pre>
+<pre class="code-out"><code>A
+bar  count    3.000000
+     mean     0.130980
+     std      0.181231
+     min     -0.077118
+     25%      0.069390
+                ...
+foo  min     -1.143704
+     25%     -0.862495
+     50%     -0.575247
+     75%     -0.408530
+     max      1.193555
+Name: C, Length: 16, dtype: float64</code></pre>
+</div>
+
+<p>The dimension of the returned result can also change:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>grouped = df.groupby('A')['C']</code></pre>
+<pre class="code-in"><code>def f(group):
+    return pd.DataFrame({'original': group,
+                         'demeaned': group - group.mean()})</code></pre>
+<pre class="code-in"><code>grouped.apply(f)</code></pre>
+<pre class="code-out"><code>       original  demeaned
+A
+bar 1  0.254161  0.123181
+    3  0.215897  0.084917
+    5 -0.077118 -0.208098
+foo 0 -0.575247 -0.215962
+    2 -1.143704 -0.784420
+    4  1.193555  1.552839
+    6 -0.408530 -0.049245
+    7 -0.862495 -0.503211</code></pre>
+</div>
+
+<p><code>apply</code> on a Series can operate on a returned value from the applied function
+that is itself a series, and possibly upcast the result to a DataFrame:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>def f(x):
+    return pd.Series([x, x ** 2], index=["x", "x^2"])</code></pre>
+<pre class="code-in"><code>s = pd.Series(np.random.rand(5))</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    0.582898
+1    0.098352
+2    0.001438
+3    0.009420
+4    0.815826
+dtype: float64</code></pre>
+<pre class="code-in"><code>s.apply(f)</code></pre>
+<pre class="code-out"><code>          x       x^2
+0  0.582898  0.339770
+1  0.098352  0.009673
+2  0.001438  0.000002
+3  0.009420  0.000089
+4  0.815826  0.665572</code></pre>
+</div>
+
+<p>Similar to The aggregate() method, the resulting dtype will reflect that of the
+apply function. If the results from different groups have different dtypes, then
+a common dtype will be determined in the same way as <code>DataFrame</code> construction.</p>
+
+<h3>Control grouped column(s) placement with <code>group_keys</code></h3>
+
+<p>To control whether the grouped column(s) are included in the indices, you can use
+the argument <code>group_keys</code> which defaults to <code>True</code>. Compare</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.groupby("A", group_keys=True).apply(lambda x: x)</code></pre>
+<pre class="code-out"><code>           B         C         D
+A
+bar 1    one  0.254161  1.511763
+    3  three  0.215897 -0.990582
+    5    two -0.077118  1.211526
+foo 0    one -0.575247  1.346061
+    2    two -1.143704  1.627081
+    4    two  1.193555 -0.441652
+    6    one -0.408530  0.268520
+    7  three -0.862495  0.024580</code></pre>
+</div>
+
+<p>with</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.groupby("A", group_keys=False).apply(lambda x: x)</code></pre>
+<pre class="code-out"><code>       B         C         D
+0    one -0.575247  1.346061
+1    one  0.254161  1.511763
+2    two -1.143704  1.627081
+3  three  0.215897 -0.990582
+4    two  1.193555 -0.441652
+5    two -0.077118  1.211526
+6    one -0.408530  0.268520
+7  three -0.862495  0.024580</code></pre>
+</div>
+
+<h2>Numba accelerated routines</h2>
+
+<p>If <a href="https://numba.pydata.org/" target="_blank" rel="noopener">Numba</a> is installed as an optional dependency, the <code>transform</code> and
+<code>aggregate</code> methods support <code>engine='numba'</code> and <code>engine_kwargs</code> arguments.
+See <a href="#enhancing-performance">enhancing performance with Numba</a> for general usage of the arguments
+and performance considerations.</p>
+
+<p>The function signature must start with <code>values, index</code> <strong>exactly</strong> as the data belonging to each group
+will be passed into <code>values</code>, and the group index will be passed into <code>index</code>.</p>
+
+<div class="admonition">
+<p class="admonition-title">Warning</p>
+
+<p>When using <code>engine='numba'</code>, there will be no “fall back” behavior internally. The group
+data and group index will be passed as NumPy arrays to the JITed user defined function, and no
+alternative execution attempts will be tried.</p>
+
+</div>
+
+<h2>Other useful features</h2>
+
+<h3>Exclusion of non-numeric columns</h3>
+
+<p>Again consider the example DataFrame we’ve been looking at:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>     A      B         C         D
+0  foo    one -0.575247  1.346061
+1  bar    one  0.254161  1.511763
+2  foo    two -1.143704  1.627081
+3  bar  three  0.215897 -0.990582
+4  foo    two  1.193555 -0.441652
+5  bar    two -0.077118  1.211526
+6  foo    one -0.408530  0.268520
+7  foo  three -0.862495  0.024580</code></pre>
+</div>
+
+<p>Suppose we wish to compute the standard deviation grouped by the <code>A</code>
+column. There is a slight problem, namely that we don’t care about the data in
+column <code>B</code> because it is not numeric. You can avoid non-numeric columns by
+specifying <code>numeric_only=True</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.groupby("A").std(numeric_only=True)</code></pre>
+<pre class="code-out"><code>            C         D
+A
+bar  0.181231  1.366330
+foo  0.912265  0.884785</code></pre>
+</div>
+
+<p>Note that <code>df.groupby('A').colname.std().</code> is more efficient than
+<code>df.groupby('A').std().colname</code>. So if the result of an aggregation function
+is only needed over one column (here <code>colname</code>), it may be filtered
+<em>before</em> applying the aggregation function.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from decimal import Decimal</code></pre>
+<pre class="code-in"><code>df_dec = pd.DataFrame(
+    {
+        "id": [1, 2, 1, 2],
+        "int_column": [1, 2, 3, 4],
+        "dec_column": [
+            Decimal("0.50"),
+            Decimal("0.15"),
+            Decimal("0.25"),
+            Decimal("0.40"),
+        ],
+    }
+)</code></pre>
+<pre class="code-in"><code>df_dec.groupby(["id"])[["dec_column"]].sum()</code></pre>
+<pre class="code-out"><code>   dec_column
+id
+1        0.75
+2        0.55</code></pre>
+</div>
+
+<h3>Handling of (un)observed Categorical values</h3>
+
+<p>When using a <code>Categorical</code> grouper (as a single grouper, or as part of multiple groupers), the <code>observed</code> keyword
+controls whether to return a cartesian product of all possible groupers values (<code>observed=False</code>) or only those
+that are observed groupers (<code>observed=True</code>).</p>
+
+<p>Show all values:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series([1, 1, 1]).groupby(
+    pd.Categorical(["a", "a", "a"], categories=["a", "b"]), observed=False
+).count()</code></pre>
+<pre class="code-out"><code>a    3
+b    0
+dtype: int64</code></pre>
+</div>
+
+<p>Show only the observed values:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series([1, 1, 1]).groupby(
+    pd.Categorical(["a", "a", "a"], categories=["a", "b"]), observed=True
+).count()</code></pre>
+<pre class="code-out"><code>a    3
+dtype: int64</code></pre>
+</div>
+
+<p>The returned dtype of the grouped will <em>always</em> include <em>all</em> of the categories that were grouped.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = (
+    pd.Series([1, 1, 1])
+    .groupby(pd.Categorical(["a", "a", "a"], categories=["a", "b"]), observed=True)
+    .count()
+)</code></pre>
+<pre class="code-in"><code>s.index.dtype</code></pre>
+<pre class="code-out"><code>CategoricalDtype(categories=['a', 'b'], ordered=False, categories_dtype=str)</code></pre>
+</div>
+
+<h3>NA group handling</h3>
+
+<p>By <code>NA</code>, we are referring to any <code>NA</code> values, including
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a>, <code>NaN</code>, <code>NaT</code>, and <code>None</code>. If there are any <code>NA</code> values in the
+grouping key, by default these will be excluded. In other words, any
+“<code>NA</code> group” will be dropped. You can include NA groups by specifying <code>dropna=False</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"key": [1.0, 1.0, np.nan, 2.0, np.nan], "A": [1, 2, 3, 4, 5]})</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   key  A
+0  1.0  1
+1  1.0  2
+2  NaN  3
+3  2.0  4
+4  NaN  5</code></pre>
+<pre class="code-in"><code>df.groupby("key", dropna=True).sum()</code></pre>
+<pre class="code-out"><code>     A
+key
+1.0  3
+2.0  4</code></pre>
+<pre class="code-in"><code>df.groupby("key", dropna=False).sum()</code></pre>
+<pre class="code-out"><code>     A
+key
+1.0  3
+2.0  4
+NaN  8</code></pre>
+</div>
+
+<h3>Grouping with ordered factors</h3>
+
+<p>Categorical variables represented as instances of pandas’s <code>Categorical</code> class
+can be used as group keys. If so, the order of the levels will be preserved. When
+<code>observed=False</code> and <code>sort=False</code>, any unobserved categories will be at the
+end of the result in order.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>days = pd.Categorical(
+    values=["Wed", "Mon", "Thu", "Mon", "Wed", "Sat"],
+    categories=["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+)</code></pre>
+<pre class="code-in"><code>data = pd.DataFrame(
+   {
+       "day": days,
+       "workers": [3, 4, 1, 4, 2, 2],
+   }
+)</code></pre>
+<pre class="code-in"><code>data</code></pre>
+<pre class="code-out"><code>   day  workers
+0  Wed        3
+1  Mon        4
+2  Thu        1
+3  Mon        4
+4  Wed        2
+5  Sat        2</code></pre>
+<pre class="code-in"><code>data.groupby("day", observed=False, sort=True).sum()</code></pre>
+<pre class="code-out"><code>     workers
+day
+Mon        8
+Tue        0
+Wed        5
+Thu        1
+Fri        0
+Sat        2
+Sun        0</code></pre>
+<pre class="code-in"><code>data.groupby("day", observed=False, sort=False).sum()</code></pre>
+<pre class="code-out"><code>     workers
+day
+Wed        5
+Mon        8
+Thu        1
+Sat        2
+Tue        0
+Fri        0
+Sun        0</code></pre>
+</div>
+
+<h3>Grouping with a grouper specification</h3>
+
+<p>You may need to specify a bit more data to properly group. You can
+use the <code>pd.Grouper</code> to provide this local control.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import datetime</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(
+    {
+        "Branch": "A A A A A A A B".split(),
+        "Buyer": "Carl Mark Carl Carl Joe Joe Joe Carl".split(),
+        "Quantity": [1, 3, 5, 1, 8, 1, 9, 3],
+        "Date": [
+            datetime.datetime(2013, 1, 1, 13, 0),
+            datetime.datetime(2013, 1, 1, 13, 5),
+            datetime.datetime(2013, 10, 1, 20, 0),
+            datetime.datetime(2013, 10, 2, 10, 0),
+            datetime.datetime(2013, 10, 1, 20, 0),
+            datetime.datetime(2013, 10, 2, 10, 0),
+            datetime.datetime(2013, 12, 2, 12, 0),
+            datetime.datetime(2013, 12, 2, 14, 0),
+        ],
+    }
+)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>  Branch Buyer  Quantity                Date
+0      A  Carl         1 2013-01-01 13:00:00
+1      A  Mark         3 2013-01-01 13:05:00
+2      A  Carl         5 2013-10-01 20:00:00
+3      A  Carl         1 2013-10-02 10:00:00
+4      A   Joe         8 2013-10-01 20:00:00
+5      A   Joe         1 2013-10-02 10:00:00
+6      A   Joe         9 2013-12-02 12:00:00
+7      B  Carl         3 2013-12-02 14:00:00</code></pre>
+</div>
+
+<p>Groupby a specific column with the desired frequency. This is like resampling.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.groupby([pd.Grouper(freq="1ME", key="Date"), "Buyer"])[["Quantity"]].sum()</code></pre>
+<pre class="code-out"><code>                  Quantity
+Date       Buyer
+2013-01-31 Carl          1
+           Mark          3
+2013-10-31 Carl          6
+           Joe           9
+2013-12-31 Carl          3
+           Joe           9</code></pre>
+</div>
+
+<p>When <code>freq</code> is specified, the object returned by <code>pd.Grouper</code> will be an
+instance of <code>pandas.api.typing.TimeGrouper</code>. When there is a column and index
+with the same name, you can use <code>key</code> to group by the column and <code>level</code>
+to group by the index.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = df.set_index("Date")</code></pre>
+<pre class="code-in"><code>df["Date"] = df.index + pd.offsets.MonthEnd(2)</code></pre>
+<pre class="code-in"><code>df.groupby([pd.Grouper(freq="6ME", key="Date"), "Buyer"])[["Quantity"]].sum()</code></pre>
+<pre class="code-out"><code>                  Quantity
+Date       Buyer
+2013-02-28 Carl          1
+           Mark          3
+2014-02-28 Carl          9
+           Joe          18</code></pre>
+<pre class="code-in"><code>df.groupby([pd.Grouper(freq="6ME", level="Date"), "Buyer"])[["Quantity"]].sum()</code></pre>
+<pre class="code-out"><code>                  Quantity
+Date       Buyer
+2013-01-31 Carl          1
+           Mark          3
+2014-01-31 Carl          9
+           Joe          18</code></pre>
+</div>
+
+<h3>Taking the first rows of each group</h3>
+
+<p>Just like for a DataFrame or Series you can call head and tail on a groupby:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame([[1, 2], [1, 4], [5, 6]], columns=["A", "B"])</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   A  B
+0  1  2
+1  1  4
+2  5  6</code></pre>
+<pre class="code-in"><code>g = df.groupby("A")</code></pre>
+<pre class="code-in"><code>g.head(1)</code></pre>
+<pre class="code-out"><code>   A  B
+0  1  2
+2  5  6</code></pre>
+<pre class="code-in"><code>g.tail(1)</code></pre>
+<pre class="code-out"><code>   A  B
+1  1  4
+2  5  6</code></pre>
+</div>
+
+<p>This shows the first or last n rows from each group.</p>
+
+<h3>Taking the nth row of each group</h3>
+
+<p>To select the nth item from each group, use <a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.nth.html#pandas.api.typing.DataFrameGroupBy.nth" target="_blank" rel="noopener"><code>DataFrameGroupBy.nth()</code></a> or
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.SeriesGroupBy.nth.html#pandas.api.typing.SeriesGroupBy.nth" target="_blank" rel="noopener"><code>SeriesGroupBy.nth()</code></a>. Arguments supplied can be any integer, lists of integers,
+slices, or lists of slices; see below for examples. When the nth element of a group
+does not exist an error is <em>not</em> raised; instead no corresponding rows are returned.</p>
+
+<p>In general this operation acts as a filtration. In certain cases it will also return
+one row per group, making it also a reduction. However because in general it can
+return zero or multiple rows per group, pandas treats it as a filtration in all cases.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame([[1, np.nan], [1, 4], [5, 6]], columns=["A", "B"])</code></pre>
+<pre class="code-in"><code>g = df.groupby("A")</code></pre>
+<pre class="code-in"><code>g.nth(0)</code></pre>
+<pre class="code-out"><code>   A    B
+0  1  NaN
+2  5  6.0</code></pre>
+<pre class="code-in"><code>g.nth(-1)</code></pre>
+<pre class="code-out"><code>   A    B
+1  1  4.0
+2  5  6.0</code></pre>
+<pre class="code-in"><code>g.nth(1)</code></pre>
+<pre class="code-out"><code>   A    B
+1  1  4.0</code></pre>
+</div>
+
+<p>If the nth element of a group does not exist, then no corresponding row is included
+in the result. In particular, if the specified <code>n</code> is larger than any group, the
+result will be an empty DataFrame.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>g.nth(5)</code></pre>
+<pre class="code-out"><code>Empty DataFrame
+Columns: [A, B]
+Index: []</code></pre>
+</div>
+
+<p>If you want to select the nth not-null item, use the <code>dropna</code> kwarg. For a DataFrame this should be either <code>'any'</code> or <code>'all'</code> just like you would pass to dropna:</p>
+
+<div class="code-block">
+<pre class="code-out"><code># nth(0) is the same as g.first()</code></pre>
+<pre class="code-in"><code>g.nth(0, dropna="any")</code></pre>
+<pre class="code-out"><code>   A    B
+1  1  4.0
+2  5  6.0</code></pre>
+<pre class="code-in"><code>g.first()</code></pre>
+<pre class="code-out"><code>     B
+A
+1  4.0
+5  6.0
+
+# nth(-1) is the same as g.last()</code></pre>
+<pre class="code-in"><code>g.nth(-1, dropna="any")</code></pre>
+<pre class="code-out"><code>   A    B
+1  1  4.0
+2  5  6.0</code></pre>
+<pre class="code-in"><code>g.last()</code></pre>
+<pre class="code-out"><code>     B
+A
+1  4.0
+5  6.0</code></pre>
+<pre class="code-in"><code>g.B.nth(0, dropna="all")</code></pre>
+<pre class="code-out"><code>1    4.0
+2    6.0
+Name: B, dtype: float64</code></pre>
+</div>
+
+<p>You can also select multiple rows from each group by specifying multiple nth values as a list of ints.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>business_dates = pd.date_range(start="4/1/2014", end="6/30/2014", freq="B")</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(1, index=business_dates, columns=["a", "b"])</code></pre>
+<pre class="code-out"><code># get the first, 4th, and last date index for each month</code></pre>
+<pre class="code-in"><code>df.groupby([df.index.year, df.index.month]).nth([0, 3, -1])</code></pre>
+<pre class="code-out"><code>            a  b
+2014-04-01  1  1
+2014-04-04  1  1
+2014-04-30  1  1
+2014-05-01  1  1
+2014-05-06  1  1
+2014-05-30  1  1
+2014-06-02  1  1
+2014-06-05  1  1
+2014-06-30  1  1</code></pre>
+</div>
+
+<p>You may also use slices or lists of slices.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.groupby([df.index.year, df.index.month]).nth[1:]</code></pre>
+<pre class="code-out"><code>            a  b
+2014-04-02  1  1
+2014-04-03  1  1
+2014-04-04  1  1
+2014-04-07  1  1
+2014-04-08  1  1
+...        .. ..
+2014-06-24  1  1
+2014-06-25  1  1
+2014-06-26  1  1
+2014-06-27  1  1
+2014-06-30  1  1
+
+[62 rows x 2 columns]</code></pre>
+<pre class="code-in"><code>df.groupby([df.index.year, df.index.month]).nth[1:, :-1]</code></pre>
+<pre class="code-out"><code>            a  b
+2014-04-01  1  1
+2014-04-02  1  1
+2014-04-03  1  1
+2014-04-04  1  1
+2014-04-07  1  1
+...        .. ..
+2014-06-24  1  1
+2014-06-25  1  1
+2014-06-26  1  1
+2014-06-27  1  1
+2014-06-30  1  1
+
+[65 rows x 2 columns]</code></pre>
+</div>
+
+<h3>Enumerate group items</h3>
+
+<p>To see the order in which each row appears within its group, use the
+<code>cumcount</code> method:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dfg = pd.DataFrame(list("aaabba"), columns=["A"])</code></pre>
+<pre class="code-in"><code>dfg</code></pre>
+<pre class="code-out"><code>   A
+0  a
+1  a
+2  a
+3  b
+4  b
+5  a</code></pre>
+<pre class="code-in"><code>dfg.groupby("A").cumcount()</code></pre>
+<pre class="code-out"><code>0    0
+1    1
+2    2
+3    0
+4    1
+5    3
+dtype: int64</code></pre>
+<pre class="code-in"><code>dfg.groupby("A").cumcount(ascending=False)</code></pre>
+<pre class="code-out"><code>0    3
+1    2
+2    1
+3    1
+4    0
+5    0
+dtype: int64</code></pre>
+</div>
+
+<h3>Enumerate groups</h3>
+
+<p>To see the ordering of the groups (as opposed to the order of rows
+within a group given by <code>cumcount</code>) you can use
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.ngroup.html#pandas.api.typing.DataFrameGroupBy.ngroup" target="_blank" rel="noopener"><code>DataFrameGroupBy.ngroup()</code></a>.</p>
+
+<p>Note that the numbers given to the groups match the order in which the
+groups would be seen when iterating over the groupby object, not the
+order they are first observed.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dfg = pd.DataFrame(list("aaabba"), columns=["A"])</code></pre>
+<pre class="code-in"><code>dfg</code></pre>
+<pre class="code-out"><code>   A
+0  a
+1  a
+2  a
+3  b
+4  b
+5  a</code></pre>
+<pre class="code-in"><code>dfg.groupby("A").ngroup()</code></pre>
+<pre class="code-out"><code>0    0
+1    0
+2    0
+3    1
+4    1
+5    0
+dtype: int64</code></pre>
+<pre class="code-in"><code>dfg.groupby("A").ngroup(ascending=False)</code></pre>
+<pre class="code-out"><code>0    1
+1    1
+2    1
+3    0
+4    0
+5    1
+dtype: int64</code></pre>
+</div>
+
+<h3>Plotting</h3>
+
+<p>Groupby also works with some plotting methods.  In this case, suppose we
+suspect that the values in column 1 are 3 times higher on average in group “B”.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>np.random.seed(1234)</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(50, 2))</code></pre>
+<pre class="code-in"><code>df["g"] = np.random.choice(["A", "B"], size=50)</code></pre>
+<pre class="code-in"><code>df.loc[df["g"] == "B", 1] += 3</code></pre>
+</div>
+
+<p>We can easily visualize this with a boxplot:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.groupby("g").boxplot()</code></pre>
+<pre class="code-out"><code>A         Axes(0.1,0.15;0.363636x0.75)
+B    Axes(0.536364,0.15;0.363636x0.75)
+dtype: object</code></pre>
+</div>
+
+<p><img src="https://pandas.pydata.org/docs/_images/groupby_boxplot.png" alt="groupby_boxplot.png" style="max-width:100%;height:auto"></p>
+
+<p>The result of calling <code>boxplot</code> is a dictionary whose keys are the values
+of our grouping column <code>g</code> (“A” and “B”). The values of the resulting dictionary
+can be controlled by the <code>return_type</code> keyword of <code>boxplot</code>.
+See the <a href="#chart-visualization">visualization documentation</a> for more.</p>
+
+<div class="admonition">
+<p class="admonition-title">Warning</p>
+
+<p>For historical reasons, <code>df.groupby("g").boxplot()</code> is not equivalent
+to <code>df.boxplot(by="g")</code>. See <a href="#chart-visualization">here</a> for
+an explanation.</p>
+
+</div>
+
+<h3>Piping function calls</h3>
+
+<p>Similar to the functionality provided by <code>DataFrame</code> and <code>Series</code>, functions
+that take <code>GroupBy</code> objects can be chained together using a <code>pipe</code> method to
+allow for a cleaner, more readable syntax. To read about <code>.pipe</code> in general terms,
+see <a href="#essential-basic-functionality">here</a>.</p>
+
+<p>Combining <code>.groupby</code> and <code>.pipe</code> is often useful when you need to reuse
+GroupBy objects.</p>
+
+<p>As an example, imagine having a DataFrame with columns for stores, products,
+revenue and quantity sold. We’d like to do a groupwise calculation of <em>prices</em>
+(i.e. revenue/quantity) per store and per product. We could do this in a
+multi-step operation, but expressing it in terms of piping can make the
+code more readable. First we set the data:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>n = 1000</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(
+    {
+        "Store": np.random.choice(["Store_1", "Store_2"], n),
+        "Product": np.random.choice(["Product_1", "Product_2"], n),
+        "Revenue": (np.random.random(n) * 50 + 10).round(2),
+        "Quantity": np.random.randint(1, 10, size=n),
+    }
+)</code></pre>
+<pre class="code-in"><code>df.head(2)</code></pre>
+<pre class="code-out"><code>     Store    Product  Revenue  Quantity
+0  Store_2  Product_1    26.12         1
+1  Store_2  Product_1    28.86         1</code></pre>
+</div>
+
+<p>We now find the prices per store/product.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>(
+    df.groupby(["Store", "Product"])
+    .pipe(lambda grp: grp.Revenue.sum() / grp.Quantity.sum())
+    .unstack()
+    .round(2)
+)</code></pre>
+<pre class="code-out"><code>Product  Product_1  Product_2
+Store
+Store_1       6.82       7.05
+Store_2       6.30       6.64</code></pre>
+</div>
+
+<p>Piping can also be expressive when you want to deliver a grouped object to some
+arbitrary function, for example:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>def mean(groupby):
+    return groupby.mean()</code></pre>
+<pre class="code-in"><code>df.groupby(["Store", "Product"]).pipe(mean)</code></pre>
+<pre class="code-out"><code>                     Revenue  Quantity
+Store   Product
+Store_1 Product_1  34.622727  5.075758
+        Product_2  35.482815  5.029630
+Store_2 Product_1  32.972837  5.237589
+        Product_2  34.684360  5.224000</code></pre>
+</div>
+
+<p>Here <code>mean</code> takes a GroupBy object and finds the mean of the Revenue and Quantity
+columns respectively for each Store-Product combination. The <code>mean</code> function can
+be any function that takes in a GroupBy object; the <code>.pipe</code> will pass the GroupBy
+object as a parameter into the function you specify.</p>
+
+<h2>Examples</h2>
+
+<h3>Multi-column factorization</h3>
+
+<p>By using <a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.ngroup.html#pandas.api.typing.DataFrameGroupBy.ngroup" target="_blank" rel="noopener"><code>DataFrameGroupBy.ngroup()</code></a>, we can extract
+information about the groups in a way similar to <a href="https://pandas.pydata.org/docs/reference/api/pandas.factorize.html#pandas.factorize" target="_blank" rel="noopener"><code>factorize()</code></a> (as described
+further in the <a href="#reshaping-and-pivot-tables">reshaping API</a>) but which applies
+naturally to multiple columns of mixed type and different
+sources. This can be useful as an intermediate categorical-like step
+in processing, when the relationships between the group rows are more
+important than their content, or as input to an algorithm which only
+accepts the integer encoding. (For more information about support in
+pandas for full categorical data, see the <a href="#categorical-data">Categorical
+introduction</a> and the
+API documentation.)</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dfg = pd.DataFrame({"A": [1, 1, 2, 3, 2], "B": list("aaaba")})</code></pre>
+<pre class="code-in"><code>dfg</code></pre>
+<pre class="code-out"><code>   A  B
+0  1  a
+1  1  a
+2  2  a
+3  3  b
+4  2  a</code></pre>
+<pre class="code-in"><code>dfg.groupby(["A", "B"]).ngroup()</code></pre>
+<pre class="code-out"><code>0    0
+1    0
+2    1
+3    2
+4    1
+dtype: int64</code></pre>
+<pre class="code-in"><code>dfg.groupby(["A", [0, 0, 0, 1, 1]]).ngroup()</code></pre>
+<pre class="code-out"><code>0    0
+1    0
+2    1
+3    3
+4    2
+dtype: int64</code></pre>
+</div>
+
+<h3>GroupBy by indexer to ‘resample’ data</h3>
+
+<p>Resampling produces new hypothetical samples (resamples) from already existing observed data or from a model that generates data. These new samples are similar to the pre-existing samples.</p>
+
+<p>In order for resample to work on indices that are non-datetimelike, the following procedure can be utilized.</p>
+
+<p>In the following examples, <strong>df.index // 5</strong> returns an integer array which is used to determine what gets selected for the groupby operation.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>The example below shows how we can downsample by consolidation of samples into fewer ones.
+Here by using <strong>df.index // 5</strong>, we are aggregating the samples in bins. By applying <strong>std()</strong>
+function, we aggregate the information contained in many samples into a small subset of values
+which is their standard deviation thereby reducing the number of samples.</p>
+
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(10, 2))</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>          0         1
+0 -0.793893  0.321153
+1  0.342250  1.618906
+2 -0.975807  1.918201
+3 -0.810847 -1.405919
+4 -1.977759  0.461659
+5  0.730057 -1.316938
+6 -0.751328  0.528290
+7 -0.257759 -1.081009
+8  0.505895 -1.701948
+9 -1.006349  0.020208</code></pre>
+<pre class="code-in"><code>df.index // 5</code></pre>
+<pre class="code-out"><code>Index([0, 0, 0, 0, 0, 1, 1, 1, 1, 1], dtype='int64')</code></pre>
+<pre class="code-in"><code>df.groupby(df.index // 5).std()</code></pre>
+<pre class="code-out"><code>          0         1
+0  0.823647  1.312912
+1  0.760109  0.942941</code></pre>
+</div>
+
+<h3>Returning a Series to propagate names</h3>
+
+<p>Group DataFrame columns, compute a set of metrics and return a named Series.
+The Series name is used as the name for the column index. This is especially
+useful in conjunction with reshaping operations such as stacking, in which the
+column index name will be used as the name of the inserted column:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    {
+        "a": [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2],
+        "b": [0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1],
+        "c": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0],
+        "d": [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+    }
+)</code></pre>
+<pre class="code-in"><code>def compute_metrics(x):
+    result = {"b_sum": x["b"].sum(), "c_mean": x["c"].mean()}
+    return pd.Series(result, name="metrics")</code></pre>
+<pre class="code-in"><code>result = df.groupby("a").apply(compute_metrics)</code></pre>
+<pre class="code-in"><code>result</code></pre>
+<pre class="code-out"><code>metrics  b_sum  c_mean
+a
+0          2.0     0.5
+1          2.0     0.5
+2          2.0     0.5</code></pre>
+<pre class="code-in"><code>result.stack()</code></pre>
+<pre class="code-out"><code>a  metrics
+0  b_sum      2.0
+   c_mean     0.5
+1  b_sum      2.0
+   c_mean     0.5
+2  b_sum      2.0
+   c_mean     0.5
+dtype: float64</code></pre>
+</div>
+
+</section>

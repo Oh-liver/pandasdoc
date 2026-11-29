@@ -1,0 +1,125 @@
+<!-- ===== Nullable Boolean data type ===== -->
+<section id="nullable-boolean-data-type" class="sekcia" hidden>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>BooleanArray is currently experimental. Its API or implementation may
+change without warning.</p>
+
+</div>
+
+<h2>Indexing with NA values</h2>
+
+<p>pandas allows indexing with <code>NA</code> values in a boolean array, which are treated as <code>False</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series([1, 2, 3])</code></pre>
+<pre class="code-in"><code>mask = pd.array([True, False, pd.NA], dtype="boolean")</code></pre>
+<pre class="code-in"><code>s[mask]</code></pre>
+<pre class="code-out"><code>0    1
+dtype: int64</code></pre>
+</div>
+
+<p>If you would prefer to keep the <code>NA</code> values you can manually fill them with <code>fillna(True)</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s[mask.fillna(True)]</code></pre>
+<pre class="code-out"><code>0    1
+2    3
+dtype: int64</code></pre>
+</div>
+
+<p>If you create a column of <code>NA</code> values (for example to fill them later)
+with <code>df['new_col'] = pd.NA</code>, the <code>dtype</code> would be set to <code>object</code> in the
+new column. The performance on this column will be worse than with
+the appropriate type. It’s better to use
+<code>df['new_col'] = pd.Series(pd.NA, dtype="boolean")</code>
+(or another <code>dtype</code> that supports <code>NA</code>).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame()</code></pre>
+<pre class="code-in"><code>df['objects'] = pd.NA</code></pre>
+<pre class="code-in"><code>df.dtypes</code></pre>
+<pre class="code-out"><code>objects    object
+dtype: object</code></pre>
+</div>
+
+<h2>Kleene logical operations</h2>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.arrays.BooleanArray.html#pandas.arrays.BooleanArray" target="_blank" rel="noopener"><code>arrays.BooleanArray</code></a> implements <a href="https://en.wikipedia.org/wiki/Three-valued_logic#Kleene_and_Priest_logics" target="_blank" rel="noopener">Kleene Logic</a> (sometimes called three-value logic) for
+logical operations like <code>&amp;</code> (and), <code>|</code> (or) and <code>^</code> (exclusive-or).</p>
+
+<p>This table demonstrates the results for every combination. These operations are symmetrical,
+so flipping the left- and right-hand side makes no difference in the result.</p>
+
+<table>
+<thead>
+<tr><th>Expression</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td><code>True &amp; True</code></td><td><code>True</code></td></tr>
+<tr><td><code>True &amp; False</code></td><td><code>False</code></td></tr>
+<tr><td><code>True &amp; NA</code></td><td><code>NA</code></td></tr>
+<tr><td><code>False &amp; False</code></td><td><code>False</code></td></tr>
+<tr><td><code>False &amp; NA</code></td><td><code>False</code></td></tr>
+<tr><td><code>NA &amp; NA</code></td><td><code>NA</code></td></tr>
+<tr><td><code>True | True</code></td><td><code>True</code></td></tr>
+<tr><td><code>True | False</code></td><td><code>True</code></td></tr>
+<tr><td><code>True | NA</code></td><td><code>True</code></td></tr>
+<tr><td><code>False | False</code></td><td><code>False</code></td></tr>
+<tr><td><code>False | NA</code></td><td><code>NA</code></td></tr>
+<tr><td><code>NA | NA</code></td><td><code>NA</code></td></tr>
+<tr><td><code>True ^ True</code></td><td><code>False</code></td></tr>
+<tr><td><code>True ^ False</code></td><td><code>True</code></td></tr>
+<tr><td><code>True ^ NA</code></td><td><code>NA</code></td></tr>
+<tr><td><code>False ^ False</code></td><td><code>False</code></td></tr>
+<tr><td><code>False ^ NA</code></td><td><code>NA</code></td></tr>
+<tr><td><code>NA ^ NA</code></td><td><code>NA</code></td></tr>
+</tbody>
+</table>
+
+<p>When an <code>NA</code> is present in an operation, the output value is <code>NA</code> only if
+the result cannot be determined solely based on the other input. For example,
+<code>True | NA</code> is <code>True</code>, because both <code>True | True</code> and <code>True | False</code>
+are <code>True</code>. In that case, we don’t actually need to consider the value
+of the <code>NA</code>.</p>
+
+<p>On the other hand, <code>True &amp; NA</code> is <code>NA</code>. The result depends on whether
+the <code>NA</code> really is <code>True</code> or <code>False</code>, since <code>True &amp; True</code> is <code>True</code>,
+but <code>True &amp; False</code> is <code>False</code>, so we can’t determine the output.</p>
+
+<p>This differs from how <code>np.nan</code> behaves in logical operations. pandas treated
+<code>np.nan</code> is <em>always false in the output</em>.</p>
+
+<p>In <code>or</code></p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series([True, False, np.nan], dtype="object") | True</code></pre>
+<pre class="code-out"><code>0     True
+1     True
+2    False
+dtype: bool</code></pre>
+<pre class="code-in"><code>pd.Series([True, False, np.nan], dtype="boolean") | True</code></pre>
+<pre class="code-out"><code>0    True
+1    True
+2    True
+dtype: boolean</code></pre>
+</div>
+
+<p>In <code>and</code></p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series([True, False, np.nan], dtype="object") &amp; True</code></pre>
+<pre class="code-out"><code>0     True
+1    False
+2    False
+dtype: bool</code></pre>
+<pre class="code-in"><code>pd.Series([True, False, np.nan], dtype="boolean") &amp; True</code></pre>
+<pre class="code-out"><code>0     True
+1    False
+2     &lt;NA&gt;
+dtype: boolean</code></pre>
+</div>
+
+</section>

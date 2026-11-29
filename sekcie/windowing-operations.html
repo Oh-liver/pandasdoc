@@ -1,0 +1,870 @@
+<!-- ===== Windowing operations ===== -->
+<section id="windowing-operations" class="sekcia" hidden>
+
+<p>pandas contains a compact set of APIs for performing windowing operations - an operation that performs
+an aggregation over a sliding partition of values. The API functions similarly to the <code>groupby</code> API
+in that <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> call the windowing method with
+necessary parameters and then subsequently call the aggregation function.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(range(5))</code></pre>
+<pre class="code-in"><code>s.rolling(window=2).sum()</code></pre>
+<pre class="code-out"><code>0    NaN
+1    1.0
+2    3.0
+3    5.0
+4    7.0
+dtype: float64</code></pre>
+</div>
+
+<p>The windows are comprised by looking back the length of the window from the current observation.
+The result above can be derived by taking the sum of the following windowed partitions of data:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>for window in s.rolling(window=2):
+    print(window)</code></pre>
+<pre class="code-out"><code>0    0
+dtype: int64
+0    0
+1    1
+dtype: int64
+1    1
+2    2
+dtype: int64
+2    2
+3    3
+dtype: int64
+3    3
+4    4
+dtype: int64</code></pre>
+</div>
+
+<h2>Overview</h2>
+
+<p>pandas supports 4 types of windowing operations:</p>
+
+<ol>
+<li><p>Rolling window: Generic fixed or variable sliding window over the values.</p>
+
+</li>
+<li><p>Weighted window: Weighted, non-rectangular window supplied by the <code>scipy.signal</code> library.</p>
+
+</li>
+<li><p>Expanding window: Accumulating window over the values.</p>
+
+</li>
+<li><p>Exponentially Weighted window: Accumulating and exponentially weighted window over the values.</p>
+
+</li>
+</ol>
+
+<table>
+<thead>
+<tr><th>Concept</th><th>Method</th><th>Returned Object</th><th>Supports time-based windows</th><th>Supports chained groupby</th><th>Supports table method</th><th>Supports online operations</th></tr>
+</thead>
+<tbody>
+<tr><td>Rolling window</td><td><code>rolling</code></td><td><code>pandas.typing.api.Rolling</code></td><td>Yes</td><td>Yes</td><td>Yes (as of version 1.3)</td><td>No</td></tr>
+<tr><td>Weighted window</td><td><code>rolling</code></td><td><code>pandas.typing.api.Window</code></td><td>No</td><td>No</td><td>No</td><td>No</td></tr>
+<tr><td>Expanding window</td><td><code>expanding</code></td><td><code>pandas.typing.api.Expanding</code></td><td>No</td><td>Yes</td><td>Yes (as of version 1.3)</td><td>No</td></tr>
+<tr><td>Exponentially Weighted window</td><td><code>ewm</code></td><td><code>pandas.typing.api.ExponentialMovingWindow</code></td><td>No</td><td>Yes (as of version 1.2)</td><td>No</td><td>Yes (as of version 1.3)</td></tr>
+</tbody>
+</table>
+
+<p>As noted above, some operations support specifying a window based on a time offset:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(range(5), index=pd.date_range('2020-01-01', periods=5, freq='1D'))</code></pre>
+<pre class="code-in"><code>s.rolling(window='2D').sum()</code></pre>
+<pre class="code-out"><code>2020-01-01    0.0
+2020-01-02    1.0
+2020-01-03    3.0
+2020-01-04    5.0
+2020-01-05    7.0
+Freq: D, dtype: float64</code></pre>
+</div>
+
+<p>Additionally, some methods support chaining a <code>groupby</code> operation with a windowing operation
+which will first group the data by the specified keys and then perform a windowing operation per group.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({'A': ['a', 'b', 'a', 'b', 'a'], 'B': range(5)})</code></pre>
+<pre class="code-in"><code>df.groupby('A').expanding().sum()</code></pre>
+<pre class="code-out"><code>       B
+A
+a 0  0.0
+  2  2.0
+  4  6.0
+b 1  1.0
+  3  4.0</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Windowing operations currently only support numeric data (integer and float)
+and will always return <code>float64</code> values.</p>
+
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Warning</p>
+
+<p>Some windowing aggregation, <code>mean</code>, <code>sum</code>, <code>var</code> and <code>std</code> methods may suffer from numerical
+imprecision due to the underlying windowing algorithms accumulating sums. When values differ
+with magnitude <code>1/np.finfo(np.double).eps</code> (approximately \(4.5 \times 10^{15}\)),
+this results in truncation. It must be
+noted, that large values may have an impact on windows, which do not include these values. <a href="https://en.wikipedia.org/wiki/Kahan_summation_algorithm" target="_blank" rel="noopener">Kahan summation</a> is used
+to compute the rolling sums to preserve accuracy as much as possible.</p>
+
+</div>
+
+<p>Some windowing operations also support the <code>method='table'</code> option in the constructor which
+performs the windowing operation over an entire <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> instead of a single column at a time.
+This can provide a useful performance benefit for a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> with many columns
+or the ability to utilize other columns during the windowing
+operation. The <code>method='table'</code> option can only be used if <code>engine='numba'</code> is specified
+in the corresponding method call.</p>
+
+<p>For example, a <a href="https://en.wikipedia.org/wiki/Weighted_arithmetic_mean" target="_blank" rel="noopener">weighted mean</a> calculation can
+be calculated with <code>apply()</code> by specifying a separate column of weights.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>def weighted_mean(x):
+    arr = np.ones((1, x.shape[1]))
+    arr[:, :2] = (x[:, :2] * x[:, 2]).sum(axis=0) / x[:, 2].sum()
+    return arr</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame([[1, 2, 0.6], [2, 3, 0.4], [3, 4, 0.2], [4, 5, 0.7]])</code></pre>
+<pre class="code-in"><code>df.rolling(2, method="table", min_periods=0).apply(weighted_mean, raw=True, engine="numba")  # noqa: E501</code></pre>
+<pre class="code-out"><code>          0         1    2
+0  1.000000  2.000000  1.0
+1  1.800000  2.000000  1.0
+2  3.333333  2.333333  1.0
+3  1.555556  7.000000  1.0</code></pre>
+</div>
+
+<p>Some windowing operations also support an <code>online</code> method after constructing a windowing object
+which returns a new object that supports passing in new <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> objects
+to continue the windowing calculation with the new values (i.e. online calculations).</p>
+
+<p>The methods on this new windowing objects must call the aggregation method first to “prime” the initial
+state of the online calculation. Then, new <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> objects can be passed in
+the <code>update</code> argument to continue the windowing calculation.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame([[1, 2, 0.6], [2, 3, 0.4], [3, 4, 0.2], [4, 5, 0.7]])</code></pre>
+<pre class="code-in"><code>df.ewm(0.5).mean()</code></pre>
+<pre class="code-out"><code>          0         1         2
+0  1.000000  2.000000  0.600000
+1  1.750000  2.750000  0.450000
+2  2.615385  3.615385  0.276923
+3  3.550000  4.550000  0.562500</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>online_ewm = df.head(2).ewm(0.5).online()</code></pre>
+<pre class="code-in"><code>online_ewm.mean()</code></pre>
+<pre class="code-out"><code>      0     1     2
+0  1.00  2.00  0.60
+1  1.75  2.75  0.45</code></pre>
+<pre class="code-in"><code>online_ewm.mean(update=df.tail(1))</code></pre>
+<pre class="code-out"><code>          0         1         2
+3  3.307692  4.307692  0.623077</code></pre>
+</div>
+
+<p>All windowing operations support a <code>min_periods</code> argument that dictates the minimum amount of
+non-<code>np.nan</code> values a window must have; otherwise, the resulting value is <code>np.nan</code>.
+<code>min_periods</code> defaults to 1 for time-based windows and <code>window</code> for fixed windows</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series([np.nan, 1, 2, np.nan, np.nan, 3])</code></pre>
+<pre class="code-in"><code>s.rolling(window=3, min_periods=1).sum()</code></pre>
+<pre class="code-out"><code>0    NaN
+1    1.0
+2    3.0
+3    3.0
+4    2.0
+5    3.0
+dtype: float64</code></pre>
+<pre class="code-in"><code>s.rolling(window=3, min_periods=2).sum()</code></pre>
+<pre class="code-out"><code>0    NaN
+1    NaN
+2    3.0
+3    3.0
+4    NaN
+5    NaN
+dtype: float64
+
+# Equivalent to min_periods=3</code></pre>
+<pre class="code-in"><code>s.rolling(window=3, min_periods=None).sum()</code></pre>
+<pre class="code-out"><code>0   NaN
+1   NaN
+2   NaN
+3   NaN
+4   NaN
+5   NaN
+dtype: float64</code></pre>
+</div>
+
+<p>Additionally, all windowing operations supports the <code>aggregate</code> method for returning a result
+of multiple aggregations applied to a window.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"A": range(5), "B": range(10, 15)})</code></pre>
+<pre class="code-in"><code>df.expanding().agg(["sum", "mean", "std"])</code></pre>
+<pre class="code-out"><code>      A                    B
+    sum mean       std   sum  mean       std
+0   0.0  0.0       NaN  10.0  10.0       NaN
+1   1.0  0.5  0.707107  21.0  10.5  0.707107
+2   3.0  1.0  1.000000  33.0  11.0  1.000000
+3   6.0  1.5  1.290994  46.0  11.5  1.290994
+4  10.0  2.0  1.581139  60.0  12.0  1.581139</code></pre>
+</div>
+
+<h2>Rolling window</h2>
+
+<p>Generic rolling windows support specifying windows as a fixed number of observations or variable
+number of observations based on an offset. If a time based offset is provided, the corresponding
+time based index must be monotonic.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>times = ['2020-01-01', '2020-01-03', '2020-01-04', '2020-01-05', '2020-01-29']</code></pre>
+<pre class="code-in"><code>s = pd.Series(range(5), index=pd.DatetimeIndex(times))</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>2020-01-01    0
+2020-01-03    1
+2020-01-04    2
+2020-01-05    3
+2020-01-29    4
+dtype: int64
+
+# Window with 2 observations</code></pre>
+<pre class="code-in"><code>s.rolling(window=2).sum()</code></pre>
+<pre class="code-out"><code>2020-01-01    NaN
+2020-01-03    1.0
+2020-01-04    3.0
+2020-01-05    5.0
+2020-01-29    7.0
+dtype: float64
+
+# Window with 2 days worth of observations</code></pre>
+<pre class="code-in"><code>s.rolling(window='2D').sum()</code></pre>
+<pre class="code-out"><code>2020-01-01    0.0
+2020-01-03    1.0
+2020-01-04    3.0
+2020-01-05    5.0
+2020-01-29    4.0
+dtype: float64</code></pre>
+</div>
+
+<p>For all supported aggregation functions, see Rolling window functions.</p>
+
+<h3>Centering windows</h3>
+
+<p>By default the labels are set to the right edge of the window, but a
+<code>center</code> keyword is available so the labels can be set at the center.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(range(10))</code></pre>
+<pre class="code-in"><code>s.rolling(window=5).mean()</code></pre>
+<pre class="code-out"><code>0    NaN
+1    NaN
+2    NaN
+3    NaN
+4    2.0
+5    3.0
+6    4.0
+7    5.0
+8    6.0
+9    7.0
+dtype: float64</code></pre>
+<pre class="code-in"><code>s.rolling(window=5, center=True).mean()</code></pre>
+<pre class="code-out"><code>0    NaN
+1    NaN
+2    2.0
+3    3.0
+4    4.0
+5    5.0
+6    6.0
+7    7.0
+8    NaN
+9    NaN
+dtype: float64</code></pre>
+</div>
+
+<p>This can also be applied to datetime-like indices.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    {"A": [0, 1, 2, 3, 4]}, index=pd.date_range("2020", periods=5, freq="1D")
+)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>            A
+2020-01-01  0
+2020-01-02  1
+2020-01-03  2
+2020-01-04  3
+2020-01-05  4</code></pre>
+<pre class="code-in"><code>df.rolling("2D", center=False).mean()</code></pre>
+<pre class="code-out"><code>              A
+2020-01-01  0.0
+2020-01-02  0.5
+2020-01-03  1.5
+2020-01-04  2.5
+2020-01-05  3.5</code></pre>
+<pre class="code-in"><code>df.rolling("2D", center=True).mean()</code></pre>
+<pre class="code-out"><code>              A
+2020-01-01  0.5
+2020-01-02  1.5
+2020-01-03  2.5
+2020-01-04  3.5
+2020-01-05  4.0</code></pre>
+</div>
+
+<h3>Rolling window endpoints</h3>
+
+<p>The inclusion of the interval endpoints in rolling window calculations can be specified with the <code>closed</code>
+parameter:</p>
+
+<table>
+<thead>
+<tr><th>Value</th><th>Behavior</th></tr>
+</thead>
+<tbody>
+<tr><td><code>'right'</code></td><td>close right endpoint</td></tr>
+<tr><td><code>'left'</code></td><td>close left endpoint</td></tr>
+<tr><td><code>'both'</code></td><td>close both endpoints</td></tr>
+<tr><td><code>'neither'</code></td><td>open endpoints</td></tr>
+</tbody>
+</table>
+
+<p>For example, having the right endpoint open is useful in many problems that require that there is no contamination
+from present information back to past information. This allows the rolling window to compute statistics
+“up to that point in time”, but not including that point in time.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    {"x": 1},
+    index=[
+        pd.Timestamp("20130101 09:00:01"),
+        pd.Timestamp("20130101 09:00:02"),
+        pd.Timestamp("20130101 09:00:03"),
+        pd.Timestamp("20130101 09:00:04"),
+        pd.Timestamp("20130101 09:00:06"),
+    ],
+)</code></pre>
+<pre class="code-in"><code>df["right"] = df.rolling("2s", closed="right").x.sum()  # default</code></pre>
+<pre class="code-in"><code>df["both"] = df.rolling("2s", closed="both").x.sum()</code></pre>
+<pre class="code-in"><code>df["left"] = df.rolling("2s", closed="left").x.sum()</code></pre>
+<pre class="code-in"><code>df["neither"] = df.rolling("2s", closed="neither").x.sum()</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>                     x  right  both  left  neither
+2013-01-01 09:00:01  1    1.0   1.0   NaN      NaN
+2013-01-01 09:00:02  1    2.0   2.0   1.0      1.0
+2013-01-01 09:00:03  1    2.0   3.0   2.0      1.0
+2013-01-01 09:00:04  1    2.0   3.0   2.0      1.0
+2013-01-01 09:00:06  1    1.0   2.0   1.0      NaN</code></pre>
+</div>
+
+<h3>Custom window rolling</h3>
+
+<p>In addition to accepting an integer or offset as a <code>window</code> argument, <code>rolling</code> also accepts
+a <code>BaseIndexer</code> subclass that allows a user to define a custom method for calculating window bounds.
+The <code>BaseIndexer</code> subclass will need to define a <code>get_window_bounds</code> method that returns
+a tuple of two arrays, the first being the starting indices of the windows and second being the
+ending indices of the windows. Additionally, <code>num_values</code>, <code>min_periods</code>, <code>center</code>, <code>closed</code>
+and <code>step</code> will automatically be passed to <code>get_window_bounds</code> and the defined method must
+always accept these arguments.</p>
+
+<p>For example, if we have the following <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a></p>
+
+<div class="code-block">
+<pre class="code-in"><code>use_expanding = [True, False, True, False, True]</code></pre>
+<pre class="code-in"><code>use_expanding</code></pre>
+<pre class="code-out"><code>[True, False, True, False, True]</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame({"values": range(5)})</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   values
+0       0
+1       1
+2       2
+3       3
+4       4</code></pre>
+</div>
+
+<p>and we want to use an expanding window where <code>use_expanding</code> is <code>True</code> otherwise a window of size
+1, we can create the following <code>BaseIndexer</code> subclass:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from pandas.api.indexers import BaseIndexer</code></pre>
+<pre class="code-in"><code>class CustomIndexer(BaseIndexer):
+     def get_window_bounds(self, num_values, min_periods, center, closed, step):
+         start = np.empty(num_values, dtype=np.int64)
+         end = np.empty(num_values, dtype=np.int64)
+         for i in range(num_values):
+             if self.use_expanding[i]:
+                 start[i] = 0
+                 end[i] = i + 1
+             else:
+                 start[i] = i
+                 end[i] = i + self.window_size
+         return start, end</code></pre>
+<pre class="code-in"><code>indexer = CustomIndexer(window_size=1, use_expanding=use_expanding)</code></pre>
+<pre class="code-in"><code>df.rolling(indexer).sum()</code></pre>
+<pre class="code-out"><code>   values
+0     0.0
+1     1.0
+2     3.0
+3     3.0
+4    10.0</code></pre>
+</div>
+
+<p>You can view other examples of <code>BaseIndexer</code> subclasses <a href="https://github.com/pandas-dev/pandas/blob/main/pandas/core/indexers/objects.py" target="_blank" rel="noopener">here</a></p>
+
+<p>One subclass of note within those examples is the <code>VariableOffsetWindowIndexer</code> that allows
+rolling operations over a non-fixed offset like a <code>BusinessDay</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from pandas.api.indexers import VariableOffsetWindowIndexer</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(range(10), index=pd.date_range("2020", periods=10))</code></pre>
+<pre class="code-in"><code>offset = pd.offsets.BDay(1)</code></pre>
+<pre class="code-in"><code>indexer = VariableOffsetWindowIndexer(index=df.index, offset=offset)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>            0
+2020-01-01  0
+2020-01-02  1
+2020-01-03  2
+2020-01-04  3
+2020-01-05  4
+2020-01-06  5
+2020-01-07  6
+2020-01-08  7
+2020-01-09  8
+2020-01-10  9</code></pre>
+<pre class="code-in"><code>df.rolling(indexer).sum()</code></pre>
+<pre class="code-out"><code>               0
+2020-01-01   0.0
+2020-01-02   1.0
+2020-01-03   2.0
+2020-01-04   3.0
+2020-01-05   7.0
+2020-01-06  12.0
+2020-01-07   6.0
+2020-01-08   7.0
+2020-01-09   8.0
+2020-01-10   9.0</code></pre>
+</div>
+
+<p>For some problems knowledge of the future is available for analysis. For example, this occurs when
+each data point is a full time series read from an experiment, and the task is to extract underlying
+conditions. In these cases it can be useful to perform forward-looking rolling window computations.
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.api.indexers.FixedForwardWindowIndexer.html#pandas.api.indexers.FixedForwardWindowIndexer" target="_blank" rel="noopener"><code>FixedForwardWindowIndexer</code></a> class is available for this purpose.
+This <a href="https://pandas.pydata.org/docs/reference/api/pandas.api.indexers.BaseIndexer.html#pandas.api.indexers.BaseIndexer" target="_blank" rel="noopener"><code>BaseIndexer</code></a> subclass implements a closed fixed-width
+forward-looking rolling window, and we can use it as follows:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from pandas.api.indexers import FixedForwardWindowIndexer</code></pre>
+<pre class="code-in"><code>indexer = FixedForwardWindowIndexer(window_size=2)</code></pre>
+<pre class="code-in"><code>df.rolling(indexer, min_periods=1).sum()</code></pre>
+<pre class="code-out"><code>               0
+2020-01-01   1.0
+2020-01-02   3.0
+2020-01-03   5.0
+2020-01-04   7.0
+2020-01-05   9.0
+2020-01-06  11.0
+2020-01-07  13.0
+2020-01-08  15.0
+2020-01-09  17.0
+2020-01-10   9.0</code></pre>
+</div>
+
+<p>We can also achieve this by using slicing, applying rolling aggregation, and then flipping the result as shown in example below:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    data=[
+        [pd.Timestamp("2018-01-01 00:00:00"), 100],
+        [pd.Timestamp("2018-01-01 00:00:01"), 101],
+        [pd.Timestamp("2018-01-01 00:00:03"), 103],
+        [pd.Timestamp("2018-01-01 00:00:04"), 111],
+    ],
+    columns=["time", "value"],
+).set_index("time")</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>                     value
+time
+2018-01-01 00:00:00    100
+2018-01-01 00:00:01    101
+2018-01-01 00:00:03    103
+2018-01-01 00:00:04    111</code></pre>
+<pre class="code-in"><code>reversed_df = df[::-1].rolling("2s").sum()[::-1]</code></pre>
+<pre class="code-in"><code>reversed_df</code></pre>
+<pre class="code-out"><code>                     value
+time
+2018-01-01 00:00:00  201.0
+2018-01-01 00:00:01  101.0
+2018-01-01 00:00:03  214.0
+2018-01-01 00:00:04  111.0</code></pre>
+</div>
+
+<h3>Rolling apply</h3>
+
+<p>The <code>apply()</code> function takes an extra <code>func</code> argument and performs
+generic rolling computations. The <code>func</code> argument should be a single function
+that produces a single value from an ndarray input. <code>raw</code> specifies whether
+the windows are cast as <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> objects (<code>raw=False</code>) or ndarray objects (<code>raw=True</code>).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>def mad(x):
+    return np.fabs(x - x.mean()).mean()</code></pre>
+<pre class="code-in"><code>s = pd.Series(range(10))</code></pre>
+<pre class="code-in"><code>s.rolling(window=4).apply(mad, raw=True)</code></pre>
+<pre class="code-out"><code>0    NaN
+1    NaN
+2    NaN
+3    1.0
+4    1.0
+5    1.0
+6    1.0
+7    1.0
+8    1.0
+9    1.0
+dtype: float64</code></pre>
+</div>
+
+<h3>Numba engine</h3>
+
+<p>Additionally, <code>apply()</code> can leverage <a href="https://numba.pydata.org/" target="_blank" rel="noopener">Numba</a>
+if installed as an optional dependency. The apply aggregation can be executed using Numba by specifying
+<code>engine='numba'</code> and <code>engine_kwargs</code> arguments (<code>raw</code> must also be set to <code>True</code>).
+See <a href="#enhancing-performance">enhancing performance with Numba</a> for general usage of the arguments and performance considerations.</p>
+
+<p>Numba will be applied in potentially two routines:</p>
+
+<ol>
+<li><p>If <code>func</code> is a standard Python function, the engine will <a href="https://numba.readthedocs.io/en/stable/user/overview.html" target="_blank" rel="noopener">JIT</a> the passed function. <code>func</code> can also be a JITed function in which case the engine will not JIT the function again.</p>
+
+</li>
+<li><p>The engine will JIT the for loop where the apply function is applied to each window.</p>
+
+</li>
+</ol>
+
+<p>The <code>engine_kwargs</code> argument is a dictionary of keyword arguments that will be passed into the
+<a href="https://numba.readthedocs.io/en/stable/user/jit.html" target="_blank" rel="noopener">numba.jit decorator</a>.
+These keyword arguments will be applied to <em>both</em> the passed function (if a standard Python function)
+and the apply for loop over each window.</p>
+
+<p><code>mean</code>, <code>median</code>, <code>max</code>, <code>min</code>, and <code>sum</code> also support the <code>engine</code> and <code>engine_kwargs</code> arguments.</p>
+
+<h3>Binary window functions</h3>
+
+<p><code>cov()</code> and <code>corr()</code> can compute moving window statistics about
+two <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> or any combination of <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>/<a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> or
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>/<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>. Here is the behavior in each case:</p>
+
+<ul>
+<li><p>two <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a>: compute the statistic for the pairing.</p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>/<a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a>: compute the statistics for each column of the DataFrame
+with the passed Series, thus returning a DataFrame.</p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>/<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>: by default compute the statistic for matching column
+names, returning a DataFrame. If the keyword argument <code>pairwise=True</code> is
+passed then computes the statistic for each pair of columns, returning a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> with a
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.html#pandas.MultiIndex" target="_blank" rel="noopener"><code>MultiIndex</code></a> whose values are the dates in question (see the next section).</p>
+
+</li>
+</ul>
+
+<p>For example:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    np.random.randn(10, 4),
+    index=pd.date_range("2020-01-01", periods=10),
+    columns=["A", "B", "C", "D"],
+)</code></pre>
+<pre class="code-in"><code>df = df.cumsum()</code></pre>
+<pre class="code-in"><code>df2 = df[:4]</code></pre>
+<pre class="code-in"><code>df2.rolling(window=2).corr(df2["B"])</code></pre>
+<pre class="code-out"><code>              A    B    C    D
+2020-01-01  NaN  NaN  NaN  NaN
+2020-01-02 -1.0  1.0 -1.0  1.0
+2020-01-03  1.0  1.0  1.0 -1.0
+2020-01-04 -1.0  1.0  1.0 -1.0</code></pre>
+</div>
+
+<h3>Computing rolling pairwise covariances and correlations</h3>
+
+<p>In financial data analysis and other fields it’s common to compute covariance
+and correlation matrices for a collection of time series. Often one is also
+interested in moving-window covariance and correlation matrices. This can be
+done by passing the <code>pairwise</code> keyword argument, which in the case of
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> inputs will yield a MultiIndexed <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> whose <code>index</code> are the dates in
+question. In the case of a single DataFrame argument the <code>pairwise</code> argument
+can even be omitted:</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Missing values are ignored and each entry is computed using the pairwise
+complete observations.</p>
+
+<p>Assuming the missing data are missing at random this results in an estimate
+for the covariance matrix which is unbiased. However, for many applications
+this estimate may not be acceptable because the estimated covariance matrix
+is not guaranteed to be positive semi-definite. This could lead to
+estimated correlations having absolute values which are greater than one,
+and/or a non-invertible covariance matrix. See <a href="https://en.wikipedia.org/w/index.php?title=Estimation_of_covariance_matrices" target="_blank" rel="noopener">Estimation of covariance
+matrices</a>
+for more details.</p>
+
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>covs = (
+    df[["B", "C", "D"]]
+    .rolling(window=4)
+    .cov(df[["A", "B", "C"]], pairwise=True)
+)</code></pre>
+<pre class="code-in"><code>covs</code></pre>
+<pre class="code-out"><code>                     B         C         D
+2020-01-01 A       NaN       NaN       NaN
+           B       NaN       NaN       NaN
+           C       NaN       NaN       NaN
+2020-01-02 A       NaN       NaN       NaN
+           B       NaN       NaN       NaN
+...                ...       ...       ...
+2020-01-09 B  0.342006  0.230190  0.052849
+           C  0.230190  1.575251  0.082901
+2020-01-10 A -0.333945  0.006871 -0.655514
+           B  0.649711  0.430860  0.469271
+           C  0.430860  0.829721  0.055300
+
+[30 rows x 3 columns]</code></pre>
+</div>
+
+<h2>Weighted window</h2>
+
+<p>The <code>win_type</code> argument in <code>.rolling</code> generates a weighted windows that are commonly used in filtering
+and spectral estimation. <code>win_type</code> must be string that corresponds to a <a href="https://docs.scipy.org/doc/scipy/reference/signal.windows.html#module-scipy.signal.windows" target="_blank" rel="noopener">scipy.signal window function</a>.
+Scipy must be installed in order to use these windows, and supplementary arguments
+that the Scipy window methods take must be specified in the aggregation function.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(range(10))</code></pre>
+<pre class="code-in"><code>s.rolling(window=5).mean()</code></pre>
+<pre class="code-out"><code>0    NaN
+1    NaN
+2    NaN
+3    NaN
+4    2.0
+5    3.0
+6    4.0
+7    5.0
+8    6.0
+9    7.0
+dtype: float64</code></pre>
+<pre class="code-in"><code>s.rolling(window=5, win_type="triang").mean()</code></pre>
+<pre class="code-out"><code>0    NaN
+1    NaN
+2    NaN
+3    NaN
+4    2.0
+5    3.0
+6    4.0
+7    5.0
+8    6.0
+9    7.0
+dtype: float64
+
+# Supplementary Scipy arguments passed in the aggregation function</code></pre>
+<pre class="code-in"><code>s.rolling(window=5, win_type="gaussian").mean(std=0.1)</code></pre>
+<pre class="code-out"><code>0    NaN
+1    NaN
+2    NaN
+3    NaN
+4    2.0
+5    3.0
+6    4.0
+7    5.0
+8    6.0
+9    7.0
+dtype: float64</code></pre>
+</div>
+
+<p>For all supported aggregation functions, see Weighted window functions.</p>
+
+<h2>Expanding window</h2>
+
+<p>An expanding window yields the value of an aggregation statistic with all the data available up to that
+point in time. Since these calculations are a special case of rolling statistics,
+they are implemented in pandas such that the following two calls are equivalent:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(range(5))</code></pre>
+<pre class="code-in"><code>df.rolling(window=len(df), min_periods=1).mean()</code></pre>
+<pre class="code-out"><code>     0
+0  0.0
+1  0.5
+2  1.0
+3  1.5
+4  2.0</code></pre>
+<pre class="code-in"><code>df.expanding(min_periods=1).mean()</code></pre>
+<pre class="code-out"><code>     0
+0  0.0
+1  0.5
+2  1.0
+3  1.5
+4  2.0</code></pre>
+</div>
+
+<p>For all supported aggregation functions, see Expanding window functions.</p>
+
+<h2>Exponentially weighted window</h2>
+
+<p>An exponentially weighted window is similar to an expanding window but with each prior point
+being exponentially weighted down relative to the current point.</p>
+
+<p>In general, a weighted moving average is calculated as</p>
+
+\[y_t = \frac{\sum_{i=0}^t w_i x_{t-i}}{\sum_{i=0}^t w_i},\]
+<p>where \(x_t\) is the input, \(y_t\) is the result and the \(w_i\)
+are the weights.</p>
+
+<p>For all supported aggregation functions, see Exponentially-weighted window functions.</p>
+
+<p>The EW functions support two variants of exponential weights.
+The default, <code>adjust=True</code>, uses the weights \(w_i = (1 - \alpha)^i\)
+which gives</p>
+
+\[y_t = \frac{x_t + (1 - \alpha)x_{t-1} + (1 - \alpha)^2 x_{t-2} + ...
++ (1 - \alpha)^t x_{0}}{1 + (1 - \alpha) + (1 - \alpha)^2 + ...
++ (1 - \alpha)^t}\]
+<p>When <code>adjust=False</code> is specified, moving averages are calculated as</p>
+
+\[\begin{split}y_0 &amp;= x_0 \\
+y_t &amp;= (1 - \alpha) y_{t-1} + \alpha x_t,\end{split}\]
+<p>which is equivalent to using weights</p>
+
+\[\begin{split}w_i = \begin{cases}
+    \alpha (1 - \alpha)^i &amp; \text{if } i &lt; t \\
+    (1 - \alpha)^i        &amp; \text{if } i = t.
+\end{cases}\end{split}\]
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>These equations are sometimes written in terms of \(\alpha' = 1 - \alpha\), e.g.</p>
+
+\[y_t = \alpha' y_{t-1} + (1 - \alpha') x_t.\]
+</div>
+
+<p>The difference between the above two variants arises because we are
+dealing with series which have finite history. Consider a series of infinite
+history, with <code>adjust=True</code>:</p>
+
+\[y_t = \frac{x_t + (1 - \alpha)x_{t-1} + (1 - \alpha)^2 x_{t-2} + ...}
+{1 + (1 - \alpha) + (1 - \alpha)^2 + ...}\]
+<p>Noting that the denominator is a geometric series with initial term equal to 1
+and a ratio of \(1 - \alpha\) we have</p>
+
+\[\begin{split}y_t &amp;= \frac{x_t + (1 - \alpha)x_{t-1} + (1 - \alpha)^2 x_{t-2} + ...}
+{\frac{1}{1 - (1 - \alpha)}}\\
+&amp;= [x_t + (1 - \alpha)x_{t-1} + (1 - \alpha)^2 x_{t-2} + ...] \alpha \\
+&amp;= \alpha x_t + [(1-\alpha)x_{t-1} + (1 - \alpha)^2 x_{t-2} + ...]\alpha \\
+&amp;= \alpha x_t + (1 - \alpha)[x_{t-1} + (1 - \alpha) x_{t-2} + ...]\alpha\\
+&amp;= \alpha x_t + (1 - \alpha) y_{t-1}\end{split}\]
+<p>which is the same expression as <code>adjust=False</code> above and therefore
+shows the equivalence of the two variants for infinite series.
+When <code>adjust=False</code>, we have \(y_0 = x_0\) and
+\(y_t = \alpha x_t + (1 - \alpha) y_{t-1}\).
+Therefore, there is an assumption that \(x_0\) is not an ordinary value
+but rather an exponentially weighted moment of the infinite series up to that
+point.</p>
+
+<p>One must have \(0 &lt; \alpha \leq 1\), and while it is possible to pass
+\(\alpha\) directly, it’s often easier to think about either the
+<strong>span</strong>, <strong>center  of mass (com)</strong> or <strong>half-life</strong> of an EW moment:</p>
+
+\[\begin{split}\alpha =
+ \begin{cases}
+     \frac{2}{s + 1},            &amp; \text{for span}\ s \geq 1\\
+     \frac{1}{1 + c},            &amp; \text{for center of mass}\ c \geq 0\\
+     1 - e^{\frac{\log 0.5}{h}}, &amp; \text{for half-life}\ h &gt; 0
+ \end{cases}\end{split}\]
+<p>One must specify precisely one of <strong>span</strong>, <strong>center of mass</strong>, <strong>half-life</strong>
+and <strong>alpha</strong> to the EW functions:</p>
+
+<ul>
+<li><p><strong>Span</strong> corresponds to what is commonly called an “N-day EW moving average”.</p>
+
+</li>
+<li><p><strong>Center of mass</strong> has a more physical interpretation and can be thought of
+in terms of span: \(c = (s - 1) / 2\).</p>
+
+</li>
+<li><p><strong>Half-life</strong> is the period of time for the exponential weight to reduce to
+one half.</p>
+
+</li>
+<li><p><strong>Alpha</strong> specifies the smoothing factor directly.</p>
+
+</li>
+</ul>
+
+<p>You can also specify <code>halflife</code> in terms of a timedelta convertible unit to specify the amount of
+time it takes for an observation to decay to half its value when also specifying a sequence
+of <code>times</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"B": [0, 1, 2, np.nan, 4]})</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>     B
+0  0.0
+1  1.0
+2  2.0
+3  NaN
+4  4.0</code></pre>
+<pre class="code-in"><code>times = ["2020-01-01", "2020-01-03", "2020-01-10", "2020-01-15", "2020-01-17"]</code></pre>
+<pre class="code-in"><code>df.ewm(halflife="4 days", times=pd.DatetimeIndex(times)).mean()</code></pre>
+<pre class="code-out"><code>          B
+0  0.000000
+1  0.585786
+2  1.523889
+3  1.523889
+4  3.233686</code></pre>
+</div>
+
+<p>The following formula is used to compute exponentially weighted mean with an input vector of times:</p>
+
+\[y_t = \frac{\sum_{i=0}^t 0.5^\frac{t_{t} - t_{i}}{\lambda} x_{t-i}}{\sum_{i=0}^t 0.5^\frac{t_{t} - t_{i}}{\lambda}},\]
+<p>ExponentialMovingWindow also has an <code>ignore_na</code> argument, which determines how
+intermediate null values affect the calculation of the weights.
+When <code>ignore_na=False</code> (the default), weights are calculated based on absolute
+positions, so that intermediate null values affect the result.
+When <code>ignore_na=True</code>,
+weights are calculated by ignoring intermediate null values.
+For example, assuming <code>adjust=True</code>, if <code>ignore_na=False</code>, the weighted
+average of <code>3, NaN, 5</code> would be calculated as</p>
+
+\[\frac{(1-\alpha)^2 \cdot 3 + 1 \cdot 5}{(1-\alpha)^2 + 1}.\]
+<p>Whereas if <code>ignore_na=True</code>, the weighted average would be calculated as</p>
+
+\[\frac{(1-\alpha) \cdot 3 + 1 \cdot 5}{(1-\alpha) + 1}.\]
+<p>The <code>var()</code>, <code>std()</code>, and <code>cov()</code> functions have a <code>bias</code> argument,
+specifying whether the result should contain biased or unbiased statistics.
+For example, if <code>bias=True</code>, <code>ewmvar(x)</code> is calculated as
+<code>ewmvar(x) = ewma(x**2) - ewma(x)**2</code>;
+whereas if <code>bias=False</code> (the default), the biased variance statistics
+are scaled by debiasing factors</p>
+
+\[\frac{\left(\sum_{i=0}^t w_i\right)^2}{\left(\sum_{i=0}^t w_i\right)^2 - \sum_{i=0}^t w_i^2}.\]
+<p>(For \(w_i = 1\), this reduces to the usual \(N / (N - 1)\) factor,
+with \(N = t + 1\).)
+See <a href="https://en.wikipedia.org/wiki/Weighted_arithmetic_mean#Weighted_sample_variance" target="_blank" rel="noopener">Weighted Sample Variance</a>
+on Wikipedia for further details.</p>
+
+</section>

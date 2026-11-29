@@ -1,0 +1,1307 @@
+<!-- ===== 10 minutes to pandas ===== -->
+<section id="10-minutes-to-pandas" class="sekcia" hidden>
+
+<p>This is a short introduction to pandas, geared mainly for new users.
+You can see more complex recipes in the <a href="#cookbook">Cookbook</a>.</p>
+
+<p>Customarily, we import as follows:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import numpy as np</code></pre>
+<pre class="code-in"><code>import pandas as pd</code></pre>
+</div>
+
+<h2>Basic data structures in pandas</h2>
+
+<p>pandas provides two types of classes for handling data:</p>
+
+<ol>
+<li><dl>
+<dt><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a>: a one-dimensional labeled array holding data of any type</dt><dd><p>such as integers, strings, Python objects etc.</p>
+
+</dd>
+</dl>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>: a two-dimensional data structure that holds data like
+a two-dimension array or a table with rows and columns.</p>
+
+</li>
+</ol>
+
+<h2>Object creation</h2>
+
+<p>See the <a href="#intro-to-data-structures">Intro to data structures section</a>.</p>
+
+<p>Creating a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> by passing a list of values, letting pandas create
+a default <a href="https://pandas.pydata.org/docs/reference/api/pandas.RangeIndex.html#pandas.RangeIndex" target="_blank" rel="noopener"><code>RangeIndex</code></a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series([1, 3, 5, np.nan, 6, 8])</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    1.0
+1    3.0
+2    5.0
+3    NaN
+4    6.0
+5    8.0
+dtype: float64</code></pre>
+</div>
+
+<p>Creating a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> by passing a NumPy array with a datetime index using <a href="https://pandas.pydata.org/docs/reference/api/pandas.date_range.html#pandas.date_range" target="_blank" rel="noopener"><code>date_range()</code></a>
+and labeled columns:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dates = pd.date_range("20130101", periods=6)</code></pre>
+<pre class="code-in"><code>dates</code></pre>
+<pre class="code-out"><code>DatetimeIndex(['2013-01-01', '2013-01-02', '2013-01-03', '2013-01-04',
+               '2013-01-05', '2013-01-06'],
+              dtype='datetime64[us]', freq='D')</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(6, 4), index=dates, columns=list("ABCD"))</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>                   A         B         C         D
+2013-01-01  0.469112 -0.282863 -1.509059 -1.135632
+2013-01-02  1.212112 -0.173215  0.119209 -1.044236
+2013-01-03 -0.861849 -2.104569 -0.494929  1.071804
+2013-01-04  0.721555 -0.706771 -1.039575  0.271860
+2013-01-05 -0.424972  0.567020  0.276232 -1.087401
+2013-01-06 -0.673690  0.113648 -1.478427  0.524988</code></pre>
+</div>
+
+<p>Creating a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> by passing a dictionary of objects where the keys are the column
+labels and the values are the column values.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df2 = pd.DataFrame(
+    {
+        "A": 1.0,
+        "B": pd.Timestamp("20130102"),
+        "C": pd.Series(1, index=list(range(4)), dtype="float32"),
+        "D": np.array([3] * 4, dtype="int32"),
+        "E": pd.Categorical(["test", "train", "test", "train"]),
+        "F": "foo",
+    }
+)</code></pre>
+<pre class="code-in"><code>df2</code></pre>
+<pre class="code-out"><code>     A          B    C  D      E    F
+0  1.0 2013-01-02  1.0  3   test  foo
+1  1.0 2013-01-02  1.0  3  train  foo
+2  1.0 2013-01-02  1.0  3   test  foo
+3  1.0 2013-01-02  1.0  3  train  foo</code></pre>
+</div>
+
+<p>The columns of the resulting <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> have different
+<a href="#essential-basic-functionality">dtypes</a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df2.dtypes</code></pre>
+<pre class="code-out"><code>A           float64
+B    datetime64[us]
+C           float32
+D             int32
+E          category
+F               str
+dtype: object</code></pre>
+</div>
+
+<p>If you’re using IPython, tab completion for column names (as well as public
+attributes) is automatically enabled. Here’s a subset of the attributes that
+will be completed:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df2.&lt;TAB&gt;  # noqa: E225, E999</code></pre>
+<pre class="code-out"><code>df2.A                  df2.bool
+df2.abs                df2.boxplot
+df2.add                df2.C
+df2.add_prefix         df2.clip
+df2.add_suffix         df2.columns
+df2.align              df2.copy
+df2.all                df2.count
+df2.any                df2.combine
+df2.append             df2.D
+df2.apply              df2.describe
+df2.B                  df2.duplicated
+df2.diff</code></pre>
+</div>
+
+<p>As you can see, the columns <code>A</code>, <code>B</code>, <code>C</code>, and <code>D</code> are automatically
+tab completed. <code>E</code> and <code>F</code> are there as well; the rest of the attributes have been
+truncated for brevity.</p>
+
+<h2>Viewing data</h2>
+
+<p>See the <a href="#essential-basic-functionality">Essential basic functionality section</a>.</p>
+
+<p>Use <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.head.html#pandas.DataFrame.head" target="_blank" rel="noopener"><code>DataFrame.head()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.tail.html#pandas.DataFrame.tail" target="_blank" rel="noopener"><code>DataFrame.tail()</code></a> to view the top and bottom rows of the frame
+respectively:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.head()</code></pre>
+<pre class="code-out"><code>                   A         B         C         D
+2013-01-01  0.469112 -0.282863 -1.509059 -1.135632
+2013-01-02  1.212112 -0.173215  0.119209 -1.044236
+2013-01-03 -0.861849 -2.104569 -0.494929  1.071804
+2013-01-04  0.721555 -0.706771 -1.039575  0.271860
+2013-01-05 -0.424972  0.567020  0.276232 -1.087401</code></pre>
+<pre class="code-in"><code>df.tail(3)</code></pre>
+<pre class="code-out"><code>                   A         B         C         D
+2013-01-04  0.721555 -0.706771 -1.039575  0.271860
+2013-01-05 -0.424972  0.567020  0.276232 -1.087401
+2013-01-06 -0.673690  0.113648 -1.478427  0.524988</code></pre>
+</div>
+
+<p>Display the <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.index.html#pandas.DataFrame.index" target="_blank" rel="noopener"><code>DataFrame.index</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.columns.html#pandas.DataFrame.columns" target="_blank" rel="noopener"><code>DataFrame.columns</code></a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.index</code></pre>
+<pre class="code-out"><code>DatetimeIndex(['2013-01-01', '2013-01-02', '2013-01-03', '2013-01-04',
+               '2013-01-05', '2013-01-06'],
+              dtype='datetime64[us]', freq='D')</code></pre>
+<pre class="code-in"><code>df.columns</code></pre>
+<pre class="code-out"><code>Index(['A', 'B', 'C', 'D'], dtype='str')</code></pre>
+</div>
+
+<p>Return a NumPy representation of the underlying data with <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.to_numpy.html#pandas.DataFrame.to_numpy" target="_blank" rel="noopener"><code>DataFrame.to_numpy()</code></a>
+without the index or column labels:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.to_numpy()</code></pre>
+<pre class="code-out"><code>array([[ 0.4691, -0.2829, -1.5091, -1.1356],
+       [ 1.2121, -0.1732,  0.1192, -1.0442],
+       [-0.8618, -2.1046, -0.4949,  1.0718],
+       [ 0.7216, -0.7068, -1.0396,  0.2719],
+       [-0.425 ,  0.567 ,  0.2762, -1.0874],
+       [-0.6737,  0.1136, -1.4784,  0.525 ]])</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p><strong>NumPy arrays have one dtype for the entire array while pandas DataFrames
+have one dtype per column</strong>. When you call <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.to_numpy.html#pandas.DataFrame.to_numpy" target="_blank" rel="noopener"><code>DataFrame.to_numpy()</code></a>, pandas will
+find the NumPy dtype that can hold <em>all</em> of the dtypes in the DataFrame.
+If the common data type is <code>object</code>, <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.to_numpy.html#pandas.DataFrame.to_numpy" target="_blank" rel="noopener"><code>DataFrame.to_numpy()</code></a> will require
+copying data.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df2.dtypes</code></pre>
+<pre class="code-out"><code>A           float64
+B    datetime64[us]
+C           float32
+D             int32
+E          category
+F               str
+dtype: object</code></pre>
+<pre class="code-in"><code>df2.to_numpy()</code></pre>
+<pre class="code-out"><code>array([[1.0, Timestamp('2013-01-02 00:00:00'), 1.0, 3, 'test', 'foo'],
+       [1.0, Timestamp('2013-01-02 00:00:00'), 1.0, 3, 'train', 'foo'],
+       [1.0, Timestamp('2013-01-02 00:00:00'), 1.0, 3, 'test', 'foo'],
+       [1.0, Timestamp('2013-01-02 00:00:00'), 1.0, 3, 'train', 'foo']],
+      dtype=object)</code></pre>
+</div>
+
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.describe.html#pandas.DataFrame.describe" target="_blank" rel="noopener"><code>describe()</code></a> shows a quick statistic summary of your data:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.describe()</code></pre>
+<pre class="code-out"><code>              A         B         C         D
+count  6.000000  6.000000  6.000000  6.000000
+mean   0.073711 -0.431125 -0.687758 -0.233103
+std    0.843157  0.922818  0.779887  0.973118
+min   -0.861849 -2.104569 -1.509059 -1.135632
+25%   -0.611510 -0.600794 -1.368714 -1.076610
+50%    0.022070 -0.228039 -0.767252 -0.386188
+75%    0.658444  0.041933 -0.034326  0.461706
+max    1.212112  0.567020  0.276232  1.071804</code></pre>
+</div>
+
+<p>Transposing your data:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.T</code></pre>
+<pre class="code-out"><code>   2013-01-01  2013-01-02  2013-01-03  2013-01-04  2013-01-05  2013-01-06
+A    0.469112    1.212112   -0.861849    0.721555   -0.424972   -0.673690
+B   -0.282863   -0.173215   -2.104569   -0.706771    0.567020    0.113648
+C   -1.509059    0.119209   -0.494929   -1.039575    0.276232   -1.478427
+D   -1.135632   -1.044236    1.071804    0.271860   -1.087401    0.524988</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.sort_index.html#pandas.DataFrame.sort_index" target="_blank" rel="noopener"><code>DataFrame.sort_index()</code></a> sorts by an axis:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.sort_index(axis=1, ascending=False)</code></pre>
+<pre class="code-out"><code>                   D         C         B         A
+2013-01-01 -1.135632 -1.509059 -0.282863  0.469112
+2013-01-02 -1.044236  0.119209 -0.173215  1.212112
+2013-01-03  1.071804 -0.494929 -2.104569 -0.861849
+2013-01-04  0.271860 -1.039575 -0.706771  0.721555
+2013-01-05 -1.087401  0.276232  0.567020 -0.424972
+2013-01-06  0.524988 -1.478427  0.113648 -0.673690</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.sort_values.html#pandas.DataFrame.sort_values" target="_blank" rel="noopener"><code>DataFrame.sort_values()</code></a> sorts by values:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.sort_values(by="B")</code></pre>
+<pre class="code-out"><code>                   A         B         C         D
+2013-01-03 -0.861849 -2.104569 -0.494929  1.071804
+2013-01-04  0.721555 -0.706771 -1.039575  0.271860
+2013-01-01  0.469112 -0.282863 -1.509059 -1.135632
+2013-01-02  1.212112 -0.173215  0.119209 -1.044236
+2013-01-06 -0.673690  0.113648 -1.478427  0.524988
+2013-01-05 -0.424972  0.567020  0.276232 -1.087401</code></pre>
+</div>
+
+<h2>Selection</h2>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>While standard Python / NumPy expressions for selecting and setting are
+intuitive and come in handy for interactive work, for production code, we
+recommend the optimized pandas data access methods, <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.at.html#pandas.DataFrame.at" target="_blank" rel="noopener"><code>DataFrame.at()</code></a>, <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.iat.html#pandas.DataFrame.iat" target="_blank" rel="noopener"><code>DataFrame.iat()</code></a>,
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.loc.html#pandas.DataFrame.loc" target="_blank" rel="noopener"><code>DataFrame.loc()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.iloc.html#pandas.DataFrame.iloc" target="_blank" rel="noopener"><code>DataFrame.iloc()</code></a>.</p>
+
+</div>
+
+<p>See the indexing documentation <a href="#indexing-and-selecting-data">Indexing and Selecting Data</a> and <a href="#multiindex-advanced-indexing">MultiIndex / Advanced Indexing</a>.</p>
+
+<h3>Getitem (<code>[]</code>)</h3>
+
+<p>For a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>, passing a single label selects a column and
+yields a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df["A"]</code></pre>
+<pre class="code-out"><code>2013-01-01    0.469112
+2013-01-02    1.212112
+2013-01-03   -0.861849
+2013-01-04    0.721555
+2013-01-05   -0.424972
+2013-01-06   -0.673690
+Freq: D, Name: A, dtype: float64</code></pre>
+</div>
+
+<p>If the label only contains letters, numbers, and underscores, you can
+alternatively use the column name attribute:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.A</code></pre>
+<pre class="code-out"><code>2013-01-01    0.469112
+2013-01-02    1.212112
+2013-01-03   -0.861849
+2013-01-04    0.721555
+2013-01-05   -0.424972
+2013-01-06   -0.673690
+Freq: D, Name: A, dtype: float64</code></pre>
+</div>
+
+<p>Passing a list of column labels selects multiple columns, which can be useful
+for getting a subset/rearranging:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df[["B", "A"]]</code></pre>
+<pre class="code-out"><code>                   B         A
+2013-01-01 -0.282863  0.469112
+2013-01-02 -0.173215  1.212112
+2013-01-03 -2.104569 -0.861849
+2013-01-04 -0.706771  0.721555
+2013-01-05  0.567020 -0.424972
+2013-01-06  0.113648 -0.673690</code></pre>
+</div>
+
+<p>For a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>, passing a slice <code>:</code> selects matching rows:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df[0:3]</code></pre>
+<pre class="code-out"><code>                   A         B         C         D
+2013-01-01  0.469112 -0.282863 -1.509059 -1.135632
+2013-01-02  1.212112 -0.173215  0.119209 -1.044236
+2013-01-03 -0.861849 -2.104569 -0.494929  1.071804</code></pre>
+<pre class="code-in"><code>df["20130102":"20130104"]</code></pre>
+<pre class="code-out"><code>                   A         B         C         D
+2013-01-02  1.212112 -0.173215  0.119209 -1.044236
+2013-01-03 -0.861849 -2.104569 -0.494929  1.071804
+2013-01-04  0.721555 -0.706771 -1.039575  0.271860</code></pre>
+</div>
+
+<h3>Selection by label</h3>
+
+<p>See more in <a href="#indexing-and-selecting-data">Selection by Label</a> using <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.loc.html#pandas.DataFrame.loc" target="_blank" rel="noopener"><code>DataFrame.loc()</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.at.html#pandas.DataFrame.at" target="_blank" rel="noopener"><code>DataFrame.at()</code></a>.</p>
+
+<p>Selecting a row matching a label:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc[dates[0]]</code></pre>
+<pre class="code-out"><code>A    0.469112
+B   -0.282863
+C   -1.509059
+D   -1.135632
+Name: 2013-01-01 00:00:00, dtype: float64</code></pre>
+</div>
+
+<p>Selecting all rows (<code>:</code>) with a select column labels:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc[:, ["A", "B"]]</code></pre>
+<pre class="code-out"><code>                   A         B
+2013-01-01  0.469112 -0.282863
+2013-01-02  1.212112 -0.173215
+2013-01-03 -0.861849 -2.104569
+2013-01-04  0.721555 -0.706771
+2013-01-05 -0.424972  0.567020
+2013-01-06 -0.673690  0.113648</code></pre>
+</div>
+
+<p>For label slicing, both endpoints are <em>included</em>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc["20130102":"20130104", ["A", "B"]]</code></pre>
+<pre class="code-out"><code>                   A         B
+2013-01-02  1.212112 -0.173215
+2013-01-03 -0.861849 -2.104569
+2013-01-04  0.721555 -0.706771</code></pre>
+</div>
+
+<p>Selecting a single row and column label returns a scalar:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc[dates[0], "A"]</code></pre>
+<pre class="code-out"><code>np.float64(0.4691122999071863)</code></pre>
+</div>
+
+<p>For getting fast access to a scalar (equivalent to the prior method):</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.at[dates[0], "A"]</code></pre>
+<pre class="code-out"><code>np.float64(0.4691122999071863)</code></pre>
+</div>
+
+<h3>Selection by position</h3>
+
+<p>See more in <a href="#indexing-and-selecting-data">Selection by Position</a> using <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.iloc.html#pandas.DataFrame.iloc" target="_blank" rel="noopener"><code>DataFrame.iloc()</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.iat.html#pandas.DataFrame.iat" target="_blank" rel="noopener"><code>DataFrame.iat()</code></a>.</p>
+
+<p>Select via the position of the passed integers:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.iloc[3]</code></pre>
+<pre class="code-out"><code>A    0.721555
+B   -0.706771
+C   -1.039575
+D    0.271860
+Name: 2013-01-04 00:00:00, dtype: float64</code></pre>
+</div>
+
+<p>Integer slices acts similar to NumPy/Python:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.iloc[3:5, 0:2]</code></pre>
+<pre class="code-out"><code>                   A         B
+2013-01-04  0.721555 -0.706771
+2013-01-05 -0.424972  0.567020</code></pre>
+</div>
+
+<p>Lists of integer position locations:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.iloc[[1, 2, 4], [0, 2]]</code></pre>
+<pre class="code-out"><code>                   A         C
+2013-01-02  1.212112  0.119209
+2013-01-03 -0.861849 -0.494929
+2013-01-05 -0.424972  0.276232</code></pre>
+</div>
+
+<p>For slicing rows explicitly:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.iloc[1:3, :]</code></pre>
+<pre class="code-out"><code>                   A         B         C         D
+2013-01-02  1.212112 -0.173215  0.119209 -1.044236
+2013-01-03 -0.861849 -2.104569 -0.494929  1.071804</code></pre>
+</div>
+
+<p>For slicing columns explicitly:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.iloc[:, 1:3]</code></pre>
+<pre class="code-out"><code>                   B         C
+2013-01-01 -0.282863 -1.509059
+2013-01-02 -0.173215  0.119209
+2013-01-03 -2.104569 -0.494929
+2013-01-04 -0.706771 -1.039575
+2013-01-05  0.567020  0.276232
+2013-01-06  0.113648 -1.478427</code></pre>
+</div>
+
+<p>For getting a value explicitly:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.iloc[1, 1]</code></pre>
+<pre class="code-out"><code>np.float64(-0.17321464905330858)</code></pre>
+</div>
+
+<p>For getting fast access to a scalar (equivalent to the prior method):</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.iat[1, 1]</code></pre>
+<pre class="code-out"><code>np.float64(-0.17321464905330858)</code></pre>
+</div>
+
+<h3>Boolean indexing</h3>
+
+<p>Select rows where <code>df.A</code> is greater than <code>0</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df[df["A"] &gt; 0]</code></pre>
+<pre class="code-out"><code>                   A         B         C         D
+2013-01-01  0.469112 -0.282863 -1.509059 -1.135632
+2013-01-02  1.212112 -0.173215  0.119209 -1.044236
+2013-01-04  0.721555 -0.706771 -1.039575  0.271860</code></pre>
+</div>
+
+<p>Selecting values from a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> where a boolean condition is met:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df[df &gt; 0]</code></pre>
+<pre class="code-out"><code>                   A         B         C         D
+2013-01-01  0.469112       NaN       NaN       NaN
+2013-01-02  1.212112       NaN  0.119209       NaN
+2013-01-03       NaN       NaN       NaN  1.071804
+2013-01-04  0.721555       NaN       NaN  0.271860
+2013-01-05       NaN  0.567020  0.276232       NaN
+2013-01-06       NaN  0.113648       NaN  0.524988</code></pre>
+</div>
+
+<p>Using <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.isin.html#pandas.Series.isin" target="_blank" rel="noopener"><code>isin()</code></a> method for filtering:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df2 = df.copy()</code></pre>
+<pre class="code-in"><code>df2["E"] = ["one", "one", "two", "three", "four", "three"]</code></pre>
+<pre class="code-in"><code>df2</code></pre>
+<pre class="code-out"><code>                   A         B         C         D      E
+2013-01-01  0.469112 -0.282863 -1.509059 -1.135632    one
+2013-01-02  1.212112 -0.173215  0.119209 -1.044236    one
+2013-01-03 -0.861849 -2.104569 -0.494929  1.071804    two
+2013-01-04  0.721555 -0.706771 -1.039575  0.271860  three
+2013-01-05 -0.424972  0.567020  0.276232 -1.087401   four
+2013-01-06 -0.673690  0.113648 -1.478427  0.524988  three</code></pre>
+<pre class="code-in"><code>df2[df2["E"].isin(["two", "four"])]</code></pre>
+<pre class="code-out"><code>                   A         B         C         D     E
+2013-01-03 -0.861849 -2.104569 -0.494929  1.071804   two
+2013-01-05 -0.424972  0.567020  0.276232 -1.087401  four</code></pre>
+</div>
+
+<h3>Setting</h3>
+
+<p>Setting a new column automatically aligns the data by the indexes:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s1 = pd.Series(
+   [1, 2, 3, 4, 5, 6],
+   index=pd.date_range("20130102", periods=6))</code></pre>
+<pre class="code-in"><code>s1</code></pre>
+<pre class="code-out"><code>2013-01-02    1
+2013-01-03    2
+2013-01-04    3
+2013-01-05    4
+2013-01-06    5
+2013-01-07    6
+Freq: D, dtype: int64</code></pre>
+<pre class="code-in"><code>df["F"] = s1</code></pre>
+</div>
+
+<p>Setting values by label:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.at[dates[0], "A"] = 0</code></pre>
+</div>
+
+<p>Setting values by position:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.iat[0, 1] = 0</code></pre>
+</div>
+
+<p>Setting by assigning with a NumPy array:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc[:, "D"] = np.array([5] * len(df))</code></pre>
+</div>
+
+<p>The result of the prior setting operations:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>                   A         B         C    D    F
+2013-01-01  0.000000  0.000000 -1.509059  5.0  NaN
+2013-01-02  1.212112 -0.173215  0.119209  5.0  1.0
+2013-01-03 -0.861849 -2.104569 -0.494929  5.0  2.0
+2013-01-04  0.721555 -0.706771 -1.039575  5.0  3.0
+2013-01-05 -0.424972  0.567020  0.276232  5.0  4.0
+2013-01-06 -0.673690  0.113648 -1.478427  5.0  5.0</code></pre>
+</div>
+
+<p>A <code>where</code> operation with setting:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df2 = df.copy()</code></pre>
+<pre class="code-in"><code>df2[df2 &gt; 0] = -df2</code></pre>
+<pre class="code-in"><code>df2</code></pre>
+<pre class="code-out"><code>                   A         B         C    D    F
+2013-01-01  0.000000  0.000000 -1.509059 -5.0  NaN
+2013-01-02 -1.212112 -0.173215 -0.119209 -5.0 -1.0
+2013-01-03 -0.861849 -2.104569 -0.494929 -5.0 -2.0
+2013-01-04 -0.721555 -0.706771 -1.039575 -5.0 -3.0
+2013-01-05 -0.424972 -0.567020 -0.276232 -5.0 -4.0
+2013-01-06 -0.673690 -0.113648 -1.478427 -5.0 -5.0</code></pre>
+</div>
+
+<h2>Missing data</h2>
+
+<p>For NumPy data types, <code>np.nan</code> represents missing data. It is by
+default not included in computations. See the <a href="#working-with-missing-data">Missing Data section</a>.</p>
+
+<p>Reindexing allows you to change/add/delete the index on a specified axis. This
+returns a copy of the data:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df1 = df.reindex(index=dates[0:4], columns=list(df.columns) + ["E"])</code></pre>
+<pre class="code-in"><code>df1.loc[dates[0] : dates[1], "E"] = 1</code></pre>
+<pre class="code-in"><code>df1</code></pre>
+<pre class="code-out"><code>                   A         B         C    D    F    E
+2013-01-01  0.000000  0.000000 -1.509059  5.0  NaN  1.0
+2013-01-02  1.212112 -0.173215  0.119209  5.0  1.0  1.0
+2013-01-03 -0.861849 -2.104569 -0.494929  5.0  2.0  NaN
+2013-01-04  0.721555 -0.706771 -1.039575  5.0  3.0  NaN</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.dropna.html#pandas.DataFrame.dropna" target="_blank" rel="noopener"><code>DataFrame.dropna()</code></a> drops any rows that have missing data:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df1.dropna(how="any")</code></pre>
+<pre class="code-out"><code>                   A         B         C    D    F    E
+2013-01-02  1.212112 -0.173215  0.119209  5.0  1.0  1.0</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.fillna.html#pandas.DataFrame.fillna" target="_blank" rel="noopener"><code>DataFrame.fillna()</code></a> fills missing data:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df1.fillna(value=5)</code></pre>
+<pre class="code-out"><code>                   A         B         C    D    F    E
+2013-01-01  0.000000  0.000000 -1.509059  5.0  5.0  1.0
+2013-01-02  1.212112 -0.173215  0.119209  5.0  1.0  1.0
+2013-01-03 -0.861849 -2.104569 -0.494929  5.0  2.0  5.0
+2013-01-04  0.721555 -0.706771 -1.039575  5.0  3.0  5.0</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.isna.html#pandas.isna" target="_blank" rel="noopener"><code>isna()</code></a> gets the boolean mask where values are <code>nan</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.isna(df1)</code></pre>
+<pre class="code-out"><code>                A      B      C      D      F      E
+2013-01-01  False  False  False  False   True  False
+2013-01-02  False  False  False  False  False  False
+2013-01-03  False  False  False  False  False   True
+2013-01-04  False  False  False  False  False   True</code></pre>
+</div>
+
+<h2>Operations</h2>
+
+<p>See the <a href="#essential-basic-functionality">Basic section on Binary Ops</a>.</p>
+
+<h3>Stats</h3>
+
+<p>Operations in general <em>exclude</em> missing data.</p>
+
+<p>Calculate the mean value for each column:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.mean()</code></pre>
+<pre class="code-out"><code>A   -0.004474
+B   -0.383981
+C   -0.687758
+D    5.000000
+F    3.000000
+dtype: float64</code></pre>
+</div>
+
+<p>Calculate the mean value for each row:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.mean(axis=1)</code></pre>
+<pre class="code-out"><code>2013-01-01    0.872735
+2013-01-02    1.431621
+2013-01-03    0.707731
+2013-01-04    1.395042
+2013-01-05    1.883656
+2013-01-06    1.592306
+Freq: D, dtype: float64</code></pre>
+</div>
+
+<p>Operating with another <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> with a different index or column
+will align the result with the union of the index or column labels. In addition, pandas
+automatically broadcasts along the specified dimension and will fill unaligned labels with <code>np.nan</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series([1, 3, 5, np.nan, 6, 8], index=dates).shift(2)</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>2013-01-01    NaN
+2013-01-02    NaN
+2013-01-03    1.0
+2013-01-04    3.0
+2013-01-05    5.0
+2013-01-06    NaN
+Freq: D, dtype: float64</code></pre>
+<pre class="code-in"><code>df.sub(s, axis="index")</code></pre>
+<pre class="code-out"><code>                   A         B         C    D    F
+2013-01-01       NaN       NaN       NaN  NaN  NaN
+2013-01-02       NaN       NaN       NaN  NaN  NaN
+2013-01-03 -1.861849 -3.104569 -1.494929  4.0  1.0
+2013-01-04 -2.278445 -3.706771 -4.039575  2.0  0.0
+2013-01-05 -5.424972 -4.432980 -4.723768  0.0 -1.0
+2013-01-06       NaN       NaN       NaN  NaN  NaN</code></pre>
+</div>
+
+<h3>User defined functions</h3>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.agg.html#pandas.DataFrame.agg" target="_blank" rel="noopener"><code>DataFrame.agg()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.transform.html#pandas.DataFrame.transform" target="_blank" rel="noopener"><code>DataFrame.transform()</code></a> applies a user defined function
+that reduces or broadcasts its result respectively.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.agg(lambda x: np.mean(x) * 5.6)</code></pre>
+<pre class="code-out"><code>A    -0.025054
+B    -2.150294
+C    -3.851445
+D    28.000000
+F    16.800000
+dtype: float64</code></pre>
+<pre class="code-in"><code>df.transform(lambda x: x * 101.2)</code></pre>
+<pre class="code-out"><code>                     A           B           C      D      F
+2013-01-01    0.000000    0.000000 -152.716721  506.0    NaN
+2013-01-02  122.665737  -17.529322   12.063922  506.0  101.2
+2013-01-03  -87.219115 -212.982405  -50.086843  506.0  202.4
+2013-01-04   73.021382  -71.525239 -105.204988  506.0  303.6
+2013-01-05  -43.007200   57.382459   27.954680  506.0  404.8
+2013-01-06  -68.177398   11.501219 -149.616767  506.0  506.0</code></pre>
+</div>
+
+<h3>Value Counts</h3>
+
+<p>See more at <a href="#essential-basic-functionality">Histogramming and Discretization</a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(np.random.randint(0, 7, size=10))</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    4
+1    2
+2    1
+3    2
+4    6
+5    4
+6    4
+7    6
+8    4
+9    4
+dtype: int64</code></pre>
+<pre class="code-in"><code>s.value_counts()</code></pre>
+<pre class="code-out"><code>4    5
+2    2
+6    2
+1    1
+Name: count, dtype: int64</code></pre>
+</div>
+
+<h3>String Methods</h3>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> is equipped with a set of string processing methods in the <code>str</code>
+attribute that make it easy to operate on each element of the array, as in the
+code snippet below. See more at <a href="#working-with-text-data">Vectorized String Methods</a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["A", "B", "C", "Aaba", "Baca", np.nan, "CABA", "dog", "cat"])</code></pre>
+<pre class="code-in"><code>s.str.lower()</code></pre>
+<pre class="code-out"><code>0       a
+1       b
+2       c
+3    aaba
+4    baca
+5     NaN
+6    caba
+7     dog
+8     cat
+dtype: str</code></pre>
+</div>
+
+<h2>Merge</h2>
+
+<h3>Concat</h3>
+
+<p>pandas provides various facilities for easily combining together <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> and
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> objects with various kinds of set logic for the indexes
+and relational algebra functionality in the case of join / merge-type
+operations.</p>
+
+<p>See the <a href="#merge-join-concatenate-and-compare">Merging section</a>.</p>
+
+<p>Concatenating pandas objects together row-wise with <a href="https://pandas.pydata.org/docs/reference/api/pandas.concat.html#pandas.concat" target="_blank" rel="noopener"><code>concat()</code></a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(10, 4))</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>          0         1         2         3
+0 -0.548702  1.467327 -1.015962 -0.483075
+1  1.637550 -1.217659 -0.291519 -1.745505
+2 -0.263952  0.991460 -0.919069  0.266046
+3 -0.709661  1.669052  1.037882 -1.705775
+4 -0.919854 -0.042379  1.247642 -0.009920
+5  0.290213  0.495767  0.362949  1.548106
+6 -1.131345 -0.089329  0.337863 -0.945867
+7 -0.932132  1.956030  0.017587 -0.016692
+8 -0.575247  0.254161 -1.143704  0.215897
+9  1.193555 -0.077118 -0.408530 -0.862495
+
+# break it into pieces</code></pre>
+<pre class="code-in"><code>pieces = [df[:3], df[3:7], df[7:]]</code></pre>
+<pre class="code-in"><code>pd.concat(pieces)</code></pre>
+<pre class="code-out"><code>          0         1         2         3
+0 -0.548702  1.467327 -1.015962 -0.483075
+1  1.637550 -1.217659 -0.291519 -1.745505
+2 -0.263952  0.991460 -0.919069  0.266046
+3 -0.709661  1.669052  1.037882 -1.705775
+4 -0.919854 -0.042379  1.247642 -0.009920
+5  0.290213  0.495767  0.362949  1.548106
+6 -1.131345 -0.089329  0.337863 -0.945867
+7 -0.932132  1.956030  0.017587 -0.016692
+8 -0.575247  0.254161 -1.143704  0.215897
+9  1.193555 -0.077118 -0.408530 -0.862495</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Adding a column to a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> is relatively fast. However, adding
+a row requires a copy, and may be expensive. We recommend passing a
+pre-built list of records to the <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> constructor instead
+of building a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> by iteratively appending records to it.</p>
+
+</div>
+
+<h3>Join</h3>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.merge.html#pandas.merge" target="_blank" rel="noopener"><code>merge()</code></a> enables SQL style join types along specific columns. See the <a href="#merge-join-concatenate-and-compare">Database style joining</a> section.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>left = pd.DataFrame({"key": ["foo", "foo"], "lval": [1, 2]})</code></pre>
+<pre class="code-in"><code>right = pd.DataFrame({"key": ["foo", "foo"], "rval": [4, 5]})</code></pre>
+<pre class="code-in"><code>left</code></pre>
+<pre class="code-out"><code>   key  lval
+0  foo     1
+1  foo     2</code></pre>
+<pre class="code-in"><code>right</code></pre>
+<pre class="code-out"><code>   key  rval
+0  foo     4
+1  foo     5</code></pre>
+<pre class="code-in"><code>pd.merge(left, right, on="key")</code></pre>
+<pre class="code-out"><code>   key  lval  rval
+0  foo     1     4
+1  foo     1     5
+2  foo     2     4
+3  foo     2     5</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.merge.html#pandas.merge" target="_blank" rel="noopener"><code>merge()</code></a> on unique keys:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>left = pd.DataFrame({"key": ["foo", "bar"], "lval": [1, 2]})</code></pre>
+<pre class="code-in"><code>right = pd.DataFrame({"key": ["foo", "bar"], "rval": [4, 5]})</code></pre>
+<pre class="code-in"><code>left</code></pre>
+<pre class="code-out"><code>   key  lval
+0  foo     1
+1  bar     2</code></pre>
+<pre class="code-in"><code>right</code></pre>
+<pre class="code-out"><code>   key  rval
+0  foo     4
+1  bar     5</code></pre>
+<pre class="code-in"><code>pd.merge(left, right, on="key")</code></pre>
+<pre class="code-out"><code>   key  lval  rval
+0  foo     1     4
+1  bar     2     5</code></pre>
+</div>
+
+<h2>Grouping</h2>
+
+<p>By “group by” we are referring to a process involving one or more of the
+following steps:</p>
+
+<ul>
+<li><p><strong>Splitting</strong> the data into groups based on some criteria</p>
+
+</li>
+<li><p><strong>Applying</strong> a function to each group independently</p>
+
+</li>
+<li><p><strong>Combining</strong> the results into a data structure</p>
+
+</li>
+</ul>
+
+<p>See the <a href="#group-by-split-apply-combine">Grouping section</a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    {
+        "A": ["foo", "bar", "foo", "bar", "foo", "bar", "foo", "foo"],
+        "B": ["one", "one", "two", "three", "two", "two", "one", "three"],
+        "C": np.random.randn(8),
+        "D": np.random.randn(8),
+    }
+)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>     A      B         C         D
+0  foo    one  1.346061 -1.577585
+1  bar    one  1.511763  0.396823
+2  foo    two  1.627081 -0.105381
+3  bar  three -0.990582 -0.532532
+4  foo    two -0.441652  1.453749
+5  bar    two  1.211526  1.208843
+6  foo    one  0.268520 -0.080952
+7  foo  three  0.024580 -0.264610</code></pre>
+</div>
+
+<p>Grouping by a column label, selecting column labels, and then applying the
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.sum.html#pandas.api.typing.DataFrameGroupBy.sum" target="_blank" rel="noopener"><code>DataFrameGroupBy.sum()</code></a> function to the resulting
+groups:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.groupby("A")[["C", "D"]].sum()</code></pre>
+<pre class="code-out"><code>            C         D
+A
+bar  1.732707  1.073134
+foo  2.824590 -0.574779</code></pre>
+</div>
+
+<p>Grouping by multiple columns label forms <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.html#pandas.MultiIndex" target="_blank" rel="noopener"><code>MultiIndex</code></a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.groupby(["A", "B"]).sum()</code></pre>
+<pre class="code-out"><code>                  C         D
+A   B
+bar one    1.511763  0.396823
+    three -0.990582 -0.532532
+    two    1.211526  1.208843
+foo one    1.614581 -1.658537
+    three  0.024580 -0.264610
+    two    1.185429  1.348368</code></pre>
+</div>
+
+<h2>Reshaping</h2>
+
+<p>See the sections on <a href="#multiindex-advanced-indexing">Hierarchical Indexing</a> and
+<a href="#reshaping-and-pivot-tables">Reshaping</a>.</p>
+
+<h3>Stack</h3>
+
+<div class="code-block">
+<pre class="code-in"><code>arrays = [
+   ["bar", "bar", "baz", "baz", "foo", "foo", "qux", "qux"],
+   ["one", "two", "one", "two", "one", "two", "one", "two"],
+]</code></pre>
+<pre class="code-in"><code>index = pd.MultiIndex.from_arrays(arrays, names=["first", "second"])</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(8, 2), index=index, columns=["A", "B"])</code></pre>
+<pre class="code-in"><code>df2 = df[:4]</code></pre>
+<pre class="code-in"><code>df2</code></pre>
+<pre class="code-out"><code>                     A         B
+first second
+bar   one    -0.727965 -0.589346
+      two     0.339969 -0.693205
+baz   one    -0.339355  0.593616
+      two     0.884345  1.591431</code></pre>
+</div>
+
+<p>The <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.stack.html#pandas.DataFrame.stack" target="_blank" rel="noopener"><code>stack()</code></a> method “compresses” a level in the DataFrame’s
+columns:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>stacked = df2.stack()</code></pre>
+<pre class="code-in"><code>stacked</code></pre>
+<pre class="code-out"><code>first  second
+bar    one     A   -0.727965
+               B   -0.589346
+       two     A    0.339969
+               B   -0.693205
+baz    one     A   -0.339355
+               B    0.593616
+       two     A    0.884345
+               B    1.591431
+dtype: float64</code></pre>
+</div>
+
+<p>With a “stacked” DataFrame or Series (having a <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.html#pandas.MultiIndex" target="_blank" rel="noopener"><code>MultiIndex</code></a> as the
+<code>index</code>), the inverse operation of <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.stack.html#pandas.DataFrame.stack" target="_blank" rel="noopener"><code>stack()</code></a> is
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.unstack.html#pandas.DataFrame.unstack" target="_blank" rel="noopener"><code>unstack()</code></a>, which by default unstacks the <strong>last level</strong>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>stacked.unstack()</code></pre>
+<pre class="code-out"><code>                     A         B
+first second
+bar   one    -0.727965 -0.589346
+      two     0.339969 -0.693205
+baz   one    -0.339355  0.593616
+      two     0.884345  1.591431</code></pre>
+<pre class="code-in"><code>stacked.unstack(1)</code></pre>
+<pre class="code-out"><code>second        one       two
+first
+bar   A -0.727965  0.339969
+      B -0.589346 -0.693205
+baz   A -0.339355  0.884345
+      B  0.593616  1.591431</code></pre>
+<pre class="code-in"><code>stacked.unstack(0)</code></pre>
+<pre class="code-out"><code>first          bar       baz
+second
+one    A -0.727965 -0.339355
+       B -0.589346  0.593616
+two    A  0.339969  0.884345
+       B -0.693205  1.591431</code></pre>
+</div>
+
+<h3>Pivot tables</h3>
+
+<p>See the section on <a href="#reshaping-and-pivot-tables">Pivot Tables</a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    {
+        "A": ["one", "one", "two", "three"] * 3,
+        "B": ["A", "B", "C"] * 4,
+        "C": ["foo", "foo", "foo", "bar", "bar", "bar"] * 2,
+        "D": np.random.randn(12),
+        "E": np.random.randn(12),
+    }
+)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>        A  B    C         D         E
+0     one  A  foo -1.202872  0.047609
+1     one  B  foo -1.814470 -0.136473
+2     two  C  foo  1.018601 -0.561757
+3   three  A  bar -0.595447 -1.623033
+4     one  B  bar  1.395433  0.029399
+5     one  C  bar -0.392670 -0.542108
+6     two  A  foo  0.007207  0.282696
+7   three  B  foo  1.928123 -0.087302
+8     one  C  foo -0.055224 -1.575170
+9     one  A  bar  2.395985  1.771208
+10    two  B  bar  1.552825  0.816482
+11  three  C  bar  0.166599  1.100230</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.pivot_table.html#pandas.pivot_table" target="_blank" rel="noopener"><code>pivot_table()</code></a> pivots a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> specifying the <code>values</code>, <code>index</code> and <code>columns</code></p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.pivot_table(df, values="D", index=["A", "B"], columns=["C"])</code></pre>
+<pre class="code-out"><code>C             bar       foo
+A     B
+one   A  2.395985 -1.202872
+      B  1.395433 -1.814470
+      C -0.392670 -0.055224
+three A -0.595447       NaN
+      B       NaN  1.928123
+      C  0.166599       NaN
+two   A       NaN  0.007207
+      B  1.552825       NaN
+      C       NaN  1.018601</code></pre>
+</div>
+
+<h2>Time series</h2>
+
+<p>pandas has simple, powerful, and efficient functionality for performing
+resampling operations during frequency conversion (e.g., converting secondly
+data into 5-minutely data). This is extremely common in, but not limited to,
+financial applications. See the <a href="#time-series-date-functionality">Time Series section</a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>rng = pd.date_range("1/1/2012", periods=100, freq="s")</code></pre>
+<pre class="code-in"><code>ts = pd.Series(np.random.randint(0, 500, len(rng)), index=rng)</code></pre>
+<pre class="code-in"><code>ts.resample("5Min").sum()</code></pre>
+<pre class="code-out"><code>2012-01-01    24182
+Freq: 5min, dtype: int64</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.tz_localize.html#pandas.Series.tz_localize" target="_blank" rel="noopener"><code>Series.tz_localize()</code></a> localizes a time series to a time zone:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>rng = pd.date_range("3/6/2012 00:00", periods=5, freq="D")</code></pre>
+<pre class="code-in"><code>ts = pd.Series(np.random.randn(len(rng)), rng)</code></pre>
+<pre class="code-in"><code>ts</code></pre>
+<pre class="code-out"><code>2012-03-06    1.857704
+2012-03-07   -1.193545
+2012-03-08    0.677510
+2012-03-09   -0.153931
+2012-03-10    0.520091
+Freq: D, dtype: float64</code></pre>
+<pre class="code-in"><code>ts_utc = ts.tz_localize("UTC")</code></pre>
+<pre class="code-in"><code>ts_utc</code></pre>
+<pre class="code-out"><code>2012-03-06 00:00:00+00:00    1.857704
+2012-03-07 00:00:00+00:00   -1.193545
+2012-03-08 00:00:00+00:00    0.677510
+2012-03-09 00:00:00+00:00   -0.153931
+2012-03-10 00:00:00+00:00    0.520091
+Freq: D, dtype: float64</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.tz_convert.html#pandas.Series.tz_convert" target="_blank" rel="noopener"><code>Series.tz_convert()</code></a> converts a timezones aware time series to another time zone:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ts_utc.tz_convert("US/Eastern")</code></pre>
+<pre class="code-out"><code>2012-03-05 19:00:00-05:00    1.857704
+2012-03-06 19:00:00-05:00   -1.193545
+2012-03-07 19:00:00-05:00    0.677510
+2012-03-08 19:00:00-05:00   -0.153931
+2012-03-09 19:00:00-05:00    0.520091
+dtype: float64</code></pre>
+</div>
+
+<p>Adding a non-fixed duration (<a href="https://pandas.pydata.org/docs/reference/api/pandas.tseries.offsets.BusinessDay.html#pandas.tseries.offsets.BusinessDay" target="_blank" rel="noopener"><code>BusinessDay</code></a>) to a time series:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>rng</code></pre>
+<pre class="code-out"><code>DatetimeIndex(['2012-03-06', '2012-03-07', '2012-03-08', '2012-03-09',
+               '2012-03-10'],
+              dtype='datetime64[us]', freq='D')</code></pre>
+<pre class="code-in"><code>rng + pd.offsets.BusinessDay(5)</code></pre>
+<pre class="code-out"><code>DatetimeIndex(['2012-03-13', '2012-03-14', '2012-03-15', '2012-03-16',
+               '2012-03-16'],
+              dtype='datetime64[us]', freq=None)</code></pre>
+</div>
+
+<h2>Categoricals</h2>
+
+<p>pandas can include categorical data in a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>. For full docs, see the
+<a href="#categorical-data">categorical introduction</a> and the API documentation.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    {"id": [1, 2, 3, 4, 5, 6], "raw_grade": ["a", "b", "b", "a", "a", "e"]}
+)</code></pre>
+</div>
+
+<p>Converting the raw grades to a categorical data type:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df["grade"] = df["raw_grade"].astype("category")</code></pre>
+<pre class="code-in"><code>df["grade"]</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    b
+3    a
+4    a
+5    e
+Name: grade, dtype: category
+Categories (3, str): ['a', 'b', 'e']</code></pre>
+</div>
+
+<p>Rename the categories to more meaningful names:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>new_categories = ["very good", "good", "very bad"]</code></pre>
+<pre class="code-in"><code>df["grade"] = df["grade"].cat.rename_categories(new_categories)</code></pre>
+</div>
+
+<p>Reorder the categories and simultaneously add the missing categories (methods under <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.cat.html#pandas.Series.cat" target="_blank" rel="noopener"><code>Series.cat()</code></a> return a new <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> by default):</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df["grade"] = df["grade"].cat.set_categories(
+    ["very bad", "bad", "medium", "good", "very good"]
+)</code></pre>
+<pre class="code-in"><code>df["grade"]</code></pre>
+<pre class="code-out"><code>0    very good
+1         good
+2         good
+3    very good
+4    very good
+5     very bad
+Name: grade, dtype: category
+Categories (5, str): ['very bad', 'bad', 'medium', 'good', 'very good']</code></pre>
+</div>
+
+<p>Sorting is per order in the categories, not lexical order:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.sort_values(by="grade")</code></pre>
+<pre class="code-out"><code>   id raw_grade      grade
+5   6         e   very bad
+1   2         b       good
+2   3         b       good
+0   1         a  very good
+3   4         a  very good
+4   5         a  very good</code></pre>
+</div>
+
+<p>Grouping by a categorical column with <code>observed=False</code> also shows empty categories:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.groupby("grade", observed=False).size()</code></pre>
+<pre class="code-out"><code>grade
+very bad     1
+bad          0
+medium       0
+good         2
+very good    3
+dtype: int64</code></pre>
+</div>
+
+<h2>Plotting</h2>
+
+<p>See the <a href="#chart-visualization">Plotting</a> docs.</p>
+
+<p>We use the standard convention for referencing the matplotlib API:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import matplotlib.pyplot as plt</code></pre>
+<pre class="code-in"><code>plt.close("all")</code></pre>
+</div>
+
+<p>The <code>plt.close</code> method is used to <a href="https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.close.html" target="_blank" rel="noopener">close</a> a figure window:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ts = pd.Series(np.random.randn(1000), index=pd.date_range("1/1/2000", periods=1000))</code></pre>
+<pre class="code-in"><code>ts = ts.cumsum()</code></pre>
+<pre class="code-in"><code>ts.plot();</code></pre>
+</div>
+
+<p><img src="https://pandas.pydata.org/docs/_images/series_plot_basic.png" alt="series_plot_basic.png" style="max-width:100%;height:auto"></p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>When using Jupyter, the plot will appear using <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.plot.html#pandas.Series.plot" target="_blank" rel="noopener"><code>plot()</code></a>.  Otherwise use
+<a href="https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.show.html" target="_blank" rel="noopener">matplotlib.pyplot.show</a> to show it or
+<a href="https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.savefig.html" target="_blank" rel="noopener">matplotlib.pyplot.savefig</a> to write it to a file.</p>
+
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.plot.html#pandas.DataFrame.plot" target="_blank" rel="noopener"><code>plot()</code></a> plots all columns:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    np.random.randn(1000, 4), index=ts.index, columns=["A", "B", "C", "D"]
+)</code></pre>
+<pre class="code-in"><code>df = df.cumsum()</code></pre>
+<pre class="code-in"><code>plt.figure();</code></pre>
+<pre class="code-in"><code>df.plot();</code></pre>
+<pre class="code-in"><code>plt.legend(loc='best');</code></pre>
+</div>
+
+<p><img src="https://pandas.pydata.org/docs/_images/frame_plot_basic.png" alt="frame_plot_basic.png" style="max-width:100%;height:auto"></p>
+
+<h2>Importing and exporting data</h2>
+
+<p>See the <a href="#io-tools-text-csv-hdf5">IO Tools</a> section.</p>
+
+<h3>CSV</h3>
+
+<p><a href="#io-tools-text-csv-hdf5">Writing to a csv file:</a> using <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.to_csv.html#pandas.DataFrame.to_csv" target="_blank" rel="noopener"><code>DataFrame.to_csv()</code></a></p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randint(0, 5, (10, 5)))</code></pre>
+<pre class="code-in"><code>df.to_csv("foo.csv")</code></pre>
+</div>
+
+<p><a href="#io-tools-text-csv-hdf5">Reading from a csv file:</a> using <a href="https://pandas.pydata.org/docs/reference/api/pandas.read_csv.html#pandas.read_csv" target="_blank" rel="noopener"><code>read_csv()</code></a></p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.read_csv("foo.csv")</code></pre>
+<pre class="code-out"><code>   Unnamed: 0  0  1  2  3  4
+0           0  4  3  1  1  2
+1           1  1  0  2  3  2
+2           2  1  4  2  1  2
+3           3  0  4  0  2  2
+4           4  4  2  2  3  4
+5           5  4  0  4  3  1
+6           6  2  1  2  0  3
+7           7  4  0  4  4  4
+8           8  4  4  1  0  1
+9           9  0  4  3  0  3</code></pre>
+</div>
+
+<h3>Parquet</h3>
+
+<p>Writing to a Parquet file:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.to_parquet("foo.parquet")</code></pre>
+</div>
+
+<p>Reading from a Parquet file Store using <a href="https://pandas.pydata.org/docs/reference/api/pandas.read_parquet.html#pandas.read_parquet" target="_blank" rel="noopener"><code>read_parquet()</code></a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.read_parquet("foo.parquet")</code></pre>
+<pre class="code-out"><code>   0  1  2  3  4
+0  4  3  1  1  2
+1  1  0  2  3  2
+2  1  4  2  1  2
+3  0  4  0  2  2
+4  4  2  2  3  4
+5  4  0  4  3  1
+6  2  1  2  0  3
+7  4  0  4  4  4
+8  4  4  1  0  1
+9  0  4  3  0  3</code></pre>
+</div>
+
+<h3>Excel</h3>
+
+<p>Reading and writing to <a href="#io-tools-text-csv-hdf5">Excel</a>.</p>
+
+<p>Writing to an excel file using <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.to_excel.html#pandas.DataFrame.to_excel" target="_blank" rel="noopener"><code>DataFrame.to_excel()</code></a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.to_excel("foo.xlsx", sheet_name="Sheet1")</code></pre>
+</div>
+
+<p>Reading from an excel file using <a href="https://pandas.pydata.org/docs/reference/api/pandas.read_excel.html#pandas.read_excel" target="_blank" rel="noopener"><code>read_excel()</code></a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.read_excel("foo.xlsx", "Sheet1", index_col=None, na_values=["NA"])</code></pre>
+<pre class="code-out"><code>   Unnamed: 0  0  1  2  3  4
+0           0  4  3  1  1  2
+1           1  1  0  2  3  2
+2           2  1  4  2  1  2
+3           3  0  4  0  2  2
+4           4  4  2  2  3  4
+5           5  4  0  4  3  1
+6           6  2  1  2  0  3
+7           7  4  0  4  4  4
+8           8  4  4  1  0  1
+9           9  0  4  3  0  3</code></pre>
+</div>
+
+<h2>Gotchas</h2>
+
+<p>If you are attempting to perform a boolean operation on a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>
+you might see an exception like:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>if pd.Series([False, True, False]):
+     print("I was true")</code></pre>
+<pre class="code-out"><code>---------------------------------------------------------------------------
+ValueError                                Traceback (most recent call last)
+Cell In[143], line 1
+----&gt; 1 if pd.Series([False, True, False]):
+      2      print("I was true")
+
+File ~/work/pandas/pandas/pandas/core/generic.py:1501, in NDFrame.__bool__(self)
+   1499     @final
+   1500     def __bool__(self) -&gt; NoReturn:
+-&gt; 1501         raise ValueError(
+   1502             f"The truth value of a {type(self).__name__} is ambiguous. "
+   1503             "Use a.empty, a.bool(), a.item(), a.any() or a.all()."
+   1504         )
+
+ValueError: The truth value of a Series is ambiguous. Use a.empty, a.bool(), a.item(), a.any() or a.all().</code></pre>
+</div>
+
+<p>See <a href="#essential-basic-functionality">Comparisons</a> and <a href="#frequently-asked-questions-faq">Gotchas</a> for an explanation and what to do.</p>
+
+</section>

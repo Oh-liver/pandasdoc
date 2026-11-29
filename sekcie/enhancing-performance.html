@@ -1,0 +1,917 @@
+<!-- ===== Enhancing performance ===== -->
+<section id="enhancing-performance" class="sekcia" hidden>
+
+<p>In this part of the tutorial, we will investigate how to speed up certain
+functions operating on pandas <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> using Cython, Numba and <a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>pandas.eval()</code></a>.
+Generally, using Cython and Numba can offer a larger speedup than using <a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>pandas.eval()</code></a>
+but will require a lot more code.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>In addition to following the steps in this tutorial, users interested in enhancing
+performance are highly encouraged to install the
+recommended dependencies for pandas.
+These dependencies are often not installed by default, but will offer speed
+improvements if present.</p>
+
+</div>
+
+<h2>Cython (writing C extensions for pandas)</h2>
+
+<p>For many use cases writing pandas in pure Python and NumPy is sufficient. In some
+computationally heavy applications however, it can be possible to achieve sizable
+speed-ups by offloading work to <a href="https://cython.org/" target="_blank" rel="noopener">cython</a>.</p>
+
+<p>This tutorial assumes you have refactored as much as possible in Python, for example
+by trying to remove for-loops and making use of NumPy vectorization. It’s always worth
+optimising in Python first.</p>
+
+<p>This tutorial walks through a “typical” process of cythonizing a slow computation.
+We use an <a href="https://docs.cython.org/en/latest/src/quickstart/cythonize.html" target="_blank" rel="noopener">example from the Cython documentation</a>
+but in the context of pandas. Our final cythonized solution is around 100 times
+faster than the pure Python solution.</p>
+
+<h3>Pure Python</h3>
+
+<p>We have a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> to which we want to apply a function row-wise.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    {
+        "a": np.random.randn(1000),
+        "b": np.random.randn(1000),
+        "N": np.random.randint(100, 1000, (1000), dtype="int64"),
+        "x": "x",
+    }
+)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>            a         b    N  x
+0    0.469112 -0.218470  585  x
+1   -0.282863 -0.061645  841  x
+2   -1.509059 -0.723780  251  x
+3   -1.135632  0.551225  972  x
+4    1.212112 -0.497767  181  x
+..        ...       ...  ... ..
+995 -1.512743  0.874737  374  x
+996  0.933753  1.120790  246  x
+997 -0.308013  0.198768  157  x
+998 -0.079915  1.757555  977  x
+999 -1.010589 -1.115680  770  x
+
+[1000 rows x 4 columns]</code></pre>
+</div>
+
+<p>Here’s the function in pure Python:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>def f(x):
+    return x * (x - 1)</code></pre>
+<pre class="code-in"><code>def integrate_f(a, b, N):
+    s = 0
+    dx = (b - a) / N
+    for i in range(N):
+        s += f(a + i * dx)
+    return s * dx</code></pre>
+</div>
+
+<p>We achieve our result by using <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.apply.html#pandas.DataFrame.apply" target="_blank" rel="noopener"><code>DataFrame.apply()</code></a> (row-wise):</p>
+
+<div class="code-block">
+<pre class="code-in"><code>%timeit df.apply(lambda x: integrate_f(x["a"], x["b"], x["N"]), axis=1)</code></pre>
+<pre class="code-out"><code>111 ms +- 9.24 ms per loop (mean +- std. dev. of 7 runs, 10 loops each)</code></pre>
+</div>
+
+<p>Let’s take a look and see where the time is spent during this operation
+using the <a href="https://ipython.readthedocs.io/en/stable/interactive/magics.html#magic-prun" target="_blank" rel="noopener">prun ipython magic function</a>:</p>
+
+<div class="code-block">
+<pre class="code-out"><code># most time consuming 4 calls</code></pre>
+<pre class="code-in"><code>%prun -l 4 df.apply(lambda x: integrate_f(x['a'], x['b'], x['N']), axis=1)</code></pre>
+<pre class="code-out"><code>         608950 function calls (608927 primitive calls) in 0.413 seconds
+
+   Ordered by: internal time
+   List reduced from 183 to 4 due to restriction &lt;4&gt;
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+     1000    0.249    0.000    0.363    0.000 &lt;ipython-input-4-c2a74e076cf0&gt;:1(integrate_f)
+   552423    0.114    0.000    0.114    0.000 &lt;ipython-input-3-c138bdd570e3&gt;:1(f)
+     3000    0.008    0.000    0.031    0.000 series.py:945(__getitem__)
+     3000    0.005    0.000    0.014    0.000 series.py:1029(_get_value)</code></pre>
+</div>
+
+<p>By far the majority of time is spend inside either <code>integrate_f</code> or <code>f</code>,
+hence we’ll concentrate our efforts cythonizing these two functions.</p>
+
+<h3>Plain Cython</h3>
+
+<p>First we’re going to need to import the Cython magic function to IPython:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>%load_ext Cython</code></pre>
+</div>
+
+<p>Now, let’s simply copy our functions over to Cython:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>%%cython
+def f_plain(x):
+    return x * (x - 1)
+def integrate_f_plain(a, b, N):
+    s = 0
+    dx = (b - a) / N
+    for i in range(N):
+        s += f_plain(a + i * dx)
+    return s * dx</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>%timeit df.apply(lambda x: integrate_f_plain(x["a"], x["b"], x["N"]), axis=1)</code></pre>
+<pre class="code-out"><code>76 ms +- 3.89 ms per loop (mean +- std. dev. of 7 runs, 10 loops each)</code></pre>
+</div>
+
+<p>This has improved the performance compared to the pure Python approach by one-third.</p>
+
+<h3>Declaring C types</h3>
+
+<p>We can annotate the function variables and return types as well as use <code>cdef</code>
+and <code>cpdef</code> to improve performance:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>%%cython
+cdef double f_typed(double x) except? -2:
+    return x * (x - 1)
+cpdef double integrate_f_typed(double a, double b, int N):
+    cdef int i
+    cdef double s, dx
+    s = 0
+    dx = (b - a) / N
+    for i in range(N):
+        s += f_typed(a + i * dx)
+    return s * dx</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>%timeit df.apply(lambda x: integrate_f_typed(x["a"], x["b"], x["N"]), axis=1)</code></pre>
+<pre class="code-out"><code>11.7 ms +- 2 ms per loop (mean +- std. dev. of 7 runs, 100 loops each)</code></pre>
+</div>
+
+<p>Annotating the functions with C types yields an over ten times performance improvement compared to
+the original Python implementation.</p>
+
+<h3>Using ndarray</h3>
+
+<p>When re-profiling, time is spent creating a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> from each row, and calling <code>__getitem__</code> from both
+the index and the series (three times for each row). These Python function calls are expensive and
+can be improved by passing an <code>np.ndarray</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>%prun -l 4 df.apply(lambda x: integrate_f_typed(x['a'], x['b'], x['N']), axis=1)</code></pre>
+<pre class="code-out"><code>         55527 function calls (55504 primitive calls) in 0.022 seconds
+
+   Ordered by: internal time
+   List reduced from 181 to 4 due to restriction &lt;4&gt;
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+     3000    0.004    0.000    0.014    0.000 series.py:945(__getitem__)
+     3000    0.002    0.000    0.006    0.000 series.py:1029(_get_value)
+     3000    0.002    0.000    0.003    0.000 indexing.py:2780(check_dict_or_set_indexers)
+     3000    0.002    0.000    0.002    0.000 base.py:3601(get_loc)</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>%%cython
+cimport numpy as np
+import numpy as np
+np.import_array()
+cdef double f_typed(double x) except? -2:
+    return x * (x - 1)
+cpdef double integrate_f_typed(double a, double b, int N):
+    cdef int i
+    cdef double s, dx
+    s = 0
+    dx = (b - a) / N
+    for i in range(N):
+        s += f_typed(a + i * dx)
+    return s * dx
+cpdef np.ndarray[double] apply_integrate_f(np.ndarray col_a, np.ndarray col_b,
+                                           np.ndarray col_N):
+    assert (col_a.dtype == np.float64
+            and col_b.dtype == np.float64 and col_N.dtype == np.dtype(int))
+    cdef Py_ssize_t i, n = len(col_N)
+    assert (len(col_a) == len(col_b) == n)
+    cdef np.ndarray[double] res = np.empty(n)
+    for i in range(len(col_a)):
+        res[i] = integrate_f_typed(col_a[i], col_b[i], col_N[i])
+    return res</code></pre>
+</div>
+
+<p>This implementation creates an array of zeros and inserts the result
+of <code>integrate_f_typed</code> applied over each row. Looping over an <code>ndarray</code> is faster
+in Cython than looping over a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> object.</p>
+
+<p>Since <code>apply_integrate_f</code> is typed to accept an <code>np.ndarray</code>, <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.to_numpy.html#pandas.Series.to_numpy" target="_blank" rel="noopener"><code>Series.to_numpy()</code></a>
+calls are needed to utilize this function.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>%timeit apply_integrate_f(df['a'].to_numpy(), df['b'].to_numpy(), df['N'].to_numpy())</code></pre>
+<pre class="code-out"><code>887 us +- 1.7 us per loop (mean +- std. dev. of 7 runs, 1,000 loops each)</code></pre>
+</div>
+
+<p>Performance has improved from the prior implementation by almost ten times.</p>
+
+<h3>Disabling compiler directives</h3>
+
+<p>The majority of the time is now spent in <code>apply_integrate_f</code>. Disabling Cython’s <code>boundscheck</code>
+and <code>wraparound</code> checks can yield more performance.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>%prun -l 4 apply_integrate_f(df['a'].to_numpy(), df['b'].to_numpy(), df['N'].to_numpy())</code></pre>
+<pre class="code-out"><code>         222 function calls in 0.001 seconds
+
+   Ordered by: internal time
+   List reduced from 53 to 4 due to restriction &lt;4&gt;
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.001    0.001    0.001    0.001 &lt;string&gt;:1(&lt;module&gt;)
+        1    0.000    0.000    0.001    0.001 {built-in method builtins.exec}
+        3    0.000    0.000    0.000    0.000 array.py:778(__getitem__)
+        3    0.000    0.000    0.000    0.000 managers.py:1226(iget)</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>%%cython
+cimport cython
+cimport numpy as np
+import numpy as np
+np.import_array()
+cdef np.float64_t f_typed(np.float64_t x) except? -2:
+    return x * (x - 1)
+cpdef np.float64_t integrate_f_typed(np.float64_t a, np.float64_t b, np.int64_t N):
+    cdef np.int64_t i
+    cdef np.float64_t s = 0.0, dx
+    dx = (b - a) / N
+    for i in range(N):
+        s += f_typed(a + i * dx)
+    return s * dx
+@cython.boundscheck(False)
+@cython.wraparound(False)
+cpdef np.ndarray[np.float64_t] apply_integrate_f_wrap(
+    np.ndarray[np.float64_t] col_a,
+    np.ndarray[np.float64_t] col_b,
+    np.ndarray[np.int64_t] col_N
+):
+    cdef np.int64_t i, n = len(col_N)
+    assert len(col_a) == len(col_b) == n
+    cdef np.ndarray[np.float64_t] res = np.empty(n, dtype=np.float64)
+    for i in range(n):
+        res[i] = integrate_f_typed(col_a[i], col_b[i], col_N[i])
+    return res</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>%timeit apply_integrate_f_wrap(df['a'].to_numpy(), df['b'].to_numpy(), df['N'].to_numpy())</code></pre>
+<pre class="code-out"><code>677 us +- 849 ns per loop (mean +- std. dev. of 7 runs, 1,000 loops each)</code></pre>
+</div>
+
+<p>However, a loop indexer <code>i</code> accessing an invalid location in an array would cause a segfault because memory access isn’t checked.
+For more about <code>boundscheck</code> and <code>wraparound</code>, see the Cython docs on
+<a href="https://cython.readthedocs.io/en/latest/src/userguide/source_files_and_compilation.html#compiler-directives" target="_blank" rel="noopener">compiler directives</a>.</p>
+
+<h2>Numba (JIT compilation)</h2>
+
+<p>An alternative to statically compiling Cython code is to use a dynamic just-in-time (JIT) compiler with <a href="https://numba.pydata.org/" target="_blank" rel="noopener">Numba</a>.</p>
+
+<p>Numba allows you to write a pure Python function which can be JIT compiled to native machine instructions, similar in performance to C, C++ and Fortran,
+by decorating your function with <code>@jit</code>.</p>
+
+<p>Numba works by generating optimized machine code using the LLVM compiler infrastructure at import time, runtime, or statically (using the included pycc tool).
+Numba supports compilation of Python to run on either CPU or GPU hardware and is designed to integrate with the Python scientific software stack.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>The <code>@jit</code> compilation will add overhead to the runtime of the function, so performance benefits may not be realized especially when using small data sets.
+Consider <a href="https://numba.readthedocs.io/en/stable/developer/caching.html" target="_blank" rel="noopener">caching</a> your function to avoid compilation overhead each time your function is run.</p>
+
+</div>
+
+<p>Numba can be used in 2 ways with pandas:</p>
+
+<ol>
+<li><p>Specify the <code>engine="numba"</code> keyword in select pandas methods</p>
+
+</li>
+<li><p>Define your own Python function decorated with <code>@jit</code> and pass the underlying NumPy array of <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> (using <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.to_numpy.html#pandas.Series.to_numpy" target="_blank" rel="noopener"><code>Series.to_numpy()</code></a>) into the function</p>
+
+</li>
+</ol>
+
+<h3>pandas Numba Engine</h3>
+
+<p>If Numba is installed, one can specify <code>engine="numba"</code> in select pandas methods to execute the method using Numba.
+Methods that support <code>engine="numba"</code> will also have an <code>engine_kwargs</code> keyword that accepts a dictionary that allows one to specify
+<code>"nogil"</code>, <code>"nopython"</code> and <code>"parallel"</code> keys with boolean values to pass into the <code>@jit</code> decorator.
+If <code>engine_kwargs</code> is not specified, it defaults to <code>{"nogil": False, "nopython": True, "parallel": False}</code> unless otherwise specified.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>In terms of performance, <strong>the first time a function is run using the Numba engine will be slow</strong>
+as Numba will have some function compilation overhead. However, the JIT compiled functions are cached,
+and subsequent calls will be fast. In general, the Numba engine is performant with
+a larger amount of data points (e.g. 1+ million).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>data = pd.Series(range(1_000_000))  # noqa: E225</code></pre>
+<pre class="code-in"><code>roll = data.rolling(10)</code></pre>
+<pre class="code-in"><code>def f(x):
+    return np.sum(x) + 5</code></pre>
+<pre class="code-out"><code># Run the first time, compilation time will affect performance</code></pre>
+<pre class="code-in"><code>%timeit -r 1 -n 1 roll.apply(f, engine='numba', raw=True)</code></pre>
+<pre class="code-out"><code>1.23 s ± 0 ns per loop (mean ± std. dev. of 1 run, 1 loop each)
+# Function is cached and performance will improve</code></pre>
+<pre class="code-in"><code>%timeit roll.apply(f, engine='numba', raw=True)</code></pre>
+<pre class="code-out"><code>188 ms ± 1.93 ms per loop (mean ± std. dev. of 7 runs, 10 loops each)</code></pre>
+<pre class="code-in"><code>%timeit roll.apply(f, engine='cython', raw=True)</code></pre>
+<pre class="code-out"><code>3.92 s ± 59 ms per loop (mean ± std. dev. of 7 runs, 1 loop each)</code></pre>
+</div>
+
+</div>
+
+<p>If your compute hardware contains multiple CPUs, the largest performance gain can be realized by setting <code>parallel</code> to <code>True</code>
+to leverage more than 1 CPU. Internally, pandas leverages numba to parallelize computations over the columns of a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>;
+therefore, this performance benefit is only beneficial for a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> with a large number of columns.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import numba</code></pre>
+<pre class="code-in"><code>numba.set_num_threads(1)</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(10_000, 100))</code></pre>
+<pre class="code-in"><code>roll = df.rolling(100)</code></pre>
+<pre class="code-in"><code>%timeit roll.mean(engine="numba", engine_kwargs={"parallel": True})</code></pre>
+<pre class="code-out"><code>347 ms ± 26 ms per loop (mean ± std. dev. of 7 runs, 1 loop each)</code></pre>
+<pre class="code-in"><code>numba.set_num_threads(2)</code></pre>
+<pre class="code-in"><code>%timeit roll.mean(engine="numba", engine_kwargs={"parallel": True})</code></pre>
+<pre class="code-out"><code>201 ms ± 2.97 ms per loop (mean ± std. dev. of 7 runs, 1 loop each)</code></pre>
+</div>
+
+<h3>Custom Function Examples</h3>
+
+<p>A custom Python function decorated with <code>@jit</code> can be used with pandas objects by passing their NumPy array
+representations with <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.to_numpy.html#pandas.Series.to_numpy" target="_blank" rel="noopener"><code>Series.to_numpy()</code></a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import numba
+
+
+@numba.jit
+def f_plain(x):
+    return x * (x - 1)
+
+
+@numba.jit
+def integrate_f_numba(a, b, N):
+    s = 0
+    dx = (b - a) / N
+    for i in range(N):
+        s += f_plain(a + i * dx)
+    return s * dx
+
+
+@numba.jit
+def apply_integrate_f_numba(col_a, col_b, col_N):
+    n = len(col_N)
+    result = np.empty(n, dtype="float64")
+    assert len(col_a) == len(col_b) == n
+    for i in range(n):
+        result[i] = integrate_f_numba(col_a[i], col_b[i], col_N[i])
+    return result
+
+
+def compute_numba(df):
+    result = apply_integrate_f_numba(
+        df["a"].to_numpy(), df["b"].to_numpy(), df["N"].to_numpy()
+    )
+    return pd.Series(result, index=df.index, name="result")</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>%timeit compute_numba(df)</code></pre>
+<pre class="code-out"><code>1000 loops, best of 3: 798 us per loop</code></pre>
+</div>
+
+<p>In this example, using Numba was faster than Cython.</p>
+
+<p>Numba can also be used to write vectorized functions that do not require the user to explicitly
+loop over the observations of a vector; a vectorized function will be applied to each row automatically.
+Consider the following example of doubling each observation:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import numba
+
+
+def double_every_value_nonumba(x):
+    return x * 2
+
+
+@numba.vectorize
+def double_every_value_withnumba(x):  # noqa E501
+    return x * 2</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-out"><code># Custom function without numba</code></pre>
+<pre class="code-in"><code>%timeit df["col1_doubled"] = df["a"].apply(double_every_value_nonumba)  # noqa E501</code></pre>
+<pre class="code-out"><code>1000 loops, best of 3: 797 us per loop
+
+# Standard implementation (faster than a custom function)</code></pre>
+<pre class="code-in"><code>%timeit df["col1_doubled"] = df["a"] * 2</code></pre>
+<pre class="code-out"><code>1000 loops, best of 3: 233 us per loop
+
+# Custom function with numba</code></pre>
+<pre class="code-in"><code>%timeit df["col1_doubled"] = double_every_value_withnumba(df["a"].to_numpy())</code></pre>
+<pre class="code-out"><code>1000 loops, best of 3: 145 us per loop</code></pre>
+</div>
+
+<h3>Caveats</h3>
+
+<p>Numba is best at accelerating functions that apply numerical functions to NumPy
+arrays. If you try to <code>@jit</code> a function that contains unsupported <a href="https://numba.readthedocs.io/en/stable/reference/pysupported.html" target="_blank" rel="noopener">Python</a>
+or <a href="https://numba.readthedocs.io/en/stable/reference/numpysupported.html" target="_blank" rel="noopener">NumPy</a>
+code, compilation will revert <a href="https://numba.readthedocs.io/en/stable/glossary.html#term-object-mode" target="_blank" rel="noopener">object mode</a> which
+will mostly likely not speed up your function. If you would
+prefer that Numba throw an error if it cannot compile a function in a way that
+speeds up your code, pass Numba the argument
+<code>nopython=True</code> (e.g.  <code>@jit(nopython=True)</code>). For more on
+troubleshooting Numba modes, see the <a href="https://numba.readthedocs.io/en/stable/user/troubleshoot.html" target="_blank" rel="noopener">Numba troubleshooting page</a>.</p>
+
+<p>Using <code>parallel=True</code> (e.g. <code>@jit(parallel=True)</code>) may result in a <code>SIGABRT</code> if the threading layer leads to unsafe
+behavior. You can first <a href="https://numba.readthedocs.io/en/stable/user/threading-layer.html#selecting-a-threading-layer-for-safe-parallel-execution" target="_blank" rel="noopener">specify a safe threading layer</a>
+before running a JIT function with <code>parallel=True</code>.</p>
+
+<p>Generally if the you encounter a segfault (<code>SIGSEGV</code>) while using Numba, please report the issue
+to the <a href="https://github.com/numba/numba/issues/new/choose" target="_blank" rel="noopener">Numba issue tracker.</a></p>
+
+<h2>Expression evaluation via <a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>eval()</code></a></h2>
+
+<p>The top-level function <a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>pandas.eval()</code></a> implements performant expression evaluation of
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>. Expression evaluation allows operations
+to be expressed as strings and can potentially provide a performance improvement
+by evaluate arithmetic and boolean expression all at once for large <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>You should not use <a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>eval()</code></a> for simple
+expressions or for expressions involving small DataFrames. In fact,
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>eval()</code></a> is many orders of magnitude slower for
+smaller expressions or objects than plain Python. A good rule of thumb is
+to only use <a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>eval()</code></a> when you have a
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> with more than 10,000 rows.</p>
+
+</div>
+
+<h3>Supported syntax</h3>
+
+<p>These operations are supported by <a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>pandas.eval()</code></a>:</p>
+
+<ul>
+<li><p>Arithmetic operations except for the left shift (<code>&lt;&lt;</code>) and right shift
+(<code>&gt;&gt;</code>) operators, e.g., <code>df + 2 * pi / s ** 4 % 42 - the_golden_ratio</code></p>
+
+</li>
+<li><p>Comparison operations, including chained comparisons, e.g., <code>2 &lt; df &lt; df2</code></p>
+
+</li>
+<li><p>Boolean operations, e.g., <code>df &lt; df2 and df3 &lt; df4 or not df_bool</code></p>
+
+</li>
+<li><p><code>list</code> and <code>tuple</code> literals, e.g., <code>[1, 2]</code> or <code>(1, 2)</code></p>
+
+</li>
+<li><p>Attribute access, e.g., <code>df.a</code></p>
+
+</li>
+<li><p>Subscript expressions, e.g., <code>df[0]</code></p>
+
+</li>
+<li><p>Simple variable evaluation, e.g., <code>pd.eval("df")</code> (this is not very useful)</p>
+
+</li>
+<li><p>Math functions: <code>sin</code>, <code>cos</code>, <code>exp</code>, <code>log</code>, <code>expm1</code>, <code>log1p</code>,
+<code>sqrt</code>, <code>sinh</code>, <code>cosh</code>, <code>tanh</code>, <code>arcsin</code>, <code>arccos</code>, <code>arctan</code>, <code>arccosh</code>,
+<code>arcsinh</code>, <code>arctanh</code>, <code>abs</code>, <code>arctan2</code> and <code>log10</code>.</p>
+
+</li>
+</ul>
+
+<p>The following Python syntax is <strong>not</strong> allowed:</p>
+
+<ul>
+<li><p>Expressions</p>
+
+<blockquote>
+<ul>
+<li><p>Function calls other than math functions.</p>
+
+</li>
+<li><p><code>is</code>/<code>is not</code> operations</p>
+
+</li>
+<li><p><code>if</code> expressions</p>
+
+</li>
+<li><p><code>lambda</code> expressions</p>
+
+</li>
+<li><p><code>list</code>/<code>set</code>/<code>dict</code> comprehensions</p>
+
+</li>
+<li><p>Literal <code>dict</code> and <code>set</code> expressions</p>
+
+</li>
+<li><p><code>yield</code> expressions</p>
+
+</li>
+<li><p>Generator expressions</p>
+
+</li>
+<li><p>Boolean expressions consisting of only scalar values</p>
+
+</li>
+</ul>
+
+</blockquote>
+</li>
+<li><p>Statements</p>
+
+<blockquote>
+<ul>
+<li><p>Neither <a href="https://docs.python.org/3/reference/simple_stmts.html" target="_blank" rel="noopener">simple</a>
+or <a href="https://docs.python.org/3/reference/compound_stmts.html" target="_blank" rel="noopener">compound</a>
+statements are allowed. This includes <code>for</code>, <code>while</code>, and
+<code>if</code>.</p>
+
+</li>
+</ul>
+
+</blockquote>
+</li>
+</ul>
+
+<h3>Local variables</h3>
+
+<p>You must <em>explicitly reference</em> any local variable that you want to use in an
+expression by placing the <code>@</code> character in front of the name. This mechanism is
+the same for both <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.query.html#pandas.DataFrame.query" target="_blank" rel="noopener"><code>DataFrame.query()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.eval.html#pandas.DataFrame.eval" target="_blank" rel="noopener"><code>DataFrame.eval()</code></a>. For example,</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(5, 2), columns=list("ab"))</code></pre>
+<pre class="code-in"><code>newcol = np.random.randn(len(df))</code></pre>
+<pre class="code-in"><code>df.eval("b + @newcol")</code></pre>
+<pre class="code-out"><code>0   -0.206122
+1   -1.029587
+2    0.519726
+3   -2.052589
+4    1.453210
+Name: b, dtype: float64</code></pre>
+<pre class="code-in"><code>df.query("b &lt; @newcol")</code></pre>
+<pre class="code-out"><code>          a         b
+1  0.160268 -0.848896
+3  0.333758 -1.180355
+4  0.572182  0.439895</code></pre>
+</div>
+
+<p>If you don’t prefix the local variable with <code>@</code>, pandas will raise an
+exception telling you the variable is undefined.</p>
+
+<p>When using <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.eval.html#pandas.DataFrame.eval" target="_blank" rel="noopener"><code>DataFrame.eval()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.query.html#pandas.DataFrame.query" target="_blank" rel="noopener"><code>DataFrame.query()</code></a>, this allows you
+to have a local variable and a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> column with the same
+name in an expression.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>a = np.random.randn()</code></pre>
+<pre class="code-in"><code>df.query("@a &lt; a")</code></pre>
+<pre class="code-out"><code>          a         b
+0  0.473349  0.891236
+1  0.160268 -0.848896
+2  0.803311  1.662031
+3  0.333758 -1.180355
+4  0.572182  0.439895</code></pre>
+<pre class="code-in"><code>df.loc[a &lt; df["a"]]  # same as the previous expression</code></pre>
+<pre class="code-out"><code>          a         b
+0  0.473349  0.891236
+1  0.160268 -0.848896
+2  0.803311  1.662031
+3  0.333758 -1.180355
+4  0.572182  0.439895</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Warning</p>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>pandas.eval()</code></a> will raise an exception if you cannot use the <code>@</code> prefix because it
+isn’t defined in that context.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>a, b = 1, 2</code></pre>
+<pre class="code-in"><code>pd.eval("@a + b")</code></pre>
+<pre class="code-out"><code>Traceback (most recent call last):
+
+  File ~/micromamba/envs/test/lib/python3.11/site-packages/IPython/core/interactiveshell.py:3823 in run_code
+    exec(code_obj, self.user_global_ns, self.user_ns)
+
+  Cell In[26], line 1
+    pd.eval("@a + b")
+
+  File ~/work/pandas/pandas/pandas/core/computation/eval.py:359 in eval
+    _check_for_locals(expr, level, parser)
+
+  File ~/work/pandas/pandas/pandas/core/computation/eval.py:175 in _check_for_locals
+    raise SyntaxError(msg)
+
+  File &lt;string&gt;
+
+SyntaxError: The '@' prefix is not allowed in top-level eval calls.
+please refer to your variables by name without the '@' prefix.</code></pre>
+</div>
+
+<p>In this case, you should simply refer to the variables like you would in
+standard Python.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.eval("a + b")</code></pre>
+<pre class="code-out"><code>np.int64(3)</code></pre>
+</div>
+
+</div>
+
+<h3><a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>pandas.eval()</code></a> parsers</h3>
+
+<p>There are two different expression syntax parsers.</p>
+
+<p>The default <code>'pandas'</code> parser allows a more intuitive syntax for expressing
+query-like operations (comparisons, conjunctions and disjunctions). In
+particular, the precedence of the <code>&amp;</code> and <code>|</code> operators is made equal to
+the precedence of the corresponding boolean operations <code>and</code> and <code>or</code>.</p>
+
+<p>For example, the above conjunction can be written without parentheses.
+Alternatively, you can use the <code>'python'</code> parser to enforce strict Python
+semantics.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>nrows, ncols = 20000, 100</code></pre>
+<pre class="code-in"><code>df1, df2, df3, df4 = [pd.DataFrame(np.random.randn(nrows, ncols)) for _ in range(4)]</code></pre>
+<pre class="code-in"><code>expr = "(df1 &gt; 0) &amp; (df2 &gt; 0) &amp; (df3 &gt; 0) &amp; (df4 &gt; 0)"</code></pre>
+<pre class="code-in"><code>x = pd.eval(expr, parser="python")</code></pre>
+<pre class="code-in"><code>expr_no_parens = "df1 &gt; 0 &amp; df2 &gt; 0 &amp; df3 &gt; 0 &amp; df4 &gt; 0"</code></pre>
+<pre class="code-in"><code>y = pd.eval(expr_no_parens, parser="pandas")</code></pre>
+<pre class="code-in"><code>np.all(x == y)</code></pre>
+<pre class="code-out"><code>np.True_</code></pre>
+</div>
+
+<p>The same expression can be “anded” together with the word <a href="https://docs.python.org/3/reference/expressions.html#and" target="_blank" rel="noopener"><code>and</code></a> as
+well:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>expr = "(df1 &gt; 0) &amp; (df2 &gt; 0) &amp; (df3 &gt; 0) &amp; (df4 &gt; 0)"</code></pre>
+<pre class="code-in"><code>x = pd.eval(expr, parser="python")</code></pre>
+<pre class="code-in"><code>expr_with_ands = "df1 &gt; 0 and df2 &gt; 0 and df3 &gt; 0 and df4 &gt; 0"</code></pre>
+<pre class="code-in"><code>y = pd.eval(expr_with_ands, parser="pandas")</code></pre>
+<pre class="code-in"><code>np.all(x == y)</code></pre>
+<pre class="code-out"><code>np.True_</code></pre>
+</div>
+
+<p>The <a href="https://docs.python.org/3/reference/expressions.html#and" target="_blank" rel="noopener"><code>and</code></a> and <a href="https://docs.python.org/3/reference/expressions.html#or" target="_blank" rel="noopener"><code>or</code></a> operators here have the same precedence that they would
+in Python.</p>
+
+<h3><a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>pandas.eval()</code></a> engines</h3>
+
+<p>There are two different expression engines.</p>
+
+<p>The <code>'numexpr'</code> engine is the more performant engine that can yield performance improvements
+compared to standard Python syntax for large <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>. This engine requires the
+optional dependency <code>numexpr</code> to be installed.</p>
+
+<p>The <code>'python'</code> engine is generally <em>not</em> useful except for testing
+other evaluation engines against it. You will achieve <strong>no</strong> performance
+benefits using <a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>eval()</code></a> with <code>engine='python'</code> and may
+incur a performance hit.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>%timeit df1 + df2 + df3 + df4</code></pre>
+<pre class="code-out"><code>6.48 ms +- 53.4 us per loop (mean +- std. dev. of 7 runs, 100 loops each)</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>%timeit pd.eval("df1 + df2 + df3 + df4", engine="python")</code></pre>
+<pre class="code-out"><code>7.23 ms +- 145 us per loop (mean +- std. dev. of 7 runs, 100 loops each)</code></pre>
+</div>
+
+<h3>The <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.eval.html#pandas.DataFrame.eval" target="_blank" rel="noopener"><code>DataFrame.eval()</code></a> method</h3>
+
+<p>In addition to the top level <a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>pandas.eval()</code></a> function you can also
+evaluate an expression in the “context” of a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(5, 2), columns=["a", "b"])</code></pre>
+<pre class="code-in"><code>df.eval("a + b")</code></pre>
+<pre class="code-out"><code>0   -0.161099
+1    0.805452
+2    0.747447
+3    1.189042
+4   -2.057490
+dtype: float64</code></pre>
+</div>
+
+<p>Any expression that is a valid <a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>pandas.eval()</code></a> expression is also a valid
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.eval.html#pandas.DataFrame.eval" target="_blank" rel="noopener"><code>DataFrame.eval()</code></a> expression, with the added benefit that you don’t have to
+prefix the name of the <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> to the column(s) you’re
+interested in evaluating.</p>
+
+<p>In addition, you can perform assignment of columns within an expression.
+This allows for <em>formulaic evaluation</em>. The assignment target can be a
+new column name or an existing column name, and it must be a valid Python
+identifier.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(dict(a=range(5), b=range(5, 10)))</code></pre>
+<pre class="code-in"><code>df = df.eval("c = a + b")</code></pre>
+<pre class="code-in"><code>df = df.eval("d = a + b + c")</code></pre>
+<pre class="code-in"><code>df = df.eval("a = 1")</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   a  b   c   d
+0  1  5   5  10
+1  1  6   7  14
+2  1  7   9  18
+3  1  8  11  22
+4  1  9  13  26</code></pre>
+</div>
+
+<p>A copy of the <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> with the
+new or modified columns is returned, and the original frame is unchanged.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   a  b   c   d
+0  1  5   5  10
+1  1  6   7  14
+2  1  7   9  18
+3  1  8  11  22
+4  1  9  13  26</code></pre>
+<pre class="code-in"><code>df.eval("e = a - c")</code></pre>
+<pre class="code-out"><code>   a  b   c   d   e
+0  1  5   5  10  -4
+1  1  6   7  14  -6
+2  1  7   9  18  -8
+3  1  8  11  22 -10
+4  1  9  13  26 -12</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   a  b   c   d
+0  1  5   5  10
+1  1  6   7  14
+2  1  7   9  18
+3  1  8  11  22
+4  1  9  13  26</code></pre>
+</div>
+
+<p>Multiple column assignments can be performed by using a multi-line string.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.eval(
+    """
+c = a + b
+d = a + b + c
+a = 1""",
+)</code></pre>
+<pre class="code-out"><code>   a  b   c   d
+0  1  5   6  12
+1  1  6   7  14
+2  1  7   8  16
+3  1  8   9  18
+4  1  9  10  20</code></pre>
+</div>
+
+<p>The equivalent in standard Python would be</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(dict(a=range(5), b=range(5, 10)))</code></pre>
+<pre class="code-in"><code>df["c"] = df["a"] + df["b"]</code></pre>
+<pre class="code-in"><code>df["d"] = df["a"] + df["b"] + df["c"]</code></pre>
+<pre class="code-in"><code>df["a"] = 1</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   a  b   c   d
+0  1  5   5  10
+1  1  6   7  14
+2  1  7   9  18
+3  1  8  11  22
+4  1  9  13  26</code></pre>
+</div>
+
+<h3><a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>eval()</code></a> performance comparison</h3>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>pandas.eval()</code></a> works well with expressions containing large arrays.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>nrows, ncols = 20000, 100</code></pre>
+<pre class="code-in"><code>df1, df2, df3, df4 = [pd.DataFrame(np.random.randn(nrows, ncols)) for _ in range(4)]</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> arithmetic:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>%timeit df1 + df2 + df3 + df4</code></pre>
+<pre class="code-out"><code>2.94 ms +- 44.2 us per loop (mean +- std. dev. of 7 runs, 100 loops each)</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>%timeit pd.eval("df1 + df2 + df3 + df4")</code></pre>
+<pre class="code-out"><code>4.18 ms +- 40.1 us per loop (mean +- std. dev. of 7 runs, 100 loops each)</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> comparison:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>%timeit (df1 &gt; 0) &amp; (df2 &gt; 0) &amp; (df3 &gt; 0) &amp; (df4 &gt; 0)</code></pre>
+<pre class="code-out"><code>5.21 ms +- 44.7 us per loop (mean +- std. dev. of 7 runs, 100 loops each)</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>%timeit pd.eval("(df1 &gt; 0) &amp; (df2 &gt; 0) &amp; (df3 &gt; 0) &amp; (df4 &gt; 0)")</code></pre>
+<pre class="code-out"><code>9.03 ms +- 20.5 us per loop (mean +- std. dev. of 7 runs, 100 loops each)</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> arithmetic with unaligned axes.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(np.random.randn(50))</code></pre>
+<pre class="code-in"><code>%timeit df1 + df2 + df3 + df4 + s</code></pre>
+<pre class="code-out"><code>4.93 ms +- 86.5 us per loop (mean +- std. dev. of 7 runs, 100 loops each)</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>%timeit pd.eval("df1 + df2 + df3 + df4 + s")</code></pre>
+<pre class="code-out"><code>5.53 ms +- 25.7 us per loop (mean +- std. dev. of 7 runs, 100 loops each)</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Operations such as</p>
+
+<div class="code-block">
+<pre class="code-in"><code>1 and 2  # would parse to 1 &amp; 2, but should evaluate to 2
+3 or 4  # would parse to 3 | 4, but should evaluate to 3
+~1  # this is okay, but slower when using eval</code></pre>
+</div>
+
+<p>should be performed in Python. An exception will be raised if you try to
+perform any boolean/bitwise operations with scalar operands that are not
+of type <code>bool</code> or <code>np.bool_</code>.</p>
+
+</div>
+
+<p>Here is a plot showing the running time of
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>pandas.eval()</code></a> as function of the size of the frame involved in the
+computation. The two lines are two different engines.</p>
+
+<p><img src="https://pandas.pydata.org/docs/_images/eval-perf.png" alt="eval-perf.png" style="max-width:100%;height:auto"></p>
+
+<p>You will only see the performance benefits of using the <code>numexpr</code> engine with <a href="https://pandas.pydata.org/docs/reference/api/pandas.eval.html#pandas.eval" target="_blank" rel="noopener"><code>pandas.eval()</code></a> if your <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>
+has more than approximately 100,000 rows.</p>
+
+<p>This plot was created using a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> with 3 columns each containing
+floating point values generated using <code>numpy.random.randn()</code>.</p>
+
+<h3>Expression evaluation limitations with <code>numexpr</code></h3>
+
+<p>Expressions that would result in an object dtype or involve datetime operations
+because of <code>NaT</code> must be evaluated in Python space, but part of an expression
+can still be evaluated with <code>numexpr</code>. For example:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    {"strings": np.repeat(list("cba"), 3), "nums": np.repeat(range(3), 3)}
+)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>  strings  nums
+0       c     0
+1       c     0
+2       c     0
+3       b     1
+4       b     1
+5       b     1
+6       a     2
+7       a     2
+8       a     2</code></pre>
+<pre class="code-in"><code>df.query("strings == 'a' and nums == 1")</code></pre>
+<pre class="code-out"><code>Empty DataFrame
+Columns: [strings, nums]
+Index: []</code></pre>
+</div>
+
+<p>The numeric part of the comparison (<code>nums == 1</code>) will be evaluated by
+<code>numexpr</code> and the object part of the comparison (<code>"strings == 'a'</code>) will
+be evaluated by Python.</p>
+
+</section>

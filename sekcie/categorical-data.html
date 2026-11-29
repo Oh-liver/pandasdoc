@@ -1,0 +1,1687 @@
+<!-- ===== Categorical data ===== -->
+<section id="categorical-data" class="sekcia" hidden>
+
+<p>This is an introduction to pandas categorical data type, including a short comparison
+with R’s <code>factor</code>.</p>
+
+<p><code>Categoricals</code> are a pandas data type corresponding to categorical variables in
+statistics. A categorical variable takes on a limited, and usually fixed,
+number of possible values (<code>categories</code>; <code>levels</code> in R). Examples are gender,
+social class, blood type, country affiliation, observation time or rating via
+Likert scales.</p>
+
+<p>In contrast to statistical categorical variables, categorical data might have an order (e.g.
+‘strongly agree’ vs ‘agree’ or ‘first observation’ vs. ‘second observation’), but numerical
+operations (additions, divisions, …) are not possible.</p>
+
+<p>All values of categorical data are either in <code>categories</code> or <code>np.nan</code>. Order is defined by
+the order of <code>categories</code>, not lexical order of the values. Internally, the data structure
+consists of a <code>categories</code> array and an integer array of <code>codes</code> which point to the real value in
+the <code>categories</code> array.</p>
+
+<p>The categorical data type is useful in the following cases:</p>
+
+<ul>
+<li><p>A string variable consisting of only a few different values. Converting such a string
+variable to a categorical variable will save some memory, see here.</p>
+
+</li>
+<li><p>The lexical order of a variable is not the same as the logical order (“one”, “two”, “three”).
+By converting to a categorical and specifying an order on the categories, sorting and
+min/max will use the logical order instead of the lexical order, see here.</p>
+
+</li>
+<li><p>As a signal to other Python libraries that this column should be treated as a categorical
+variable (e.g. to use suitable statistical methods or plot types).</p>
+
+</li>
+</ul>
+
+<p>See also the API docs on categoricals.</p>
+
+<h2>Object creation</h2>
+
+<h3>Series creation</h3>
+
+<p>Categorical <code>Series</code> or columns in a <code>DataFrame</code> can be created in several ways:</p>
+
+<p>By specifying <code>dtype="category"</code> when constructing a <code>Series</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["a", "b", "c", "a"], dtype="category")</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    c
+3    a
+dtype: category
+Categories (3, str): ['a', 'b', 'c']</code></pre>
+</div>
+
+<p>By converting an existing <code>Series</code> or column to a <code>category</code> dtype:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"A": ["a", "b", "c", "a"]})</code></pre>
+<pre class="code-in"><code>df["B"] = df["A"].astype("category")</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   A  B
+0  a  a
+1  b  b
+2  c  c
+3  a  a</code></pre>
+</div>
+
+<p>By using special functions, such as <a href="https://pandas.pydata.org/docs/reference/api/pandas.cut.html#pandas.cut" target="_blank" rel="noopener"><code>cut()</code></a>, which groups data into
+discrete bins. See the <a href="#reshaping-and-pivot-tables">example on tiling</a> in the docs.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"value": np.random.randint(0, 100, 20)})</code></pre>
+<pre class="code-in"><code>labels = ["{0} - {1}".format(i, i + 9) for i in range(0, 100, 10)]</code></pre>
+<pre class="code-in"><code>df["group"] = pd.cut(df.value, range(0, 105, 10), right=False, labels=labels)</code></pre>
+<pre class="code-in"><code>df.head(10)</code></pre>
+<pre class="code-out"><code>   value    group
+0     65  60 - 69
+1     49  40 - 49
+2     56  50 - 59
+3     43  40 - 49
+4     43  40 - 49
+5     91  90 - 99
+6     32  30 - 39
+7     87  80 - 89
+8     36  30 - 39
+9      8    0 - 9</code></pre>
+</div>
+
+<p>By passing a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.html#pandas.Categorical" target="_blank" rel="noopener"><code>pandas.Categorical</code></a> object to a <code>Series</code> or assigning it to a <code>DataFrame</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>raw_cat = pd.Categorical(
+    [None, "b", "c", None], categories=["b", "c", "d"], ordered=False
+)</code></pre>
+<pre class="code-in"><code>s = pd.Series(raw_cat)</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    NaN
+1      b
+2      c
+3    NaN
+dtype: category
+Categories (3, str): ['b', 'c', 'd']</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame({"A": ["a", "b", "c", "a"]})</code></pre>
+<pre class="code-in"><code>df["B"] = raw_cat</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   A    B
+0  a  NaN
+1  b    b
+2  c    c
+3  a  NaN</code></pre>
+</div>
+
+<p>Categorical data has a specific <code>category</code> <a href="#essential-basic-functionality">dtype</a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.dtypes</code></pre>
+<pre class="code-out"><code>A         str
+B    category
+dtype: object</code></pre>
+</div>
+
+<h3>DataFrame creation</h3>
+
+<p>Similar to the previous section where a single column was converted to categorical, all columns in a
+<code>DataFrame</code> can be batch converted to categorical either during or after construction.</p>
+
+<p>This can be done during construction by specifying <code>dtype="category"</code> in the <code>DataFrame</code> constructor:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"A": list("abca"), "B": list("bccd")}, dtype="category")</code></pre>
+<pre class="code-in"><code>df.dtypes</code></pre>
+<pre class="code-out"><code>A    category
+B    category
+dtype: object</code></pre>
+</div>
+
+<p>Note that the categories present in each column differ; the conversion is done column by column, so
+only labels present in a given column are categories:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df["A"]</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    c
+3    a
+Name: A, dtype: category
+Categories (3, str): ['a', 'b', 'c']</code></pre>
+<pre class="code-in"><code>df["B"]</code></pre>
+<pre class="code-out"><code>0    b
+1    c
+2    c
+3    d
+Name: B, dtype: category
+Categories (3, str): ['b', 'c', 'd']</code></pre>
+</div>
+
+<p>Analogously, all columns in an existing <code>DataFrame</code> can be batch converted using <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.astype.html#pandas.DataFrame.astype" target="_blank" rel="noopener"><code>DataFrame.astype()</code></a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"A": list("abca"), "B": list("bccd")})</code></pre>
+<pre class="code-in"><code>df_cat = df.astype("category")</code></pre>
+<pre class="code-in"><code>df_cat.dtypes</code></pre>
+<pre class="code-out"><code>A    category
+B    category
+dtype: object</code></pre>
+</div>
+
+<p>This conversion is likewise done column by column:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df_cat["A"]</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    c
+3    a
+Name: A, dtype: category
+Categories (3, str): ['a', 'b', 'c']</code></pre>
+<pre class="code-in"><code>df_cat["B"]</code></pre>
+<pre class="code-out"><code>0    b
+1    c
+2    c
+3    d
+Name: B, dtype: category
+Categories (3, str): ['b', 'c', 'd']</code></pre>
+</div>
+
+<h3>Controlling behavior</h3>
+
+<p>In the examples above where we passed <code>dtype='category'</code>, we used the default
+behavior:</p>
+
+<ol>
+<li><p>Categories are inferred from the data.</p>
+
+</li>
+<li><p>Categories are unordered.</p>
+
+</li>
+</ol>
+
+<p>To control those behaviors, instead of passing <code>'category'</code>, use an instance
+of <code>CategoricalDtype</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from pandas.api.types import CategoricalDtype</code></pre>
+<pre class="code-in"><code>s = pd.Series([None, "b", "c", None])</code></pre>
+<pre class="code-in"><code>cat_type = CategoricalDtype(categories=["b", "c", "d"], ordered=True)</code></pre>
+<pre class="code-in"><code>s_cat = s.astype(cat_type)</code></pre>
+<pre class="code-in"><code>s_cat</code></pre>
+<pre class="code-out"><code>0    NaN
+1      b
+2      c
+3    NaN
+dtype: category
+Categories (3, str): ['b' &lt; 'c' &lt; 'd']</code></pre>
+</div>
+
+<p>Similarly, a <code>CategoricalDtype</code> can be used with a <code>DataFrame</code> to ensure that categories
+are consistent among all columns.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from pandas.api.types import CategoricalDtype</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame({"A": list("abca"), "B": list("bccd")})</code></pre>
+<pre class="code-in"><code>cat_type = CategoricalDtype(categories=list("abcd"), ordered=True)</code></pre>
+<pre class="code-in"><code>df_cat = df.astype(cat_type)</code></pre>
+<pre class="code-in"><code>df_cat["A"]</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    c
+3    a
+Name: A, dtype: category
+Categories (4, str): ['a' &lt; 'b' &lt; 'c' &lt; 'd']</code></pre>
+<pre class="code-in"><code>df_cat["B"]</code></pre>
+<pre class="code-out"><code>0    b
+1    c
+2    c
+3    d
+Name: B, dtype: category
+Categories (4, str): ['a' &lt; 'b' &lt; 'c' &lt; 'd']</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>To perform table-wise conversion, where all labels in the entire <code>DataFrame</code> are used as
+categories for each column, the <code>categories</code> parameter can be determined programmatically by
+<code>categories = pd.unique(df.to_numpy().ravel())</code>.</p>
+
+</div>
+
+<p>If you already have <code>codes</code> and <code>categories</code>, you can use the
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.from_codes.html#pandas.Categorical.from_codes" target="_blank" rel="noopener"><code>from_codes()</code></a> constructor to save the factorize step
+during normal constructor mode:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>splitter = np.random.choice([0, 1], 5, p=[0.5, 0.5])</code></pre>
+<pre class="code-in"><code>s = pd.Series(pd.Categorical.from_codes(splitter, categories=["train", "test"]))</code></pre>
+</div>
+
+<h3>Regaining original data</h3>
+
+<p>To get back to the original <code>Series</code> or NumPy array, use
+<code>Series.astype(original_dtype)</code> or <code>np.asarray(categorical)</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["a", "b", "c", "a"])</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    c
+3    a
+dtype: str</code></pre>
+<pre class="code-in"><code>s2 = s.astype("category")</code></pre>
+<pre class="code-in"><code>s2</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    c
+3    a
+dtype: category
+Categories (3, str): ['a', 'b', 'c']</code></pre>
+<pre class="code-in"><code>s2.astype(str)</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    c
+3    a
+dtype: str</code></pre>
+<pre class="code-in"><code>np.asarray(s2)</code></pre>
+<pre class="code-out"><code>array(['a', 'b', 'c', 'a'], dtype=object)</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>In contrast to R’s <code>factor</code> function, categorical data is not converting input values to
+strings; categories will end up the same data type as the original values.</p>
+
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>In contrast to R’s <code>factor</code> function, there is currently no way to assign/change labels at
+creation time. Use <code>categories</code> to change the categories after creation time.</p>
+
+</div>
+
+<h2>CategoricalDtype</h2>
+
+<p>A categorical’s type is fully described by</p>
+
+<ol>
+<li><p><code>categories</code>: a sequence of unique values and no missing values</p>
+
+</li>
+<li><p><code>ordered</code>: a boolean</p>
+
+</li>
+</ol>
+
+<p>This information can be stored in a <code>CategoricalDtype</code>.
+The <code>categories</code> argument is optional, which implies that the actual categories
+should be inferred from whatever is present in the data when the
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.html#pandas.Categorical" target="_blank" rel="noopener"><code>pandas.Categorical</code></a> is created. The categories are assumed to be unordered
+by default.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from pandas.api.types import CategoricalDtype</code></pre>
+<pre class="code-in"><code>CategoricalDtype(["a", "b", "c"])</code></pre>
+<pre class="code-out"><code>CategoricalDtype(categories=['a', 'b', 'c'], ordered=False, categories_dtype=str)</code></pre>
+<pre class="code-in"><code>CategoricalDtype(["a", "b", "c"], ordered=True)</code></pre>
+<pre class="code-out"><code>CategoricalDtype(categories=['a', 'b', 'c'], ordered=True, categories_dtype=str)</code></pre>
+<pre class="code-in"><code>CategoricalDtype()</code></pre>
+<pre class="code-out"><code>CategoricalDtype(categories=None, ordered=False, categories_dtype=None)</code></pre>
+</div>
+
+<p>A <code>CategoricalDtype</code> can be used in any place pandas
+expects a <code>dtype</code>. For example <a href="https://pandas.pydata.org/docs/reference/api/pandas.read_csv.html#pandas.read_csv" target="_blank" rel="noopener"><code>pandas.read_csv()</code></a>,
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.astype.html#pandas.DataFrame.astype" target="_blank" rel="noopener"><code>pandas.DataFrame.astype()</code></a>, or in the <code>Series</code> constructor.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>As a convenience, you can use the string <code>'category'</code> in place of a
+<code>CategoricalDtype</code> when you want the default behavior of
+the categories being unordered, and equal to the set values present in the
+array. In other words, <code>dtype='category'</code> is equivalent to
+<code>dtype=CategoricalDtype()</code>.</p>
+
+</div>
+
+<h3>Equality semantics</h3>
+
+<p>Two instances of <code>CategoricalDtype</code> compare equal
+whenever they have the same categories and order. When comparing two
+unordered categoricals, the order of the <code>categories</code> is not considered. Note
+that categories with different dtypes are not the same.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>c1 = CategoricalDtype(["a", "b", "c"], ordered=False)</code></pre>
+<pre class="code-out"><code># Equal, since order is not considered when ordered=False</code></pre>
+<pre class="code-in"><code>c1 == CategoricalDtype(["b", "c", "a"], ordered=False)</code></pre>
+<pre class="code-out"><code>True
+
+# Unequal, since the second CategoricalDtype is ordered</code></pre>
+<pre class="code-in"><code>c1 == CategoricalDtype(["a", "b", "c"], ordered=True)</code></pre>
+<pre class="code-out"><code>False</code></pre>
+</div>
+
+<p>All instances of <code>CategoricalDtype</code> compare equal to the string <code>'category'</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>c1 == "category"</code></pre>
+<pre class="code-out"><code>True</code></pre>
+</div>
+
+<p>Notice that the <code>categories_dtype</code> should be considered, especially when comparing with
+two empty <code>CategoricalDtype</code> instances.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>c2 = pd.Categorical(np.array([], dtype=object))</code></pre>
+<pre class="code-in"><code>c3 = pd.Categorical(np.array([], dtype=float))</code></pre>
+<pre class="code-in"><code>c2.dtype == c3.dtype</code></pre>
+<pre class="code-out"><code>False</code></pre>
+</div>
+
+<h2>Description</h2>
+
+<p>Using <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.describe.html#pandas.DataFrame.describe" target="_blank" rel="noopener"><code>describe()</code></a> on categorical data will produce similar
+output to a <code>Series</code> or <code>DataFrame</code> of type <code>string</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>cat = pd.Categorical(["a", "c", "c", np.nan], categories=["b", "a", "c"])</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame({"cat": cat, "s": ["a", "c", "c", np.nan]})</code></pre>
+<pre class="code-in"><code>df.describe()</code></pre>
+<pre class="code-out"><code>       cat  s
+count    3  3
+unique   2  2
+top      c  c
+freq     2  2</code></pre>
+<pre class="code-in"><code>df["cat"].describe()</code></pre>
+<pre class="code-out"><code>count     3
+unique    2
+top       c
+freq      2
+Name: cat, dtype: object</code></pre>
+</div>
+
+<h2>Working with categories</h2>
+
+<p>Categorical data has a <code>categories</code> and a <code>ordered</code> property, which list their
+possible values and whether the ordering matters or not. These properties are
+exposed as <code>s.cat.categories</code> and <code>s.cat.ordered</code>. If you don’t manually
+specify categories and ordering, they are inferred from the passed arguments.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["a", "b", "c", "a"], dtype="category")</code></pre>
+<pre class="code-in"><code>s.cat.categories</code></pre>
+<pre class="code-out"><code>Index(['a', 'b', 'c'], dtype='str')</code></pre>
+<pre class="code-in"><code>s.cat.ordered</code></pre>
+<pre class="code-out"><code>False</code></pre>
+</div>
+
+<p>It’s also possible to pass in the categories in a specific order:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(pd.Categorical(["a", "b", "c", "a"], categories=["c", "b", "a"]))</code></pre>
+<pre class="code-in"><code>s.cat.categories</code></pre>
+<pre class="code-out"><code>Index(['c', 'b', 'a'], dtype='str')</code></pre>
+<pre class="code-in"><code>s.cat.ordered</code></pre>
+<pre class="code-out"><code>False</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>New categorical data are <strong>not</strong> automatically ordered. You must explicitly
+pass <code>ordered=True</code> to indicate an ordered <code>Categorical</code>.</p>
+
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>The result of <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.unique.html#pandas.Series.unique" target="_blank" rel="noopener"><code>unique()</code></a> is not always the same as <code>Series.cat.categories</code>,
+because <code>Series.unique()</code> has a couple of guarantees, namely that it returns categories
+in the order of appearance, and it only includes values that are actually present.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(list("babc")).astype(CategoricalDtype(list("abcd")))</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    b
+1    a
+2    b
+3    c
+dtype: category
+Categories (4, str): ['a', 'b', 'c', 'd']
+
+# categories</code></pre>
+<pre class="code-in"><code>s.cat.categories</code></pre>
+<pre class="code-out"><code>Index(['a', 'b', 'c', 'd'], dtype='str')
+
+# uniques</code></pre>
+<pre class="code-in"><code>s.unique()</code></pre>
+<pre class="code-out"><code>['b', 'a', 'c']
+Categories (4, str): ['a', 'b', 'c', 'd']</code></pre>
+</div>
+
+</div>
+
+<h3>Renaming categories</h3>
+
+<p>Renaming categories is done by using the
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.rename_categories.html#pandas.Categorical.rename_categories" target="_blank" rel="noopener"><code>rename_categories()</code></a> method:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["a", "b", "c", "a"], dtype="category")</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    c
+3    a
+dtype: category
+Categories (3, str): ['a', 'b', 'c']</code></pre>
+<pre class="code-in"><code>new_categories = ["Group %s" % g for g in s.cat.categories]</code></pre>
+<pre class="code-in"><code>s = s.cat.rename_categories(new_categories)</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    Group a
+1    Group b
+2    Group c
+3    Group a
+dtype: category
+Categories (3, str): ['Group a', 'Group b', 'Group c']
+
+# You can also pass a dict-like object to map the renaming</code></pre>
+<pre class="code-in"><code>s = s.cat.rename_categories({1: "x", 2: "y", 3: "z"})</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    Group a
+1    Group b
+2    Group c
+3    Group a
+dtype: category
+Categories (3, str): ['Group a', 'Group b', 'Group c']</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>In contrast to R’s <code>factor</code>, categorical data can have categories of other types than string.</p>
+
+</div>
+
+<p>Categories must be unique or a <code>ValueError</code> is raised:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>try:
+    s = s.cat.rename_categories([1, 1, 1])
+except ValueError as e:
+    print("ValueError:", str(e))</code></pre>
+<pre class="code-out"><code>ValueError: Categorical categories must be unique</code></pre>
+</div>
+
+<p>Categories must also not be <code>NaN</code> or a <code>ValueError</code> is raised:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>try:
+    s = s.cat.rename_categories([1, 2, np.nan])
+except ValueError as e:
+    print("ValueError:", str(e))</code></pre>
+<pre class="code-out"><code>ValueError: Categorical categories cannot be null</code></pre>
+</div>
+
+<h3>Appending new categories</h3>
+
+<p>Appending categories can be done by using the
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.add_categories.html#pandas.Categorical.add_categories" target="_blank" rel="noopener"><code>add_categories()</code></a> method:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = s.cat.add_categories([4])</code></pre>
+<pre class="code-in"><code>s.cat.categories</code></pre>
+<pre class="code-out"><code>Index(['Group a', 'Group b', 'Group c', 4], dtype='object')</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    Group a
+1    Group b
+2    Group c
+3    Group a
+dtype: category
+Categories (4, object): ['Group a', 'Group b', 'Group c', 4]</code></pre>
+</div>
+
+<h3>Removing categories</h3>
+
+<p>Removing categories can be done by using the
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.remove_categories.html#pandas.Categorical.remove_categories" target="_blank" rel="noopener"><code>remove_categories()</code></a> method. Values which are removed
+are replaced by <code>np.nan</code>.:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = s.cat.remove_categories([4])</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    Group a
+1    Group b
+2    Group c
+3    Group a
+dtype: category
+Categories (3, object): ['Group a', 'Group b', 'Group c']</code></pre>
+</div>
+
+<h3>Removing unused categories</h3>
+
+<p>Removing unused categories can also be done:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(pd.Categorical(["a", "b", "a"], categories=["a", "b", "c", "d"]))</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    a
+dtype: category
+Categories (4, str): ['a', 'b', 'c', 'd']</code></pre>
+<pre class="code-in"><code>s.cat.remove_unused_categories()</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    a
+dtype: category
+Categories (2, str): ['a', 'b']</code></pre>
+</div>
+
+<h3>Setting categories</h3>
+
+<p>If you want to do remove and add new categories in one step (which has some
+speed advantage), or simply set the categories to a predefined scale,
+use <a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.set_categories.html#pandas.Categorical.set_categories" target="_blank" rel="noopener"><code>set_categories()</code></a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["one", "two", "four", "-"], dtype="category")</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0     one
+1     two
+2    four
+3       -
+dtype: category
+Categories (4, str): ['-', 'four', 'one', 'two']</code></pre>
+<pre class="code-in"><code>s = s.cat.set_categories(["one", "two", "three", "four"])</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0     one
+1     two
+2    four
+3     NaN
+dtype: category
+Categories (4, str): ['one', 'two', 'three', 'four']</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Be aware that <a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.set_categories.html#pandas.Categorical.set_categories" target="_blank" rel="noopener"><code>Categorical.set_categories()</code></a> cannot know whether some category is omitted
+intentionally or because it is misspelled or (under Python3) due to a type difference (e.g.,
+NumPy S1 dtype and Python strings). This can result in surprising behaviour!</p>
+
+</div>
+
+<h2>Sorting and order</h2>
+
+<p>If categorical data is ordered (<code>s.cat.ordered == True</code>), then the order of the categories has a
+meaning and certain operations are possible. If the categorical is unordered, <code>.min()/.max()</code> will raise a <code>TypeError</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(pd.Categorical(["a", "b", "c", "a"], ordered=False))</code></pre>
+<pre class="code-in"><code>s = s.sort_values()</code></pre>
+<pre class="code-in"><code>s = pd.Series(["a", "b", "c", "a"]).astype(CategoricalDtype(ordered=True))</code></pre>
+<pre class="code-in"><code>s = s.sort_values()</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    a
+3    a
+1    b
+2    c
+dtype: category
+Categories (3, str): ['a' &lt; 'b' &lt; 'c']</code></pre>
+<pre class="code-in"><code>s.min(), s.max()</code></pre>
+<pre class="code-out"><code>('a', 'c')</code></pre>
+</div>
+
+<p>You can set categorical data to be ordered by using <code>as_ordered()</code> or unordered by using <code>as_unordered()</code>. These will by
+default return a <em>new</em> object.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.cat.as_ordered()</code></pre>
+<pre class="code-out"><code>0    a
+3    a
+1    b
+2    c
+dtype: category
+Categories (3, str): ['a' &lt; 'b' &lt; 'c']</code></pre>
+<pre class="code-in"><code>s.cat.as_unordered()</code></pre>
+<pre class="code-out"><code>0    a
+3    a
+1    b
+2    c
+dtype: category
+Categories (3, str): ['a', 'b', 'c']</code></pre>
+</div>
+
+<p>Sorting will use the order defined by categories, not any lexical order present on the data type.
+This is even true for strings and numeric data:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series([1, 2, 3, 1], dtype="category")</code></pre>
+<pre class="code-in"><code>s = s.cat.set_categories([2, 3, 1], ordered=True)</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    1
+1    2
+2    3
+3    1
+dtype: category
+Categories (3, int64): [2 &lt; 3 &lt; 1]</code></pre>
+<pre class="code-in"><code>s = s.sort_values()</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>1    2
+2    3
+0    1
+3    1
+dtype: category
+Categories (3, int64): [2 &lt; 3 &lt; 1]</code></pre>
+<pre class="code-in"><code>s.min(), s.max()</code></pre>
+<pre class="code-out"><code>(np.int64(2), np.int64(1))</code></pre>
+</div>
+
+<h3>Reordering</h3>
+
+<p>Reordering the categories is possible via the <a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.reorder_categories.html#pandas.Categorical.reorder_categories" target="_blank" rel="noopener"><code>Categorical.reorder_categories()</code></a> and
+the <a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.set_categories.html#pandas.Categorical.set_categories" target="_blank" rel="noopener"><code>Categorical.set_categories()</code></a> methods. For <a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.reorder_categories.html#pandas.Categorical.reorder_categories" target="_blank" rel="noopener"><code>Categorical.reorder_categories()</code></a>, all
+old categories must be included in the new categories and no new categories are allowed. This will
+necessarily make the sort order the same as the categories order.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series([1, 2, 3, 1], dtype="category")</code></pre>
+<pre class="code-in"><code>s = s.cat.reorder_categories([2, 3, 1], ordered=True)</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    1
+1    2
+2    3
+3    1
+dtype: category
+Categories (3, int64): [2 &lt; 3 &lt; 1]</code></pre>
+<pre class="code-in"><code>s = s.sort_values()</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>1    2
+2    3
+0    1
+3    1
+dtype: category
+Categories (3, int64): [2 &lt; 3 &lt; 1]</code></pre>
+<pre class="code-in"><code>s.min(), s.max()</code></pre>
+<pre class="code-out"><code>(np.int64(2), np.int64(1))</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Note the difference between assigning new categories and reordering the categories: the first
+renames categories and therefore the individual values in the <code>Series</code>, but if the first
+position was sorted last, the renamed value will still be sorted last. Reordering means that the
+way values are sorted is different afterwards, but not that individual values in the
+<code>Series</code> are changed.</p>
+
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>If the <code>Categorical</code> is not ordered, <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.min.html#pandas.Series.min" target="_blank" rel="noopener"><code>Series.min()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.max.html#pandas.Series.max" target="_blank" rel="noopener"><code>Series.max()</code></a> will raise
+<code>TypeError</code>. Numeric operations like <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> and operations based on them
+(e.g. <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.median.html#pandas.Series.median" target="_blank" rel="noopener"><code>Series.median()</code></a>, which would need to compute the mean between two values if the length
+of an array is even) do not work and raise a <code>TypeError</code>.</p>
+
+</div>
+
+<h3>Multi column sorting</h3>
+
+<p>A categorical dtyped column will participate in a multi-column sort in a similar manner to other columns.
+The ordering of the categorical is determined by the <code>categories</code> of that column.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dfs = pd.DataFrame(
+    {
+        "A": pd.Categorical(
+            list("bbeebbaa"),
+            categories=["e", "a", "b"],
+            ordered=True,
+        ),
+        "B": [1, 2, 1, 2, 2, 1, 2, 1],
+    }
+)</code></pre>
+<pre class="code-in"><code>dfs.sort_values(by=["A", "B"])</code></pre>
+<pre class="code-out"><code>   A  B
+2  e  1
+3  e  2
+7  a  1
+6  a  2
+0  b  1
+5  b  1
+1  b  2
+4  b  2</code></pre>
+</div>
+
+<p>Reordering the <code>categories</code> changes a future sort.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dfs["A"] = dfs["A"].cat.reorder_categories(["a", "b", "e"])</code></pre>
+<pre class="code-in"><code>dfs.sort_values(by=["A", "B"])</code></pre>
+<pre class="code-out"><code>   A  B
+7  a  1
+6  a  2
+0  b  1
+5  b  1
+1  b  2
+4  b  2
+2  e  1
+3  e  2</code></pre>
+</div>
+
+<h2>Comparisons</h2>
+
+<p>Comparing categorical data with other objects is possible in three cases:</p>
+
+<ul>
+<li><p>Comparing equality (<code>==</code> and <code>!=</code>) to a list-like object (list, Series, array,
+…) of the same length as the categorical data.</p>
+
+</li>
+<li><p>All comparisons (<code>==</code>, <code>!=</code>, <code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, and <code>&lt;=</code>) of categorical data to
+another categorical Series, when <code>ordered==True</code> and the <code>categories</code> are the same.</p>
+
+</li>
+<li><p>All comparisons of a categorical data to a scalar.</p>
+
+</li>
+</ul>
+
+<p>All other comparisons, especially “non-equality” comparisons of two categoricals with different
+categories or a categorical with any list-like object, will raise a <code>TypeError</code>.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Any “non-equality” comparisons of categorical data with a <code>Series</code>, <code>np.array</code>, <code>list</code> or
+categorical data with different categories or ordering will raise a <code>TypeError</code> because custom
+categories ordering could be interpreted in two ways: one with taking into account the
+ordering and one without.</p>
+
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>cat = pd.Series([1, 2, 3]).astype(CategoricalDtype([3, 2, 1], ordered=True))</code></pre>
+<pre class="code-in"><code>cat_base = pd.Series([2, 2, 2]).astype(CategoricalDtype([3, 2, 1], ordered=True))</code></pre>
+<pre class="code-in"><code>cat_base2 = pd.Series([2, 2, 2]).astype(CategoricalDtype(ordered=True))</code></pre>
+<pre class="code-in"><code>cat</code></pre>
+<pre class="code-out"><code>0    1
+1    2
+2    3
+dtype: category
+Categories (3, int64): [3 &lt; 2 &lt; 1]</code></pre>
+<pre class="code-in"><code>cat_base</code></pre>
+<pre class="code-out"><code>0    2
+1    2
+2    2
+dtype: category
+Categories (3, int64): [3 &lt; 2 &lt; 1]</code></pre>
+<pre class="code-in"><code>cat_base2</code></pre>
+<pre class="code-out"><code>0    2
+1    2
+2    2
+dtype: category
+Categories (1, int64): [2]</code></pre>
+</div>
+
+<p>Comparing to a categorical with the same categories and ordering or to a scalar works:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>cat &gt; cat_base</code></pre>
+<pre class="code-out"><code>0     True
+1    False
+2    False
+dtype: bool</code></pre>
+<pre class="code-in"><code>cat &gt; 2</code></pre>
+<pre class="code-out"><code>0     True
+1    False
+2    False
+dtype: bool</code></pre>
+</div>
+
+<p>Equality comparisons work with any list-like object of same length and scalars:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>cat == cat_base</code></pre>
+<pre class="code-out"><code>0    False
+1     True
+2    False
+dtype: bool</code></pre>
+<pre class="code-in"><code>cat == np.array([1, 2, 3])</code></pre>
+<pre class="code-out"><code>0    True
+1    True
+2    True
+dtype: bool</code></pre>
+<pre class="code-in"><code>cat == 2</code></pre>
+<pre class="code-out"><code>0    False
+1     True
+2    False
+dtype: bool</code></pre>
+</div>
+
+<p>This doesn’t work because the categories are not the same:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>try:
+    cat &gt; cat_base2
+except TypeError as e:
+    print("TypeError:", str(e))</code></pre>
+<pre class="code-out"><code>TypeError: Categoricals can only be compared if 'categories' are the same.</code></pre>
+</div>
+
+<p>If you want to do a “non-equality” comparison of a categorical series with a list-like object
+which is not categorical data, you need to be explicit and convert the categorical data back to
+the original values:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>base = np.array([1, 2, 3])</code></pre>
+<pre class="code-in"><code>try:
+    cat &gt; base
+except TypeError as e:
+    print("TypeError:", str(e))</code></pre>
+<pre class="code-out"><code>TypeError: Cannot compare a Categorical for op __gt__ with type &lt;class 'numpy.ndarray'&gt;.
+If you want to compare values, use 'np.asarray(cat) &lt;op&gt; other'.</code></pre>
+<pre class="code-in"><code>np.asarray(cat) &gt; base</code></pre>
+<pre class="code-out"><code>array([False, False, False])</code></pre>
+</div>
+
+<p>When you compare two unordered categoricals with the same categories, the order is not considered:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>c1 = pd.Categorical(["a", "b"], categories=["a", "b"], ordered=False)</code></pre>
+<pre class="code-in"><code>c2 = pd.Categorical(["a", "b"], categories=["b", "a"], ordered=False)</code></pre>
+<pre class="code-in"><code>c1 == c2</code></pre>
+<pre class="code-out"><code>array([ True,  True])</code></pre>
+</div>
+
+<h2>Operations</h2>
+
+<p>Apart from <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.min.html#pandas.Series.min" target="_blank" rel="noopener"><code>Series.min()</code></a>, <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.max.html#pandas.Series.max" target="_blank" rel="noopener"><code>Series.max()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.mode.html#pandas.Series.mode" target="_blank" rel="noopener"><code>Series.mode()</code></a>, the
+following operations are possible with categorical data:</p>
+
+<p><code>Series</code> methods like <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.value_counts.html#pandas.Series.value_counts" target="_blank" rel="noopener"><code>Series.value_counts()</code></a> will use all categories,
+even if some categories are not present in the data:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(pd.Categorical(["a", "b", "c", "c"], categories=["c", "a", "b", "d"]))</code></pre>
+<pre class="code-in"><code>s.value_counts()</code></pre>
+<pre class="code-out"><code>c    2
+a    1
+b    1
+d    0
+Name: count, dtype: int64</code></pre>
+</div>
+
+<p><code>DataFrame</code> methods like <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.sum.html#pandas.DataFrame.sum" target="_blank" rel="noopener"><code>DataFrame.sum()</code></a> also show “unused” categories when <code>observed=False</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>columns = pd.Categorical(
+    ["One", "One", "Two"], categories=["One", "Two", "Three"], ordered=True
+)</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(
+    data=[[1, 2, 3], [4, 5, 6]],
+    columns=pd.MultiIndex.from_arrays([["A", "B", "B"], columns]),
+).T</code></pre>
+<pre class="code-in"><code>df.groupby(level=1, observed=False).sum()</code></pre>
+<pre class="code-out"><code>       0  1
+One    3  9
+Two    3  6
+Three  0  0</code></pre>
+</div>
+
+<p>Groupby will also show “unused” categories when <code>observed=False</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>cats = pd.Categorical(
+    ["a", "b", "b", "b", "c", "c", "c"], categories=["a", "b", "c", "d"]
+)</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame({"cats": cats, "values": [1, 2, 2, 2, 3, 4, 5]})</code></pre>
+<pre class="code-in"><code>df.groupby("cats", observed=False).mean()</code></pre>
+<pre class="code-out"><code>      values
+cats
+a        1.0
+b        2.0
+c        4.0
+d        NaN</code></pre>
+<pre class="code-in"><code>cats2 = pd.Categorical(["a", "a", "b", "b"], categories=["a", "b", "c"])</code></pre>
+<pre class="code-in"><code>df2 = pd.DataFrame(
+    {
+        "cats": cats2,
+        "B": ["c", "d", "c", "d"],
+        "values": [1, 2, 3, 4],
+    }
+)</code></pre>
+<pre class="code-in"><code>df2.groupby(["cats", "B"], observed=False).mean()</code></pre>
+<pre class="code-out"><code>        values
+cats B
+a    c     1.0
+     d     2.0
+b    c     3.0
+     d     4.0
+c    c     NaN
+     d     NaN</code></pre>
+</div>
+
+<p>Pivot tables:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>raw_cat = pd.Categorical(["a", "a", "b", "b"], categories=["a", "b", "c"])</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame({"A": raw_cat, "B": ["c", "d", "c", "d"], "values": [1, 2, 3, 4]})</code></pre>
+<pre class="code-in"><code>pd.pivot_table(df, values="values", index=["A", "B"], observed=False)</code></pre>
+<pre class="code-out"><code>     values
+A B
+a c     1.0
+  d     2.0
+b c     3.0
+  d     4.0</code></pre>
+</div>
+
+<h2>Data munging</h2>
+
+<p>The optimized pandas data access methods  <code>.loc</code>, <code>.iloc</code>, <code>.at</code>, and <code>.iat</code>,
+work as normal. The only difference is the return type (for getting) and
+that only values already in <code>categories</code> can be assigned.</p>
+
+<h3>Getting</h3>
+
+<p>If the slicing operation returns either a <code>DataFrame</code> or a column of type
+<code>Series</code>, the <code>category</code> dtype is preserved.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>idx = pd.Index(["h", "i", "j", "k", "l", "m", "n"])</code></pre>
+<pre class="code-in"><code>cats = pd.Series(["a", "b", "b", "b", "c", "c", "c"], dtype="category", index=idx)</code></pre>
+<pre class="code-in"><code>values = [1, 2, 2, 2, 3, 4, 5]</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame({"cats": cats, "values": values}, index=idx)</code></pre>
+<pre class="code-in"><code>df.iloc[2:4, :]</code></pre>
+<pre class="code-out"><code>  cats  values
+j    b       2
+k    b       2</code></pre>
+<pre class="code-in"><code>df.iloc[2:4, :].dtypes</code></pre>
+<pre class="code-out"><code>cats      category
+values       int64
+dtype: object</code></pre>
+<pre class="code-in"><code>df.loc["h":"j", "cats"]</code></pre>
+<pre class="code-out"><code>h    a
+i    b
+j    b
+Name: cats, dtype: category
+Categories (3, str): ['a', 'b', 'c']</code></pre>
+<pre class="code-in"><code>df[df["cats"] == "b"]</code></pre>
+<pre class="code-out"><code>  cats  values
+i    b       2
+j    b       2
+k    b       2</code></pre>
+</div>
+
+<p>An example where the category type is not preserved is if you take one single
+row: the resulting <code>Series</code> is of dtype <code>object</code>:</p>
+
+<div class="code-block">
+<pre class="code-out"><code># get the complete "h" row as a Series</code></pre>
+<pre class="code-in"><code>df.loc["h", :]</code></pre>
+<pre class="code-out"><code>cats      a
+values    1
+Name: h, dtype: object</code></pre>
+</div>
+
+<p>Returning a single item from categorical data will also return the value, not a categorical
+of length “1”.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.iat[0, 0]</code></pre>
+<pre class="code-out"><code>'a'</code></pre>
+<pre class="code-in"><code>df["cats"] = df["cats"].cat.rename_categories(["x", "y", "z"])</code></pre>
+<pre class="code-in"><code>df.at["h", "cats"]  # returns a string</code></pre>
+<pre class="code-out"><code>'x'</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>The is in contrast to R’s <code>factor</code> function, where <code>factor(c(1,2,3))[1]</code>
+returns a single value <code>factor</code>.</p>
+
+</div>
+
+<p>To get a single value <code>Series</code> of type <code>category</code>, you pass in a list with
+a single value:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc[["h"], "cats"]</code></pre>
+<pre class="code-out"><code>h    x
+Name: cats, dtype: category
+Categories (3, str): ['x', 'y', 'z']</code></pre>
+</div>
+
+<h3>String and datetime accessors</h3>
+
+<p>The accessors  <code>.dt</code> and <code>.str</code> will work if the <code>s.cat.categories</code> are of
+an appropriate type:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>str_s = pd.Series(list("aabb"))</code></pre>
+<pre class="code-in"><code>str_cat = str_s.astype("category")</code></pre>
+<pre class="code-in"><code>str_cat</code></pre>
+<pre class="code-out"><code>0    a
+1    a
+2    b
+3    b
+dtype: category
+Categories (2, str): ['a', 'b']</code></pre>
+<pre class="code-in"><code>str_cat.str.contains("a")</code></pre>
+<pre class="code-out"><code>0     True
+1     True
+2    False
+3    False
+dtype: bool</code></pre>
+<pre class="code-in"><code>date_s = pd.Series(pd.date_range("1/1/2015", periods=5))</code></pre>
+<pre class="code-in"><code>date_cat = date_s.astype("category")</code></pre>
+<pre class="code-in"><code>date_cat</code></pre>
+<pre class="code-out"><code>0   2015-01-01
+1   2015-01-02
+2   2015-01-03
+3   2015-01-04
+4   2015-01-05
+dtype: category
+Categories (5, datetime64[us]): [2015-01-01, 2015-01-02, 2015-01-03, 2015-01-04, 2015-01-05]</code></pre>
+<pre class="code-in"><code>date_cat.dt.day</code></pre>
+<pre class="code-out"><code>0    1
+1    2
+2    3
+3    4
+4    5
+dtype: int32</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>The returned <code>Series</code> (or <code>DataFrame</code>) is of the same type as if you used the
+<code>.str.&lt;method&gt;</code> / <code>.dt.&lt;method&gt;</code> on a <code>Series</code> of that type (and not of
+type <code>category</code>!).</p>
+
+</div>
+
+<p>That means, that the returned values from methods and properties on the accessors of a
+<code>Series</code> and the returned values from methods and properties on the accessors of this
+<code>Series</code> transformed to one of type <code>category</code> will be equal:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ret_s = str_s.str.contains("a")</code></pre>
+<pre class="code-in"><code>ret_cat = str_cat.str.contains("a")</code></pre>
+<pre class="code-in"><code>ret_s.dtype == ret_cat.dtype</code></pre>
+<pre class="code-out"><code>True</code></pre>
+<pre class="code-in"><code>ret_s == ret_cat</code></pre>
+<pre class="code-out"><code>0    True
+1    True
+2    True
+3    True
+dtype: bool</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>The work is done on the <code>categories</code> and then a new <code>Series</code> is constructed. This has
+some performance implication if you have a <code>Series</code> of type string, where lots of elements
+are repeated (i.e. the number of unique elements in the <code>Series</code> is a lot smaller than the
+length of the <code>Series</code>). In this case it can be faster to convert the original <code>Series</code>
+to one of type <code>category</code> and use <code>.str.&lt;method&gt;</code> or <code>.dt.&lt;property&gt;</code> on that.</p>
+
+</div>
+
+<h3>Setting</h3>
+
+<p>Setting values in a categorical column (or <code>Series</code>) works as long as the
+value is included in the <code>categories</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>idx = pd.Index(["h", "i", "j", "k", "l", "m", "n"])</code></pre>
+<pre class="code-in"><code>cats = pd.Categorical(["a", "a", "a", "a", "a", "a", "a"], categories=["a", "b"])</code></pre>
+<pre class="code-in"><code>values = [1, 1, 1, 1, 1, 1, 1]</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame({"cats": cats, "values": values}, index=idx)</code></pre>
+<pre class="code-in"><code>df.iloc[2:4, :] = [["b", 2], ["b", 2]]</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>  cats  values
+h    a       1
+i    a       1
+j    b       2
+k    b       2
+l    a       1
+m    a       1
+n    a       1</code></pre>
+<pre class="code-in"><code>try:
+    df.iloc[2:4, :] = [["c", 3], ["c", 3]]
+except TypeError as e:
+    print("TypeError:", str(e))</code></pre>
+<pre class="code-out"><code>TypeError: Cannot setitem on a Categorical with a new category, set the categories first</code></pre>
+</div>
+
+<p>Setting values by assigning categorical data will also check that the <code>categories</code> match:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc["j":"k", "cats"] = pd.Categorical(["a", "a"], categories=["a", "b"])</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>  cats  values
+h    a       1
+i    a       1
+j    a       2
+k    a       2
+l    a       1
+m    a       1
+n    a       1</code></pre>
+<pre class="code-in"><code>try:
+    df.loc["j":"k", "cats"] = pd.Categorical(["b", "b"], categories=["a", "b", "c"])
+except TypeError as e:
+    print("TypeError:", str(e))</code></pre>
+<pre class="code-out"><code>TypeError: Cannot set a Categorical with another, without identical categories</code></pre>
+</div>
+
+<p>Assigning a <code>Categorical</code> to parts of a column of other types will use the values:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"a": [1, 1, 1, 1, 1], "b": ["a", "a", "a", "a", "a"]})</code></pre>
+<pre class="code-in"><code>df.loc[1:2, "a"] = pd.Categorical([2, 2], categories=[2, 3])</code></pre>
+<pre class="code-in"><code>df.loc[2:3, "b"] = pd.Categorical(["b", "b"], categories=["a", "b"])</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   a  b
+0  1  a
+1  2  a
+2  2  b
+3  1  b
+4  1  a</code></pre>
+<pre class="code-in"><code>df.dtypes</code></pre>
+<pre class="code-out"><code>a    int64
+b      str
+dtype: object</code></pre>
+</div>
+
+<h3>Merging / concatenation</h3>
+
+<p>By default, combining <code>Series</code> or <code>DataFrames</code> which contain the same
+categories results in <code>category</code> dtype, otherwise results will depend on the
+dtype of the underlying categories. Merges that result in non-categorical
+dtypes will likely have higher memory usage. Use <code>.astype</code> or
+<code>union_categoricals</code> to ensure <code>category</code> results.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from pandas.api.types import union_categoricals</code></pre>
+<pre class="code-out"><code># same categories</code></pre>
+<pre class="code-in"><code>s1 = pd.Series(["a", "b"], dtype="category")</code></pre>
+<pre class="code-in"><code>s2 = pd.Series(["a", "b", "a"], dtype="category")</code></pre>
+<pre class="code-in"><code>pd.concat([s1, s2])</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+0    a
+1    b
+2    a
+dtype: category
+Categories (2, str): ['a', 'b']
+
+# different categories</code></pre>
+<pre class="code-in"><code>s3 = pd.Series(["b", "c"], dtype="category")</code></pre>
+<pre class="code-in"><code>pd.concat([s1, s3])</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+0    b
+1    c
+dtype: str
+
+# Output dtype is inferred based on categories values</code></pre>
+<pre class="code-in"><code>int_cats = pd.Series([1, 2], dtype="category")</code></pre>
+<pre class="code-in"><code>float_cats = pd.Series([3.0, 4.0], dtype="category")</code></pre>
+<pre class="code-in"><code>pd.concat([int_cats, float_cats])</code></pre>
+<pre class="code-out"><code>0    1.0
+1    2.0
+0    3.0
+1    4.0
+dtype: float64</code></pre>
+<pre class="code-in"><code>pd.concat([s1, s3]).astype("category")</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+0    b
+1    c
+dtype: category
+Categories (3, str): ['a', 'b', 'c']</code></pre>
+<pre class="code-in"><code>union_categoricals([s1.array, s3.array])</code></pre>
+<pre class="code-out"><code>['a', 'b', 'b', 'c']
+Categories (3, str): ['a', 'b', 'c']</code></pre>
+</div>
+
+<p>The following table summarizes the results of merging <code>Categoricals</code>:</p>
+
+<table>
+<thead>
+<tr><th>arg1</th><th>arg2</th><th>identical</th><th>result</th></tr>
+</thead>
+<tbody>
+<tr><td>category</td><td>category</td><td>True</td><td>category</td></tr>
+<tr><td>category (object)</td><td>category (object)</td><td>False</td><td>object (dtype is inferred)</td></tr>
+<tr><td>category (int)</td><td>category (float)</td><td>False</td><td>float (dtype is inferred)</td></tr>
+</tbody>
+</table>
+
+<h3>Unioning</h3>
+
+<p>If you want to combine categoricals that do not necessarily have the same
+categories, the <a href="https://pandas.pydata.org/docs/reference/api/pandas.api.types.union_categoricals.html#pandas.api.types.union_categoricals" target="_blank" rel="noopener"><code>union_categoricals()</code></a> function will
+combine a list-like of categoricals. The new categories will be the union of
+the categories being combined.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from pandas.api.types import union_categoricals</code></pre>
+<pre class="code-in"><code>a = pd.Categorical(["b", "c"])</code></pre>
+<pre class="code-in"><code>b = pd.Categorical(["a", "b"])</code></pre>
+<pre class="code-in"><code>union_categoricals([a, b])</code></pre>
+<pre class="code-out"><code>['b', 'c', 'a', 'b']
+Categories (3, str): ['b', 'c', 'a']</code></pre>
+</div>
+
+<p>By default, the resulting categories will be ordered as
+they appear in the data. If you want the categories to
+be lexsorted, use <code>sort_categories=True</code> argument.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>union_categoricals([a, b], sort_categories=True)</code></pre>
+<pre class="code-out"><code>['b', 'c', 'a', 'b']
+Categories (3, str): ['a', 'b', 'c']</code></pre>
+</div>
+
+<p><code>union_categoricals</code> also works with the “easy” case of combining two
+categoricals of the same categories and order information
+(e.g. what you could also <code>append</code> for).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>a = pd.Categorical(["a", "b"], ordered=True)</code></pre>
+<pre class="code-in"><code>b = pd.Categorical(["a", "b", "a"], ordered=True)</code></pre>
+<pre class="code-in"><code>union_categoricals([a, b])</code></pre>
+<pre class="code-out"><code>['a', 'b', 'a', 'b', 'a']
+Categories (2, str): ['a' &lt; 'b']</code></pre>
+</div>
+
+<p>The below raises <code>TypeError</code> because the categories are ordered and not identical.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>a = pd.Categorical(["a", "b"], ordered=True)</code></pre>
+<pre class="code-in"><code>b = pd.Categorical(["a", "b", "c"], ordered=True)</code></pre>
+<pre class="code-in"><code>union_categoricals([a, b])</code></pre>
+<pre class="code-out"><code>---------------------------------------------------------------------------
+TypeError                                 Traceback (most recent call last)
+Cell In[208], line 1
+----&gt; 1 union_categoricals([a, b])
+
+File ~/work/pandas/pandas/pandas/core/dtypes/concat.py:335, in union_categoricals(to_union, sort_categories, ignore_order)
+    333     if all(c.ordered for c in to_union):
+    334         msg = "to union ordered Categoricals, all categories must be the same"
+--&gt; 335         raise TypeError(msg)
+    336     raise TypeError("Categorical.ordered must be the same")
+    338 if ignore_order:
+
+TypeError: to union ordered Categoricals, all categories must be the same</code></pre>
+</div>
+
+<p>Ordered categoricals with different categories or orderings can be combined by
+using the <code>ignore_ordered=True</code> argument.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>a = pd.Categorical(["a", "b", "c"], ordered=True)</code></pre>
+<pre class="code-in"><code>b = pd.Categorical(["c", "b", "a"], ordered=True)</code></pre>
+<pre class="code-in"><code>union_categoricals([a, b], ignore_order=True)</code></pre>
+<pre class="code-out"><code>['a', 'b', 'c', 'c', 'b', 'a']
+Categories (3, str): ['a', 'b', 'c']</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.api.types.union_categoricals.html#pandas.api.types.union_categoricals" target="_blank" rel="noopener"><code>union_categoricals()</code></a> also works with a
+<code>CategoricalIndex</code>, or <code>Series</code> containing categorical data, but note that
+the resulting array will always be a plain <code>Categorical</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>a = pd.Series(["b", "c"], dtype="category")</code></pre>
+<pre class="code-in"><code>b = pd.Series(["a", "b"], dtype="category")</code></pre>
+<pre class="code-in"><code>union_categoricals([a, b])</code></pre>
+<pre class="code-out"><code>['b', 'c', 'a', 'b']
+Categories (3, str): ['b', 'c', 'a']</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p><code>union_categoricals</code> may recode the integer codes for categories
+when combining categoricals.  This is likely what you want,
+but if you are relying on the exact numbering of the categories, be
+aware.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>c1 = pd.Categorical(["b", "c"])</code></pre>
+<pre class="code-in"><code>c2 = pd.Categorical(["a", "b"])</code></pre>
+<pre class="code-in"><code>c1</code></pre>
+<pre class="code-out"><code>['b', 'c']
+Categories (2, str): ['b', 'c']
+
+# "b" is coded to 0</code></pre>
+<pre class="code-in"><code>c1.codes</code></pre>
+<pre class="code-out"><code>array([0, 1], dtype=int8)</code></pre>
+<pre class="code-in"><code>c2</code></pre>
+<pre class="code-out"><code>['a', 'b']
+Categories (2, str): ['a', 'b']
+
+# "b" is coded to 1</code></pre>
+<pre class="code-in"><code>c2.codes</code></pre>
+<pre class="code-out"><code>array([0, 1], dtype=int8)</code></pre>
+<pre class="code-in"><code>c = union_categoricals([c1, c2])</code></pre>
+<pre class="code-in"><code>c</code></pre>
+<pre class="code-out"><code>['b', 'c', 'a', 'b']
+Categories (3, str): ['b', 'c', 'a']
+
+# "b" is coded to 0 throughout, same as c1, different from c2</code></pre>
+<pre class="code-in"><code>c.codes</code></pre>
+<pre class="code-out"><code>array([0, 1, 2, 0], dtype=int8)</code></pre>
+</div>
+
+</div>
+
+<h2>Getting data in/out</h2>
+
+<p>You can write data that contains <code>category</code> dtypes to a <code>HDFStore</code>.
+See <a href="#io-tools-text-csv-hdf5">here</a> for an example and caveats.</p>
+
+<p>It is also possible to write data to and reading data from <em>Stata</em> format files.
+See <a href="#io-tools-text-csv-hdf5">here</a> for an example and caveats.</p>
+
+<p>Writing to a CSV file will convert the data, effectively removing any information about the
+categorical (categories and ordering). So if you read back the CSV file you have to convert the
+relevant columns back to <code>category</code> and assign the right categories and categories ordering.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import io</code></pre>
+<pre class="code-in"><code>s = pd.Series(pd.Categorical(["a", "b", "b", "a", "a", "d"]))</code></pre>
+<pre class="code-out"><code># rename the categories</code></pre>
+<pre class="code-in"><code>s = s.cat.rename_categories(["very good", "good", "bad"])</code></pre>
+<pre class="code-out"><code># reorder the categories and add missing categories</code></pre>
+<pre class="code-in"><code>s = s.cat.set_categories(["very bad", "bad", "medium", "good", "very good"])</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame({"cats": s, "vals": [1, 2, 3, 4, 5, 6]})</code></pre>
+<pre class="code-in"><code>csv = io.StringIO()</code></pre>
+<pre class="code-in"><code>df.to_csv(csv)</code></pre>
+<pre class="code-in"><code>df2 = pd.read_csv(io.StringIO(csv.getvalue()))</code></pre>
+<pre class="code-in"><code>df2.dtypes</code></pre>
+<pre class="code-out"><code>Unnamed: 0    int64
+cats            str
+vals          int64
+dtype: object</code></pre>
+<pre class="code-in"><code>df2["cats"]</code></pre>
+<pre class="code-out"><code>0    very good
+1         good
+2         good
+3    very good
+4    very good
+5          bad
+Name: cats, dtype: str
+
+# Redo the category</code></pre>
+<pre class="code-in"><code>df2["cats"] = df2["cats"].astype("category")</code></pre>
+<pre class="code-in"><code>df2["cats"] = df2["cats"].cat.set_categories(
+    ["very bad", "bad", "medium", "good", "very good"]
+)</code></pre>
+<pre class="code-in"><code>df2.dtypes</code></pre>
+<pre class="code-out"><code>Unnamed: 0       int64
+cats          category
+vals             int64
+dtype: object</code></pre>
+<pre class="code-in"><code>df2["cats"]</code></pre>
+<pre class="code-out"><code>0    very good
+1         good
+2         good
+3    very good
+4    very good
+5          bad
+Name: cats, dtype: category
+Categories (5, str): ['very bad', 'bad', 'medium', 'good', 'very good']</code></pre>
+</div>
+
+<p>The same holds for writing to a SQL database with <code>to_sql</code>.</p>
+
+<h2>Missing data</h2>
+
+<p>pandas primarily uses the value <code>np.nan</code> to represent missing data. It is by
+default not included in computations. See the <a href="#working-with-missing-data">Missing Data section</a>.</p>
+
+<p>Missing values should <strong>not</strong> be included in the Categorical’s <code>categories</code>,
+only in the <code>values</code>.
+Instead, it is understood that NaN is different, and is always a possibility.
+When working with the Categorical’s <code>codes</code>, missing values will always have
+a code of <code>-1</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["a", "b", np.nan, "a"], dtype="category")</code></pre>
+<pre class="code-out"><code># only two categories</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0      a
+1      b
+2    NaN
+3      a
+dtype: category
+Categories (2, str): ['a', 'b']</code></pre>
+<pre class="code-in"><code>s.cat.codes</code></pre>
+<pre class="code-out"><code>0    0
+1    1
+2   -1
+3    0
+dtype: int8</code></pre>
+</div>
+
+<p>Methods for working with missing data, e.g. <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.isna.html#pandas.Series.isna" target="_blank" rel="noopener"><code>isna()</code></a>, <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.fillna.html#pandas.Series.fillna" target="_blank" rel="noopener"><code>fillna()</code></a>,
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.dropna.html#pandas.Series.dropna" target="_blank" rel="noopener"><code>dropna()</code></a>, all work normally:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["a", "b", np.nan], dtype="category")</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0      a
+1      b
+2    NaN
+dtype: category
+Categories (2, str): ['a', 'b']</code></pre>
+<pre class="code-in"><code>pd.isna(s)</code></pre>
+<pre class="code-out"><code>0    False
+1    False
+2     True
+dtype: bool</code></pre>
+<pre class="code-in"><code>s.fillna("a")</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    a
+dtype: category
+Categories (2, str): ['a', 'b']</code></pre>
+</div>
+
+<h2>Differences to R’s <code>factor</code></h2>
+
+<p>The following differences to R’s factor functions can be observed:</p>
+
+<ul>
+<li><p>R’s <code>levels</code> are named <code>categories</code>.</p>
+
+</li>
+<li><p>R’s <code>levels</code> are always of type string, while <code>categories</code> in pandas can be of any dtype.</p>
+
+</li>
+<li><p>It’s not possible to specify labels at creation time. Use <code>s.cat.rename_categories(new_labels)</code>
+afterwards.</p>
+
+</li>
+<li><p>In contrast to R’s <code>factor</code> function, using categorical data as the sole input to create a
+new categorical series will <em>not</em> remove unused categories but create a new categorical series
+which is equal to the passed in one!</p>
+
+</li>
+<li><p>R allows for missing values to be included in its <code>levels</code> (pandas’ <code>categories</code>). pandas
+does not allow <code>NaN</code> categories, but missing values can still be in the <code>values</code>.</p>
+
+</li>
+</ul>
+
+<h2>Gotchas</h2>
+
+<h3>Memory usage</h3>
+
+<p>The memory usage of a <code>Categorical</code> is proportional to the number of categories plus the length of the data. In contrast,
+an <code>object</code> dtype is a constant times the length of the data.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["foo", "bar"] * 1000)</code></pre>
+<pre class="code-out"><code># object dtype</code></pre>
+<pre class="code-in"><code>s.nbytes</code></pre>
+<pre class="code-out"><code>22000
+
+# category dtype</code></pre>
+<pre class="code-in"><code>s.astype("category").nbytes</code></pre>
+<pre class="code-out"><code>2023</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>If the number of categories approaches the length of the data, the <code>Categorical</code> will use nearly the same or
+more memory than an equivalent <code>object</code> dtype representation.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["foo%04d" % i for i in range(2000)])</code></pre>
+<pre class="code-out"><code># object dtype</code></pre>
+<pre class="code-in"><code>s.nbytes</code></pre>
+<pre class="code-out"><code>30000
+
+# category dtype</code></pre>
+<pre class="code-in"><code>s.astype("category").nbytes</code></pre>
+<pre class="code-out"><code>34250</code></pre>
+</div>
+
+</div>
+
+<h3><code>Categorical</code> is not a <code>numpy</code> array</h3>
+
+<p>Currently, categorical data and the underlying <code>Categorical</code> is implemented as a Python
+object and not as a low-level NumPy array dtype. This leads to some problems.</p>
+
+<p>NumPy itself doesn’t know about the new <code>dtype</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>try:
+    np.dtype("category")
+except TypeError as e:
+    print("TypeError:", str(e))</code></pre>
+<pre class="code-out"><code>TypeError: data type 'category' not understood</code></pre>
+<pre class="code-in"><code>dtype = pd.Categorical(["a"]).dtype</code></pre>
+<pre class="code-in"><code>try:
+    np.dtype(dtype)
+except TypeError as e:
+    print("TypeError:", str(e))</code></pre>
+<pre class="code-out"><code>TypeError: Cannot interpret 'CategoricalDtype(categories=['a'], ordered=False, categories_dtype=str)' as a data type</code></pre>
+</div>
+
+<p>Dtype comparisons work:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dtype == np.str_</code></pre>
+<pre class="code-out"><code>False</code></pre>
+<pre class="code-in"><code>np.str_ == dtype</code></pre>
+<pre class="code-out"><code>False</code></pre>
+</div>
+
+<p>To check if a Series contains Categorical data, use <code>hasattr(s, 'cat')</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>hasattr(pd.Series(["a"], dtype="category"), "cat")</code></pre>
+<pre class="code-out"><code>True</code></pre>
+<pre class="code-in"><code>hasattr(pd.Series(["a"]), "cat")</code></pre>
+<pre class="code-out"><code>False</code></pre>
+</div>
+
+<p>Using NumPy functions on a <code>Series</code> of type <code>category</code> should not work as <code>Categoricals</code>
+are not numeric data (even in the case that <code>.categories</code> is numeric).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(pd.Categorical([1, 2, 3, 4]))</code></pre>
+<pre class="code-in"><code>try:
+    np.sum(s)
+except TypeError as e:
+    print("TypeError:", str(e))</code></pre>
+<pre class="code-out"><code>TypeError: 'Categorical' with dtype category does not support operation 'sum'</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>If such a function works, please file a bug at <a href="https://github.com/pandas-dev/pandas" target="_blank" rel="noopener">pandas-dev/pandas</a>!</p>
+
+</div>
+
+<h3>dtype in apply</h3>
+
+<p>pandas currently does not preserve the dtype in apply functions: If you apply along rows you get
+a <code>Series</code> of <code>object</code> <code>dtype</code> (same as getting a row -&gt; getting one element will return a
+basic type) and applying along columns will also convert to object. <code>NaN</code> values are unaffected.
+You can use <code>fillna</code> to handle missing values before applying a function.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    {
+        "a": [1, 2, 3, 4],
+        "b": ["a", "b", "c", "d"],
+        "cats": pd.Categorical([1, 2, 3, 2]),
+    }
+)</code></pre>
+<pre class="code-in"><code>df.apply(lambda row: type(row["cats"]), axis=1)</code></pre>
+<pre class="code-out"><code>0    &lt;class 'int'&gt;
+1    &lt;class 'int'&gt;
+2    &lt;class 'int'&gt;
+3    &lt;class 'int'&gt;
+dtype: object</code></pre>
+<pre class="code-in"><code>df.apply(lambda col: col.dtype, axis=0)</code></pre>
+<pre class="code-out"><code>a          int64
+b            str
+cats    category
+dtype: object</code></pre>
+</div>
+
+<h3>Categorical index</h3>
+
+<p><code>CategoricalIndex</code> is a type of index that is useful for supporting
+indexing with duplicates. This is a container around a <code>Categorical</code>
+and allows efficient indexing and storage of an index with a large number of duplicated elements.
+See the <a href="#multiindex-advanced-indexing">advanced indexing docs</a> for a more detailed
+explanation.</p>
+
+<p>Setting the index will create a <code>CategoricalIndex</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>cats = pd.Categorical([1, 2, 3, 4], categories=[4, 2, 3, 1])</code></pre>
+<pre class="code-in"><code>strings = ["a", "b", "c", "d"]</code></pre>
+<pre class="code-in"><code>values = [4, 2, 3, 1]</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame({"strings": strings, "values": values}, index=cats)</code></pre>
+<pre class="code-in"><code>df.index</code></pre>
+<pre class="code-out"><code>CategoricalIndex([1, 2, 3, 4], categories=[4, 2, 3, 1], ordered=False, dtype='category')
+
+# This now sorts by the categories order</code></pre>
+<pre class="code-in"><code>df.sort_index()</code></pre>
+<pre class="code-out"><code>  strings  values
+4       d       1
+2       b       2
+3       c       3
+1       a       4</code></pre>
+</div>
+
+</section>

@@ -1,0 +1,290 @@
+<!-- ===== Scaling to large datasets ===== -->
+<section id="scaling-to-large-datasets" class="sekcia" hidden>
+
+<p>pandas provides data structures for in-memory analytics, which makes using pandas
+to analyze datasets that are larger than memory somewhat tricky. Even datasets
+that are a sizable fraction of memory become unwieldy, as some pandas operations need
+to make intermediate copies.</p>
+
+<p>This document provides a few recommendations for scaling your analysis to larger datasets.
+It’s a complement to <a href="#enhancing-performance">Enhancing performance</a>, which focuses on speeding up analysis
+for datasets that fit in memory.</p>
+
+<h2>Load less data</h2>
+
+<p>Suppose our raw dataset on disk has many columns.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd</code></pre>
+<pre class="code-in"><code>import numpy as np</code></pre>
+<pre class="code-in"><code>def make_timeseries(start="2000-01-01", end="2000-12-31", freq="1D", seed=None):
+    index = pd.date_range(start=start, end=end, freq=freq, name="timestamp")
+    n = len(index)
+    state = np.random.RandomState(seed)
+    columns = {
+        "name": state.choice(["Alice", "Bob", "Charlie"], size=n),
+        "id": state.poisson(1000, size=n),
+        "x": state.rand(n) * 2 - 1,
+        "y": state.rand(n) * 2 - 1,
+    }
+    df = pd.DataFrame(columns, index=index, columns=sorted(columns))
+    if df.index[-1] == end:
+        df = df.iloc[:-1]
+    return df</code></pre>
+<pre class="code-in"><code>timeseries = [
+    make_timeseries(freq="1min", seed=i).rename(columns=lambda x: f"{x}_{i}")
+    for i in range(10)
+]</code></pre>
+<pre class="code-in"><code>ts_wide = pd.concat(timeseries, axis=1)</code></pre>
+<pre class="code-in"><code>ts_wide.head()</code></pre>
+<pre class="code-out"><code>                     id_0 name_0       x_0  ...   name_9       x_9       y_9
+timestamp                                   ...
+2000-01-01 00:00:00   977  Alice -0.821225  ...  Charlie -0.957208 -0.757508
+2000-01-01 00:01:00  1018    Bob -0.219182  ...    Alice -0.414445 -0.100298
+2000-01-01 00:02:00   927  Alice  0.660908  ...  Charlie -0.325838  0.581859
+2000-01-01 00:03:00   997    Bob -0.852458  ...      Bob  0.992033 -0.686692
+2000-01-01 00:04:00   965    Bob  0.717283  ...  Charlie -0.924556 -0.184161
+
+[5 rows x 40 columns]</code></pre>
+<pre class="code-in"><code>ts_wide.to_parquet("timeseries_wide.parquet")</code></pre>
+</div>
+
+<p>To load the columns we want, we have two options.
+Option 1 loads in all the data and then filters to what we need.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>columns = ["id_0", "name_0", "x_0", "y_0"]</code></pre>
+<pre class="code-in"><code>pd.read_parquet("timeseries_wide.parquet")[columns]</code></pre>
+<pre class="code-out"><code>                     id_0 name_0       x_0       y_0
+timestamp
+2000-01-01 00:00:00   977  Alice -0.821225  0.906222
+2000-01-01 00:01:00  1018    Bob -0.219182  0.350855
+2000-01-01 00:02:00   927  Alice  0.660908 -0.798511
+2000-01-01 00:03:00   997    Bob -0.852458  0.735260
+2000-01-01 00:04:00   965    Bob  0.717283  0.393391
+...                   ...    ...       ...       ...
+2000-12-30 23:56:00  1037    Bob -0.814321  0.612836
+2000-12-30 23:57:00   980    Bob  0.232195 -0.618828
+2000-12-30 23:58:00   965  Alice -0.231131  0.026310
+2000-12-30 23:59:00   984  Alice  0.942819  0.853128
+2000-12-31 00:00:00  1003  Alice  0.201125 -0.136655
+
+[525601 rows x 4 columns]</code></pre>
+</div>
+
+<p>Option 2 only loads the columns we request.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.read_parquet("timeseries_wide.parquet", columns=columns)</code></pre>
+<pre class="code-out"><code>                     id_0 name_0       x_0       y_0
+timestamp
+2000-01-01 00:00:00   977  Alice -0.821225  0.906222
+2000-01-01 00:01:00  1018    Bob -0.219182  0.350855
+2000-01-01 00:02:00   927  Alice  0.660908 -0.798511
+2000-01-01 00:03:00   997    Bob -0.852458  0.735260
+2000-01-01 00:04:00   965    Bob  0.717283  0.393391
+...                   ...    ...       ...       ...
+2000-12-30 23:56:00  1037    Bob -0.814321  0.612836
+2000-12-30 23:57:00   980    Bob  0.232195 -0.618828
+2000-12-30 23:58:00   965  Alice -0.231131  0.026310
+2000-12-30 23:59:00   984  Alice  0.942819  0.853128
+2000-12-31 00:00:00  1003  Alice  0.201125 -0.136655
+
+[525601 rows x 4 columns]</code></pre>
+</div>
+
+<p>If we were to measure the memory usage of the two calls, we’d see that specifying
+<code>columns</code> uses about 1/10th the memory in this case.</p>
+
+<p>With <a href="https://pandas.pydata.org/docs/reference/api/pandas.read_csv.html#pandas.read_csv" target="_blank" rel="noopener"><code>pandas.read_csv()</code></a>, you can specify <code>usecols</code> to limit the columns
+read into memory. Not all file formats that can be read by pandas provide an option
+to read a subset of columns.</p>
+
+<h2>Use efficient datatypes</h2>
+
+<p>The default pandas data types are not the most memory efficient. This is
+especially true for text data columns with relatively few unique values (commonly
+referred to as “low-cardinality” data). By using more efficient data types, you
+can store larger datasets in memory.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ts = make_timeseries(freq="30s", seed=0)</code></pre>
+<pre class="code-in"><code>ts.to_parquet("timeseries.parquet")</code></pre>
+<pre class="code-in"><code>ts = pd.read_parquet("timeseries.parquet")</code></pre>
+<pre class="code-in"><code>ts</code></pre>
+<pre class="code-out"><code>                       id     name         x         y
+timestamp
+2000-01-01 00:00:00  1041    Alice  0.889987  0.281011
+2000-01-01 00:00:30   988      Bob -0.455299  0.488153
+2000-01-01 00:01:00  1018    Alice  0.096061  0.580473
+2000-01-01 00:01:30   992      Bob  0.142482  0.041665
+2000-01-01 00:02:00   960      Bob -0.036235  0.802159
+...                   ...      ...       ...       ...
+2000-12-30 23:58:00  1022    Alice  0.266191  0.875579
+2000-12-30 23:58:30   974    Alice -0.009826  0.413686
+2000-12-30 23:59:00  1028  Charlie  0.307108 -0.656789
+2000-12-30 23:59:30  1002    Alice  0.202602  0.541335
+2000-12-31 00:00:00   987    Alice  0.200832  0.615972
+
+[1051201 rows x 4 columns]</code></pre>
+</div>
+
+<p>Now, let’s inspect the data types and memory usage to see where we should focus our
+attention.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ts.dtypes</code></pre>
+<pre class="code-out"><code>id        int64
+name        str
+x       float64
+y       float64
+dtype: object</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>ts.memory_usage(deep=True)  # memory usage in bytes</code></pre>
+<pre class="code-out"><code>Index     8409608
+id        8409608
+name     13667585
+x         8409608
+y         8409608
+dtype: int64</code></pre>
+</div>
+
+<p>The <code>name</code> column is taking up much more memory than any other. It has just a
+few unique values, so it’s a good candidate for converting to a
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.html#pandas.Categorical" target="_blank" rel="noopener"><code>pandas.Categorical</code></a>. With a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.html#pandas.Categorical" target="_blank" rel="noopener"><code>pandas.Categorical</code></a>, we store each unique name once and use
+space-efficient integers to know which specific name is used in each row.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ts2 = ts.copy()</code></pre>
+<pre class="code-in"><code>ts2["name"] = ts2["name"].astype("category")</code></pre>
+<pre class="code-in"><code>ts2.memory_usage(deep=True)</code></pre>
+<pre class="code-out"><code>Index    8409608
+id       8409608
+name     1051241
+x        8409608
+y        8409608
+dtype: int64</code></pre>
+</div>
+
+<p>We can go a bit further and downcast the numeric columns to their smallest types
+using <a href="https://pandas.pydata.org/docs/reference/api/pandas.to_numeric.html#pandas.to_numeric" target="_blank" rel="noopener"><code>pandas.to_numeric()</code></a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ts2["id"] = pd.to_numeric(ts2["id"], downcast="unsigned")</code></pre>
+<pre class="code-in"><code>ts2[["x", "y"]] = ts2[["x", "y"]].apply(pd.to_numeric, downcast="float")</code></pre>
+<pre class="code-in"><code>ts2.dtypes</code></pre>
+<pre class="code-out"><code>id        uint16
+name    category
+x        float32
+y        float32
+dtype: object</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>ts2.memory_usage(deep=True)</code></pre>
+<pre class="code-out"><code>Index    8409608
+id       2102402
+name     1051241
+x        4204804
+y        4204804
+dtype: int64</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>reduction = ts2.memory_usage(deep=True).sum() / ts.memory_usage(deep=True).sum()</code></pre>
+<pre class="code-in"><code>print(f"{reduction:0.2f}")</code></pre>
+<pre class="code-out"><code>0.42</code></pre>
+</div>
+
+<p>In all, we’ve reduced the in-memory footprint of this dataset to 1/5 of its
+original size.</p>
+
+<p>See <a href="#categorical-data">Categorical data</a> for more on <a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.html#pandas.Categorical" target="_blank" rel="noopener"><code>pandas.Categorical</code></a> and <a href="#essential-basic-functionality">dtypes</a>
+for an overview of all of pandas’ dtypes.</p>
+
+<h2>Use chunking</h2>
+
+<p>Some workloads can be achieved with chunking by splitting a large problem into a bunch of small problems. For example,
+converting an individual CSV file into a Parquet file and repeating that for each file in a directory. As long as each chunk
+fits in memory, you can work with datasets that are much larger than memory.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Chunking works well when the operation you’re performing requires zero or minimal
+coordination between chunks. For more complicated workflows, you’re better off
+using other libraries.</p>
+
+</div>
+
+<p>Suppose we have an even larger “logical dataset” on disk that’s a directory of parquet
+files. Each file in the directory represents a different year of the entire dataset.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import glob</code></pre>
+<pre class="code-in"><code>import tempfile</code></pre>
+<pre class="code-in"><code>N = 12</code></pre>
+<pre class="code-in"><code>starts = [f"20{i:&gt;02d}-01-01" for i in range(N)]</code></pre>
+<pre class="code-in"><code>ends = [f"20{i:&gt;02d}-12-13" for i in range(N)]</code></pre>
+<pre class="code-in"><code>tmpdir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)</code></pre>
+<pre class="code-in"><code>for i, (start, end) in enumerate(zip(starts, ends)):
+    ts = make_timeseries(start=start, end=end, freq="1min", seed=i)
+    ts.to_parquet(f"{tmpdir.name}/ts-{i:0&gt;2d}.parquet")</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>tmpdir
+├── ts-00.parquet
+├── ts-01.parquet
+├── ts-02.parquet
+├── ts-03.parquet
+├── ts-04.parquet
+├── ts-05.parquet
+├── ts-06.parquet
+├── ts-07.parquet
+├── ts-08.parquet
+├── ts-09.parquet
+├── ts-10.parquet
+└── ts-11.parquet</code></pre>
+</div>
+
+<p>Now we’ll implement an out-of-core <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.value_counts.html#pandas.Series.value_counts" target="_blank" rel="noopener"><code>pandas.Series.value_counts()</code></a>. The peak memory usage of this
+workflow is the single largest chunk, plus a small series storing the unique value
+counts up to this point. As long as each individual file fits in memory, this will
+work for arbitrary-sized datasets.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>%%time
+files = glob.iglob(f"{tmpdir.name}/ts*.parquet")
+counts = pd.Series(dtype=int)
+for path in files:
+    df = pd.read_parquet(path)
+    counts = counts.add(df["name"].value_counts(), fill_value=0)
+counts.astype(int)</code></pre>
+<pre class="code-out"><code>CPU times: user 570 ms, sys: 20 ms, total: 590 ms
+Wall time: 364 ms</code></pre>
+<pre class="code-out"><code>name
+Alice      1994645
+Bob        1993692
+Charlie    1994875
+dtype: int64</code></pre>
+</div>
+
+<p>Some readers, like <a href="https://pandas.pydata.org/docs/reference/api/pandas.read_csv.html#pandas.read_csv" target="_blank" rel="noopener"><code>pandas.read_csv()</code></a>, offer parameters to control the
+<code>chunksize</code> when reading a single file.</p>
+
+<p>Manually chunking is an OK option for workflows that don’t
+require too sophisticated of operations. Some operations, like <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.groupby.html#pandas.DataFrame.groupby" target="_blank" rel="noopener"><code>pandas.DataFrame.groupby()</code></a>, are
+much harder to do chunkwise. In these cases, you may be better switching to a
+different library that implements these out-of-core algorithms for you.</p>
+
+<h2>Use Other Libraries</h2>
+
+<p>There are other libraries which provide similar APIs to pandas and work nicely with pandas DataFrame,
+and can give you the ability to scale your large dataset processing and analytics
+by parallel runtime, distributed memory, clustering, etc. You can find more information
+in <a href="https://pandas.pydata.org/community/ecosystem.html#out-of-core" target="_blank" rel="noopener">the ecosystem page</a>.</p>
+
+</section>

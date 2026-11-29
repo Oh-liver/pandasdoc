@@ -1,0 +1,871 @@
+<!-- ===== Cvičenie 7: Prediktívne metódy DM ===== -->
+<section id="cvicenie-7-prediktivne-metody-dm" class="sekcia" hidden>
+
+<p class="subory">Súbory na stiahnutie: <a href="cvicenia/cvicenie_7.ipynb" download><code>cvicenie_7.ipynb</code></a> (zadanie), <a href="cvicenia/cvicenie_7_riesenie.ipynb" download><code>cvicenie_7_riesenie.ipynb</code></a> (riešenie), <a href="cvicenia/Salary_Data.csv" download><code>Salary_Data.csv</code></a>, <a href="cvicenia/state.csv" download><code>state.csv</code></a>, <a href="cvicenia/CO2.csv" download><code>CO2.csv</code></a></p>
+
+<p>👉 <strong>Na tomto cvičení sa:</strong></p>
+<ul>
+<li>oboznámiš s základnými prediktívnymi metódami dolovania dát – regresiou a klasifikáciou.</li>
+<li>vytvoríš si jednoduché modely lineárnej a viacnásobnej regresie,</li>
+<li>regresné modely skúsiš vyhodnotiť pomocou zaujímavých metrík ako MAE, MSE či RMSE,</li>
+<li>použiješ základnej klasifikačnej metódy:
+<ul>
+<li>rozhodovacie stromy,</li>
+<li>naivný Bayesovský klasifikátor,</li>
+<li>k-najbližších susedov (k-NN),</li>
+</ul>
+</li>
+<li>získané výsledky interpretuješ pomocou grafov, kontingenčných tabuliek a metrík ako presnosť, úspešnosť, návratnosť a F1-skóre.</li>
+</ul>
+<hr />
+
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd 
+import numpy as np 
+import matplotlib.pyplot as plt</code></pre>
+</div>
+
+<h2>Lineárna regresia – úvod</h2>
+<p>Lineárna regresia je metóda, ktorá sa používa na hľadanie vzťahu medzi dvoma premennými.
+Predstav si, že chceme zistiť, ako <strong>počet rokov praxe</strong> ovplyvňuje <strong>výšku príjmu</strong>. Očakávame, že čím viac rokov človek pracuje, tým vyšší príjem môže mať – a práve tento vzťah sa dá opísať <strong>priamkou</strong>.</p>
+<p>👉 Jednoducho povedané:<br />
+Snažíme sa nájsť <strong>najlepšie padnúcu priamku</strong>, ktorá vyjadruje závislosť medzi rokmi praxe a výškou príjmu.</p>
+<h3>🎓 Príklad</h3>
+<p>Predstavte si, že sledujete skupinu študentov, ktorí začali brigádovať.</p>
+<ul>
+<li>Ten, kto má 1 rok praxe, zarobí približne 7 € denne.</li>
+<li>Ten, kto má 5 rokov praxe, už zarobí okolo 15 € denne.</li>
+<li>Ten, kto má 10 rokov praxe, možno 30 € denne.</li>
+</ul>
+<p>Ak si tieto body zakreslíme do grafu, uvidíme, že sa dajú priblížiť <strong>priamkou</strong>.<br />
+Táto priamka nám potom umožní <strong>odhadnúť príjem aj pre hodnoty, ktoré nemáme priamo v dátach</strong> (napr. pre 7 alebo 15 rokov praxe).</p>
+<hr />
+
+<h2>Praktická implementácia modelu Lineárnej regresie</h2>
+<p>V tejto časti si ukážeme <strong>praktickú implementáciu modelu Lineárnej regresie</strong> s cieľom upriamiť pozornosť na niekoľko základných <strong>MUST HAVE krokov</strong>, ktoré sa budú opakovať aj pri <strong>klasifikačných</strong> aj pri <strong>regresných modeloch</strong>.</p>
+<hr />
+<h2>🚀 Postup</h2>
+<p>Pôjdeme na to <strong>postupne</strong> a všetko si vysvetlíme na jednoduchej Lineárnej regresii. Budeme pracovať s verejne dostupným datasetom <strong><code>Salary_Data.csv</code></strong>, ktorý obsahuje dva atribúty:</p>
+<ul>
+<li><strong><code>YearsExperience</code></strong> – počet rokov skúseností</li>
+<li><strong><code>Salary</code></strong> – výška platu</li>
+</ul>
+<hr />
+<h2>MUST HAVE kroky</h2>
+<h3>1️⃣ Definovanie premenných X a y</h3>
+<p>Vždy si musíme na začiatku po načítanú datasetu definovať predikujúce atribúty a cieľový atribút:</p>
+<ul>
+<li><strong><code>X</code></strong> – predstavuje <strong>predikujúci atribút/atribúty</strong></li>
+<li><strong><code>y</code></strong> – predstavuje <strong>cieľový (predikovaný) atribút</strong></li>
+</ul>
+<h4>V našom prípade (lineárna regresia):</h4>
+<blockquote>
+<p>💬 V našej úlohe predikujeme <strong>plat (Salary)</strong> na základe <strong>rokov skúseností (YearsExperience)</strong>.</p>
+<div class="code-block"><pre class="code-snippet"><code>X = data[[&quot;YearsExperience&quot;]]
+y = data[&quot;Salary&quot;]</code></pre></div>
+</blockquote>
+<p>Keby si chcel pri iných modeloch ako napríklad <strong>Random Forest</strong> predikovať cieľový atribút pomocou všetkých ostatných atribútov, postup a základný princíp ostáva rovnaký a používa sa zápis, ktorým do premennej <strong><code>X</code></strong> uložíme <strong>všetky atribúty okrem cieľového</strong>. V kóde to potom môže vyzerať nasledovne:</p>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>X = data.drop(&quot;Cieľový atribút&quot;, axis=1)
+y = data[&quot;Cieľový atribút&quot;]</code></pre></div>
+</blockquote>
+
+<div class="code-block">
+<pre class="code-in"><code>#Praktická implementácia na ukážku 
+import pandas as pd
+
+salary = pd.read_csv(&quot;Salary_Data.csv&quot;)
+#salary.head()
+
+X = salary[[&quot;YearsExperience&quot;]]
+y = salary[&quot;Salary&quot;]</code></pre>
+</div>
+
+<h3>2️⃣ Rozdelenie dát na trénovaciu a testovaciu množinu</h3>
+<p>Druhým krokom je <strong>rozdeliť množinu dát</strong> na <strong>trénovaciu</strong> a <strong>testovaciu časť</strong>, aby sme mohli model natrénovať na trénovacích dátach a následne overiť, ako dobre sa náš model učí na nových dátach.</p>
+<h4>Praktická implementácia:</h4>
+<blockquote>
+<p>💬 Použijeme <strong>70 % dát na trénovanie</strong> a <strong>30 % na testovanie</strong>. Môžete však zvoliť aj iné pomery, napríklad 80:20.<br />
+Na rozdelenie používame príkaz <strong><code>train_test_split</code></strong> z knižnice <strong>scikit-learn</strong>.</p>
+<div class="code-block"><pre class="code-snippet"><code>from sklearn.model_selection import train_test_split
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)</code></pre></div>
+</blockquote>
+<h4>Poznámky:</h4>
+<ul>
+<li><strong><code>test_size=0.3</code></strong> → 30 % dát pôjde do testovacej množiny</li>
+<li><strong><code>random_state=1</code></strong> → zabezpečí, že rozdelenie dát bude vždy rovnaké (reprodukovateľné)</li>
+<li>Po rozdelení môžeme overiť rozmery dát:</li>
+</ul>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>X_train.shape, X_test.shape</code></pre></div>
+</blockquote>
+<p>Základný princíp ostáva rovnaký pre všetky modely:</p>
+<ul>
+<li><strong><code>X_train</code>, <code>y_train</code></strong> → dáta, na ktorých sa model učí</li>
+<li><strong><code>X_test</code>, <code>y_test</code></strong> → dáta, na ktorých sa model testuje</li>
+</ul>
+
+<div class="code-block">
+<pre class="code-in"><code># Praktická implementácia
+from sklearn.model_selection import train_test_split
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
+
+#kedze v datasete máme 30 záznamov tak 70 percent predstavuje 21 príkladov, tie sa použijú na trénovanie modelu
+#zvysných 9 príkladov, ktoré predstavujú 30 percent sa použijú na testovanie modelu
+X_train.shape, X_test.shape</code></pre>
+<pre class="code-out"><code>((21, 1), (9, 1))</code></pre>
+</div>
+
+<h3>3️⃣ Vytvorenie a natrénovanie modelu</h3>
+<p>Tretím krokom je <strong>vytvorenie modelu</strong>.<br />
+Každý model má svoj VLASTNÝ príkaz na inicializáciu.<br />
+V našom prípade použijeme model <strong>Lineárnej regresie</strong> z knižnice <code>sklearn.linear_model</code>.</p>
+<h4>Praktická implementácia:</h4>
+<blockquote>
+<p>💬 Vytvoríme objekt modelu a následne ho <strong>natrénujeme (fitujeme)</strong> na <strong>trénovacích dátach</strong> <code>X_train</code> a <code>y_train</code>.</p>
+<div class="code-block"><pre class="code-snippet"><code>from sklearn.linear_model import LinearRegression
+
+# vytvorenie modelu
+model = LinearRegression()
+
+# trénovanie (fitovanie) modelu na trénovacích dátach
+model.fit(X_train, y_train)</code></pre></div>
+</blockquote>
+<h4>Poznámka:</h4>
+<ul>
+<li><strong>Fitovanie = trénovanie modelu</strong> → model sa učí vzťah medzi predikujúcim/predikujúcimi atribútmi a cieľovým atribútom</li>
+<li><strong>Vždy používame na trénovanie modelu trénovacie dáta (<code>X_train</code>, <code>y_train</code>)</strong>, nikdy testovacie</li>
+</ul>
+
+<div class="code-block">
+<pre class="code-in"><code>#Praktická implementácia
+from sklearn.linear_model import LinearRegression
+
+model=LinearRegression()
+model.fit(X_train,y_train)</code></pre>
+<pre class="code-out"><code>LinearRegression()</code></pre>
+</div>
+
+<h3>4️⃣ Predikcia hodnôt pomocou vytvoreného modelu</h3>
+<p>Po natrénovaní môžeme model použiť na <strong>predikciu hodnôt pre nové dáta</strong>, napríklad <strong>testovaciu množinu</strong>.</p>
+<h4>Praktická implementácia:</h4>
+<blockquote>
+<p>💬 Použijeme trénovaný model na <strong>predikciu hodnôt pre testovaciu množinu</strong> <code>X_test</code>.</p>
+<div class="code-block"><pre class="code-snippet"><code># predikcia hodnôt
+y_pred = model.predict(X_test)</code></pre></div>
+</blockquote>
+<h4>Poznámka:</h4>
+<ul>
+<li>Predikciu <strong>vykonávame vždy na dátach, ktoré model ešte nevidel</strong> (testovacia množina)</li>
+<li>Hodnoty <code>y_pred</code> môžeme následne použiť na vyhodnotenie presnosti modelu, napríklad pomocou metrik <strong>R², MAE alebo MSE</strong></li>
+</ul>
+
+<div class="code-block">
+<pre class="code-in"><code>y_pred = model.predict(X_test)</code></pre>
+</div>
+
+<h3>5️⃣ Vizualizácia a vyhodnotenie modelu</h3>
+<p>Po predikcii hodnôt môžeme <strong>vizualizovať porovnanie skutočných a predikovaných hodnôt</strong> pomocou scatterplotu a zároveň model vyhodnotiť pomocou metrík ako <strong>R²</strong> či <strong>MAPE</strong>.</p>
+<h4>Praktická implementácia – scatterplot:</h4>
+<blockquote>
+<p>💬 Porovnanie predikovaných hodnôt s testovacími dátami.</p>
+<div class="code-block"><pre class="code-snippet"><code>import matplotlib.pyplot as plt
+
+plt.scatter(X_test, y_test, color=&#x27;green&#x27;, label=&#x27;Testing Data&#x27;)
+plt.plot(X_test, y_pred, color=&#x27;orange&#x27;, label=&#x27;Prediction Line&#x27;)
+plt.title(&#x27;Testing Data&#x27;)
+plt.xlabel(&#x27;YearsExperience&#x27;)
+plt.ylabel(&#x27;Salary&#x27;)
+plt.legend()
+plt.show()</code></pre></div>
+</blockquote>
+<h4>Praktická implementácia – vyhodnotenie pomocou metrík:</h4>
+<blockquote>
+<p>💬 Použijeme metriky <strong>R²</strong> a <strong>MAPE</strong>. Pre iné typy úloh môžeme využiť aj <strong>MSE</strong> alebo <strong>MAE</strong> prípadne všetky. Uvedomte si, že výber vhodných metrík na testovanie závisí od viacerých vecí ako napríklad modelu, typu úlohy, samotného cieľa.</p>
+<div class="code-block"><pre class="code-snippet"><code>from sklearn.metrics import r2_score, mean_absolute_percentage_error
+
+r2 = r2_score(y_test, y_pred)
+mape = mean_absolute_percentage_error(y_test, y_pred)
+
+print(f&quot;R²: {r2:.4f}&quot;)
+print(f&quot;MAPE: {mape:.4f}&quot;)</code></pre></div>
+</blockquote>
+
+<div class="code-block">
+<pre class="code-in"><code>import matplotlib.pyplot as plt
+
+plt.scatter(X_test, y_test, color=&#x27;green&#x27;, label=&#x27;Testing Data&#x27;)
+plt.plot(X_test, y_pred, color=&#x27;orange&#x27;, label=&#x27;Prediction Line&#x27;)
+plt.title(&#x27;Testing Data&#x27;)
+plt.xlabel(&#x27;YearsExperience&#x27;)
+plt.ylabel(&#x27;Salary&#x27;)
+plt.legend()
+plt.show()</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-7-prediktivne-metody-dm-1.png" alt="graf 1">
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>from sklearn.metrics import r2_score, mean_absolute_percentage_error
+
+r2 = r2_score(y_test, y_pred)
+mape = mean_absolute_percentage_error(y_test, y_pred)
+
+print(f&quot;R²: {r2:.4f}&quot;)
+print(f&quot;MAPE: {mape:.4f}&quot;)</code></pre>
+<pre class="code-out stream"><code>R²: 0.9249
+MAPE: 0.0605</code></pre>
+</div>
+
+<h2>Legenda hovorí, že tento postup musíš vedieť nie len na zápočte ale aj o POLNOCI v bare s drinkom v ruke!</h2>
+
+<hr />
+<h2>Viacnásobná regresia – úvod</h2>
+<p>Viacnásobná regresia je <strong>rozšírenie lineárnej regresie</strong>, kde sa snažíme predikovať závislú premennú na základe <strong>viacerých nezávislých premenných</strong> naraz.</p>
+<p>👉 Jednoducho povedané:<br />
+Hľadáme <strong>najlepšiu hyperrovinu</strong>, ktorá opisuje vzťah medzi viacerými vstupnými premennými a výstupnou premennou (cena).</p>
+<h3>🎓 Príklad</h3>
+<p>Predstav si, že ideš predikovať cenu nehnuteľnosti, ktorý závisí od viacerých faktorov ako napríklad:</p>
+<ul>
+<li>Rozloha</li>
+<li>Počet izieb</li>
+<li>Lokalita</li>
+<li>atď</li>
+</ul>
+<hr />
+
+<h3>Úloha 2: Viacnásobná regresia</h3>
+<ol>
+<li>
+<p>Načítaj dáta o jednotlivých štátoch v USA do dataframe <code>state</code>.<br />
+Dáta sú dostupné v súbore: <a href="https://peter.butka.website.tuke.sk/res/state.csv" target="_blank" rel="noopener">state.csv</a> alebo si ich môžeš stiahnút z Moodlu.
+Prezri si ich, skontroluj chýbajúce hodnoty a oboznám sa so štruktúrou datasetu.</p>
+</li>
+<li>
+<p>Definuj si predikujúce atribúty <code>Illiteracy</code> a <code>Life_Exp</code> a cieľový atribút <code>Murder</code>, ulož ich do premenných X a y.
+Následne rozdeľ dáta na trénovaciu a testovaciu množinu v pomere 70 : 30.</p>
+</li>
+<li>
+<p>Vytvor model viacnásobnej lineárnej regresie <code>model2</code> a natrénuj ho na trénovacích dátach.</p>
+</li>
+<li>
+<p>Použi model na predikovanie hodnôt <code>Murder</code> na testovacej množine (<code>X_test</code>) a predikované hodnoty ulož do premennej <code>y_pred</code>.</p>
+</li>
+<li>
+<p>Porovnaj skutočné a predikované hodnoty pomocou vizualizácie (napr. scatterplotu).</p>
+</li>
+<li>
+<p>Vyhodnoť presnosť modelu pomocou metrík:</p>
+<ul>
+<li>MAE – Mean Absolute Error</li>
+<li>MSE – Mean Squared Error</li>
+<li>RMSE – Root Mean Squared Error</li>
+</ul>
+</li>
+</ol>
+<blockquote>
+<p>💡 Viacnásobná regresia umožňuje zahrnúť viac predikujúcich premenných, čím model lepšie zachytí závislosť cieľovej premennej.</p>
+</blockquote>
+<hr />
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, mean_squared_error
+
+# 1. Načítanie a prehľad dát (prvý stĺpec = názov štátu)
+state = pd.read_csv(&quot;state.csv&quot;, index_col=0)
+state.columns = state.columns.str.replace(&quot;.&quot;, &quot;_&quot;, regex=False)  # Life.Exp -&gt; Life_Exp
+print(state.shape)
+print(&quot;Chýbajúce hodnoty:&quot;, state.isna().sum().sum())
+state.head()</code></pre>
+<pre class="code-out stream"><code>(50, 8)
+Chýbajúce hodnoty: 0</code></pre>
+<pre class="code-out"><code>            Population  Income  Illiteracy  Life_Exp  Murder  HS_Grad  Frost    Area
+Alabama           3615    3624         2.1     69.05    15.1     41.3     20   50708
+Alaska             365    6315         1.5     69.31    11.3     66.7    152  566432
+Arizona           2212    4530         1.8     70.55     7.8     58.1     15  113417
+Arkansas          2110    3378         1.9     70.66    10.1     39.9     65   51945
+California       21198    5114         1.1     71.71    10.3     62.6     20  156361</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 2. Predikujúce a cieľový atribút, rozdelenie 70 : 30
+X = state[[&quot;Illiteracy&quot;, &quot;Life_Exp&quot;]]
+y = state[&quot;Murder&quot;]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
+
+# 3. Model viacnásobnej regresie
+model2 = LinearRegression()
+model2.fit(X_train, y_train)
+print(&quot;Koeficienty:&quot;, dict(zip(X.columns, model2.coef_.round(3))))
+print(&quot;Intercept:&quot;, round(model2.intercept_, 3))
+
+# 4. Predikcia
+y_pred = model2.predict(X_test)
+pd.DataFrame({&quot;Skutočnosť&quot;: y_test, &quot;Predikcia&quot;: y_pred.round(2)})</code></pre>
+<pre class="code-out stream"><code>Koeficienty: {&#x27;Illiteracy&#x27;: 2.962, &#x27;Life_Exp&#x27;: -1.253}
+Intercept: 92.797</code></pre>
+<pre class="code-out"><code>                Skutočnosť  Predikcia
+Nevada                11.5       7.78
+Oklahoma               6.4       6.57
+South Dakota           1.7       3.96
+Rhode Island           2.4       6.56
+Arizona                7.8       9.73
+Arkansas              10.1       9.89
+Wisconsin              3.0       4.05
+New Jersey             5.2       7.18
+Washington             4.3       4.71
+New York              10.9       8.54
+North Carolina        11.1      11.41
+South Carolina        11.6      14.45
+Michigan              11.1       6.96
+Oregon                 4.2       4.20
+Maryland               8.5       7.48</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 5. Porovnanie skutočných a predikovaných hodnôt
+plt.scatter(y_test, y_pred, color=&quot;green&quot;, label=&quot;Testovacie dáta&quot;)
+hranice = [y_test.min(), y_test.max()]
+plt.plot(hranice, hranice, &quot;--&quot;, color=&quot;orange&quot;, label=&quot;Ideálna predikcia&quot;)
+plt.xlabel(&quot;Skutočná hodnota Murder&quot;)
+plt.ylabel(&quot;Predikovaná hodnota Murder&quot;)
+plt.title(&quot;Viacnásobná regresia – skutočnosť vs. predikcia&quot;)
+plt.legend()
+plt.show()
+
+# 6. Metriky
+mae = mean_absolute_error(y_test, y_pred)
+mse = mean_squared_error(y_test, y_pred)
+rmse = np.sqrt(mse)
+print(f&quot;MAE:  {mae:.4f}&quot;)
+print(f&quot;MSE:  {mse:.4f}&quot;)
+print(f&quot;RMSE: {rmse:.4f}&quot;)</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-7-prediktivne-metody-dm-2.png" alt="graf 2">
+<pre class="code-out stream"><code>MAE:  1.7711
+MSE:  5.1432
+RMSE: 2.2679</code></pre>
+</div>
+
+<h2>Rozhodovací strom – úvod</h2>
+<p>Rozhodovací strom je <strong>metóda strojového učenia</strong> používaná na klasifikáciu alebo regresiu.  Predstav si ho ako sériu <strong>rozhodnutí &quot;áno/nie&quot;</strong>, ktoré postupne vedú k predikcii cieľovej premennej.</p>
+<p>👉 Jednoducho povedané:<br />
+Rozhodovací strom vytvára <strong>hierarchickú štruktúru</strong>, ktorá umožňuje predikovať kategóriu alebo hodnotu pre nové dáta.</p>
+<h3>🎓 Príklad</h3>
+<p>Predstav si, že pracuješ v banke a chceš predikovať, či nový klient predstavuje <strong>vysoké alebo nízke riziko úveru</strong>:</p>
+<ul>
+<li>Ak má klient vysoký príjem a stabilnú históriu splácania, patrí do kategórie <strong>&quot;nízke riziko&quot;</strong>.</li>
+<li>Ak má nízky príjem a nespláca pravidelne, patrí do kategórie <strong>&quot;vysoké riziko&quot;</strong>.</li>
+<li>Ak má priemerný príjem, ale vysoký dlh, môže patriť do kategórie <strong>&quot;stredné riziko&quot;</strong>.</li>
+</ul>
+<p>Rozhodovací strom analyzuje rôzne atribúty klienta (napr. príjem, aktuálne dlhy, počet omeškaných platieb) a rozhoduje, do ktorej kategórie klient patrí.<br />
+Takto môže banka <strong>predikovať riziko nového klienta</strong> a prijať adekvátne opatrenia pri schvaľovaní úveru.</p>
+<hr />
+
+<h2>Čo je to Confusion Matrix?</h2>
+<p><strong>Confusion Matrix</strong> je jednoduchý spôsob, ako zistiť, <strong>ako dobre klasifikačný model predpovedá jednotlivé triedy</strong>.<br />
+Porovnáva <strong>skutočné hodnoty (y_test)</strong> so <strong>skutočne predikovanými hodnotami (y_pred)</strong>.</p>
+<hr />
+<h3>📊 Štruktúra confusion matrix:</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Predikované: 0</th>
+<th>Predikované: 1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Skutočné: 0</strong></td>
+<td>✅ True Negative (TN)</td>
+<td>❌ False Positive (FP)</td>
+</tr>
+<tr>
+<td><strong>Skutočné: 1</strong></td>
+<td>❌ False Negative (FN)</td>
+<td>✅ True Positive (TP)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h3>💬 Ako to čítať?</h3>
+<ul>
+<li><strong>True Positive (TP):</strong> príklad patrí do triedy 1 a model mu predikoval, že patrí do triedy 1</li>
+<li><strong>True Negative (TN):</strong> príklad patrí do triedy 0 a model mu predikoval, že patrí do triedy 0</li>
+<li><strong>False Positive (FP):</strong> príklad patrí do triedy 0 a model mu predikoval, že patrí do triedy 1</li>
+<li><strong>False Negative (FN):</strong> príklad patrí do triedy 1 a model mu predikoval, že patrí do triedy 0</li>
+</ul>
+<hr />
+<h3>🐍 Príklad v Pythone:</h3>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>from sklearn.metrics import confusion_matrix
+import numpy as np
+
+# Skutočné a predikované hodnoty
+y_test = np.array([0, 1, 0, 1, 0, 1, 1])
+y_pred = np.array([0, 0, 0, 1, 1, 1, 0])
+
+# Výpočet confusion matrix
+cm = confusion_matrix(y_test, y_pred)
+print(cm)</code></pre></div>
+<p>Výstup:</p>
+<div class="code-block"><pre class="code-snippet"><code>[[2 1]
+ [1 3]]</code></pre></div>
+</blockquote>
+<hr />
+<h3>🔍 Interpretácia výsledku:</h3>
+<p>Z matice</p>
+<ul>
+<li><strong>TN = 2</strong> (2 nuly správne predikované ako 0)</li>
+<li><strong>FP = 1</strong> (1 nula zle predikovaná ako 1)</li>
+<li><strong>FN = 1</strong> (1 jednotka zle predikovaná ako 0)</li>
+<li><strong>TP = 3</strong> (3 jednotky správne predikované ako 1)</li>
+</ul>
+<hr />
+<p>💡 <strong>Zhrnutie:</strong><br />
+Confusion matrix ti ukazuje, <strong>koľko predikcií bolo správnych a koľko chybných</strong>.<br />
+Je to základ pre výpočet metrík ako <strong>accuracy</strong>, <strong>precision</strong>, <strong>recall</strong> a <strong>F1-score</strong>.</p>
+
+<h2>🧾 Čo je to Classification Report?</h2>
+<p><strong>Classification Report</strong> je súhrnná tabuľka metrík, ktorá z Confusion Matrix automaticky vypočíta najdôležitejšie hodnoty pre každú triedu:</p>
+<ul>
+<li><strong>Precision (Presnosť)</strong> – koľko z predikcií danej triedy bolo správnych → TP / (TP + FP)</li>
+<li><strong>Recall (Návratnosť / Sensitivity)</strong> – koľko skutočných prípadov model správne identifikoval → TP / (TP + FN)</li>
+<li><strong>F1-score</strong> – harmonický priemer precision a recall → 2 * (Precision * Recall) / (Precision + Recall)</li>
+<li><strong>Support</strong> – počet skutočných vzoriek danej triedy v testovacej množine</li>
+</ul>
+<hr />
+<h3>🐍 Príklad v Pythone</h3>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>from sklearn.metrics import classification_report
+import numpy as np
+
+y_test = np.array([0, 1, 0, 1, 0, 1, 1])
+y_pred = np.array([0, 0, 0, 1, 1, 1, 0])
+
+report = classification_report(y_test, y_pred)
+print(report)</code></pre></div>
+</blockquote>
+<p>Tento príklad si skopírujte, a skúšajte si meniť hodnoty y_test a y_pred. Pozorujte, ako tieto zmeny vplývajú na precision, recall, f1-score. Ako to vplýva na marco avg. Support máte v tomto príklade 3 a 4 lebo v y_test máme tri 0 a štyri 1.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>
+from sklearn.metrics import classification_report
+import numpy as np
+
+y_test = np.array([0, 1, 0, 1, 0, 1, 1])
+y_pred = np.array([0, 1, 0, 0, 1, 1, 1])
+
+report = classification_report(y_test, y_pred)
+print(report)</code></pre>
+<pre class="code-out stream"><code>              precision    recall  f1-score   support
+
+           0       0.67      0.67      0.67         3
+           1       0.75      0.75      0.75         4
+
+    accuracy                           0.71         7
+   macro avg       0.71      0.71      0.71         7
+weighted avg       0.71      0.71      0.71         7</code></pre>
+</div>
+
+<hr />
+<h3>Úloha 3: Rozhodovací strom 🌳</h3>
+<p><strong>Úlohy:</strong></p>
+<ol>
+<li>
+<p>Načítaj <strong>dáta CO2</strong> (alebo údaje klientov banky) do dataframe s názvom <code>CO2</code>.</p>
+<ul>
+<li>Dáta sú dostupné v csv súbore: <a href="https://peter.butka.website.tuke.sk/res/CO2.csv" target="_blank" rel="noopener">CO2.csv</a> alebo na Moodly.</li>
+<li>Odstráň stĺpce <code>Plant</code> a prípadne aj <code>Unnamed: 0</code>, ak sa v datasete nachádzajú.</li>
+</ul>
+</li>
+<li>
+<p>Definuj <strong>vstupné a cieľové atribúty</strong>:</p>
+<ul>
+<li><code>X</code> = všetky atribúty okrem <code>Treatment</code></li>
+<li><code>y</code> = atribút <code>Treatment</code></li>
+</ul>
+</li>
+<li>
+<p>Zakóduj <strong>kategorické atribúty</strong> v <code>X</code> pomocou <strong>one-hot encodingu</strong>, aby model vedel pracovať aj s kategorickými premennými.</p>
+</li>
+<li>
+<p>Rozdeľ dáta na <strong>trénovaciu</strong> a <strong>testovaciu množinu</strong> v pomere <strong>70:30</strong> pomocou <code>train_test_split</code>.</p>
+<ul>
+<li><code>X_train</code>, <code>X_test</code>, <code>y_train</code>, <code>y_test</code></li>
+</ul>
+</li>
+<li>
+<p>Vytvor <strong>model rozhodovacieho stromu</strong> s názvom <code>co2_tree</code>, ktorý bude predikovať hodnotu atribútu <code>Treatment</code> na základe všetkých ostatných atribútov.</p>
+<ul>
+<li>Nezabudni model <strong>natrénovať</strong> pomocou trénovacích dát.</li>
+</ul>
+</li>
+<li>
+<p>Vizualizuj strom:</p>
+<ul>
+<li>zobraz <strong>slovnú podobu</strong> rozhodovacieho stromu,</li>
+<li>a následne aj <strong>grafickú podobu</strong> pomocou vhodnej knižnice.</li>
+</ul>
+</li>
+<li>
+<p>Po natrénovaní modelu vykonaj <strong>predikciu na testovacích dátach</strong> a ulož výsledky do premennej <code>y_pred_tree</code>.</p>
+</li>
+<li>
+<p>Vyhodnoť výkon modelu:</p>
+<ul>
+<li>vytvor <strong>confusion matrix</strong> (kontingenčnú tabuľku),</li>
+<li>vypočítaj precision, recall, f1-score pomocou <strong>classification_report</strong>.</li>
+</ul>
+</li>
+</ol>
+<blockquote>
+<p>💡 <strong>Tip:</strong><br />
+Metriky z <strong>confusion matrix</strong> ti ukážu, ako dobre model klasifikuje jednotlivé triedy a kde robí chyby.<br />
+Na komplexné vyhodnotenie môžeš použiť <code>classification_report</code> z knižnice <strong>scikit-learn</strong>.</p>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>from sklearn.tree import DecisionTreeClassifier, export_text, plot_tree
+
+# 1. Načítanie dát a odstránenie nepotrebných stĺpcov
+CO2 = pd.read_csv(&quot;CO2.csv&quot;)
+CO2 = CO2.drop(columns=[&quot;Plant&quot;, &quot;Unnamed: 0&quot;], errors=&quot;ignore&quot;)
+print(CO2.head())
+
+# 2. Vstupné a cieľový atribút
+X = CO2.drop(columns=&quot;Treatment&quot;)
+y = CO2[&quot;Treatment&quot;]
+
+# 3. One-hot encoding kategorického atribútu Type
+X = pd.get_dummies(X, columns=[&quot;Type&quot;])
+
+# 4. Rozdelenie 70 : 30
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
+
+# 5. Model rozhodovacieho stromu
+co2_tree = DecisionTreeClassifier(random_state=1)
+co2_tree.fit(X_train, y_train)
+
+# 6a. Slovná podoba stromu
+print(export_text(co2_tree, feature_names=list(X.columns)))</code></pre>
+<pre class="code-out stream"><code>     Type   Treatment  conc  uptake
+0  Quebec  nonchilled    95    16.0
+1  Quebec  nonchilled   175    30.4
+2  Quebec  nonchilled   250    34.8
+3  Quebec  nonchilled   350    37.2
+4  Quebec  nonchilled   500    35.3
+|--- uptake &lt;= 19.15
+|   |--- conc &lt;= 135.00
+|   |   |--- uptake &lt;= 10.55
+|   |   |   |--- class: chilled
+|   |   |--- uptake &gt;  10.55
+|   |   |   |--- uptake &lt;= 13.90
+|   |   |   |   |--- class: nonchilled
+|   |   |   |--- uptake &gt;  13.90
+|   |   |   |   |--- uptake &lt;= 15.10
+|   |   |   |   |   |--- class: chilled
+|   |   |   |   |--- uptake &gt;  15.10
+|   |   |   |   |   |--- class: nonchilled
+|   |--- conc &gt;  135.00
+|   |   |--- class: chilled
+|--- uptake &gt;  19.15
+|   |--- Type_Mississippi &lt;= 0.50
+|   |   |--- uptake &lt;= 39.05
+|   |   |   |--- uptake &lt;= 37.65
+|   |   |   |   |--- uptake &lt;= 36.25
+|   |   |   |   |   |--- conc &lt;= 212.50
+|   |   |   |   |   |   |--- uptake &lt;= 25.70
+|   |   |   |   |   |   |   |--- class: chilled
+|   |   |   |   |   |   |--- uptake &gt;  25.70
+|   |   |   |   |   |   |   |--- uptake &lt;= 28.85
+|   |   |   |   |   |   |   |   |--- class: chilled
+|   |   |   |   |   |   |   |--- uptake &gt;  28.85
+|   |   |   |   |   |   |   |   |--- class: nonchilled
+|   |   |   |   |   |--- conc &gt;  212.50
+|   |   |   |   |   |   |--- uptake &lt;= 35.15
+|   |   |   |   |   |   |   |--- class: chilled
+|   |   |   |   |   |   |--- uptake &gt;  35.15
+|   |   |   |   |   |   |   |--- conc &lt;= 587.50
+|   |   |   |   |   |   |   |   |--- class: nonchilled
+|   |   |   |   |   |   |   |--- conc &gt;  587.50
+|   |   |   |   |   |   |   |   |--- class: chilled
+|   |   |   |   |--- uptake &gt;  36.25
+|   |   |   |   |   |--- class: nonchilled
+|   |   |   |--- uptake &gt;  37.65
+|   |   |   |   |--- class: chilled
+|   |   |--- uptake &gt;  39.05
+|   |   |   |--- conc &lt;= 837.50
+|   |   |   |   |--- class: nonchilled
+|   |   |   |--- conc &gt;  837.50
+|   |   |   |   |--- uptake &lt;= 42.85
+|   |   |   |   |   |--- uptake &lt;= 40.55
+|   |   |   |   |   |   |--- class: nonchilled
+|   |   |   |   |   |--- uptake &gt;  40.55
+|   |   |   |   |   |   |--- class: chilled
+|   |   |   |   |--- uptake &gt;  42.85
+|   |   |   |   |   |--- class: nonchilled
+|   |--- Type_Mississippi &gt;  0.50
+|   |   |--- uptake &lt;= 21.95
+|   |   |   |--- uptake &lt;= 20.65
+|   |   |   |   |--- class: nonchilled
+|   |   |   |--- uptake &gt;  20.65
+|   |   |   |   |--- class: chilled
+|   |   |--- uptake &gt;  21.95
+|   |   |   |--- class: nonchilled</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 6b. Grafická podoba stromu
+plt.figure(figsize=(18, 9))
+plot_tree(co2_tree, feature_names=X.columns, class_names=co2_tree.classes_,
+          filled=True, rounded=True, fontsize=8)
+plt.show()</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-7-prediktivne-metody-dm-3.png" alt="graf 3">
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>from sklearn.metrics import classification_report
+
+# 7. Predikcia na testovacích dátach
+y_pred_tree = co2_tree.predict(X_test)
+
+# 8. Confusion matrix a classification report
+print(pd.crosstab(y_test, y_pred_tree, rownames=[&quot;Skutočnosť&quot;], colnames=[&quot;Predikcia&quot;]))
+print()
+print(classification_report(y_test, y_pred_tree))</code></pre>
+<pre class="code-out stream"><code>Predikcia   chilled  nonchilled
+Skutočnosť                     
+chilled           9           7
+nonchilled        1           9
+
+              precision    recall  f1-score   support
+
+     chilled       0.90      0.56      0.69        16
+  nonchilled       0.56      0.90      0.69        10
+
+    accuracy                           0.69        26
+   macro avg       0.73      0.73      0.69        26
+weighted avg       0.77      0.69      0.69        26</code></pre>
+</div>
+
+<h2>4️⃣ Naivný Bayesovský klasifikátor – úvod</h2>
+<p>Naivný Bayesovský klasifikátor je <strong>pravdepodobnostná klasifikačná metóda</strong>, ktorá využíva <strong>Bayesovú vetu</strong> a predpoklad <strong>nezávislosti atribútov</strong>.<br />
+Je vhodný najmä pre rýchlu klasifikáciu s viacerými vstupnými premennými.</p>
+<p>👉 Jednoducho povedané:<br />
+Model odhaduje pravdepodobnosť, že nový záznam patrí do konkrétnej triedy, na základe <strong>pravdepodobnosti hodnôt jednotlivých atribútov</strong>. Príklad je vo výsledku zaradený do triedy s najvyššou pravdepodobnosťou.</p>
+<hr />
+
+<h3>Úloha 4: Naivný Bayesovský klasifikátor</h3>
+<p><strong>Úlohy:</strong></p>
+<ol>
+<li>
+<p>Použi rovnaké rozdelenie dát na <strong>trénovaciu</strong> a <strong>testovaciu množinu</strong> (<code>test_data</code>) ako pri rozhodovacom strome. Budeme pracovať s rovnakým datasetom ako pri Rozhodovacom strome.</p>
+</li>
+<li>
+<p>Vytvor <strong>Naivný Bayesovský klasifikátor</strong> pre cieľový atribút <code>Treatment</code>.</p>
+<ul>
+<li>Použi <strong>len stĺpce <code>conc</code> a <code>uptake</code></strong> ako vstupné atribúty.</li>
+</ul>
+</li>
+<li>
+<p>Predikuj hodnoty pre testovaciu množinu a porovnaj ich s reálnymi hodnotami pomocou <strong>kontingenčnej tabuľky (confusion matrix)</strong>.</p>
+</li>
+<li>
+<p>Vypíš klasifikačný report.</p>
+</li>
+<li>
+<p><strong>Druhá časť úlohy:</strong> opäť klasifikuj cieľový atribút <code>Type</code>, no tentokrát sa zamyslíš nad diskretizíciou vstupných atribútov.</p>
+<ul>
+<li>Použi <strong>tiež stĺpce <code>conc</code> a <code>uptake</code></strong>, ale najprv navrhni <strong>diskretizáciu vstupných atribútov</strong>. Diskretizuj aspoň jeden zo vstupných atribútov. Pre pripomenutie, na predošlom cviku sme spomínali ekvidištančnú, ekvifrekvenčnú diskretizáciu a potom diskretizáciu s pevne danými hranicamiú/intervalmi. Skús sa zamyslieť, aký typ by možno mal zmysel v tomto príklade a aký by bol jeho impact na výsledok a presnosť modelu.</li>
+<li>Vypíš výsledky na testovacej množine rovnako ako predtým (kontingenčná tabuľka a Classification Report) a porovnaj s predošlým modelom.</li>
+</ul>
+</li>
+</ol>
+<blockquote>
+<p>💡 <strong>Tipy:</strong></p>
+<ul>
+<li>Diskretizácia vstupných premenných pomáha Naivnému Bayesovi pri numerických atribútoch.</li>
+<li>Vždy sa uisti, že testovacia množina nie je použitá na trénovanie modelu.</li>
+<li>Hodnoty metrík ti pomôžu vyhodnotiť, ako dobre model zvláda predikciu pre každú triedu.</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>from sklearn.naive_bayes import GaussianNB
+
+# 1. Rovnaké rozdelenie ako pri strome – použijeme indexy riadkov z X_train / X_test
+train_idx, test_idx = X_train.index, X_test.index
+vstupy = [&quot;conc&quot;, &quot;uptake&quot;]
+
+# 2. Naivný Bayes pre Treatment (len conc a uptake)
+nb = GaussianNB()
+nb.fit(CO2.loc[train_idx, vstupy], CO2.loc[train_idx, &quot;Treatment&quot;])
+
+# 3. Predikcia a kontingenčná tabuľka
+y_true_nb = CO2.loc[test_idx, &quot;Treatment&quot;]
+y_pred_nb = nb.predict(CO2.loc[test_idx, vstupy])
+print(pd.crosstab(y_true_nb, y_pred_nb, rownames=[&quot;Skutočnosť&quot;], colnames=[&quot;Predikcia&quot;]))
+print()
+
+# 4. Klasifikačný report
+print(classification_report(y_true_nb, y_pred_nb))</code></pre>
+<pre class="code-out stream"><code>Predikcia   chilled  nonchilled
+Skutočnosť                     
+chilled           8           8
+nonchilled        2           8
+
+              precision    recall  f1-score   support
+
+     chilled       0.80      0.50      0.62        16
+  nonchilled       0.50      0.80      0.62        10
+
+    accuracy                           0.62        26
+   macro avg       0.65      0.65      0.62        26
+weighted avg       0.68      0.62      0.62        26</code></pre>
+</div>
+
+<div class="riesenie-text">
+<p><strong>Druhá časť – diskretizácia vstupov.</strong></p>
+<ul>
+<li><code>conc</code> nadobúda len 7 pevných hodnôt (95, 175, 250, 350, 500, 675, 1000). Je teda už diskrétny a každú hodnotu berieme ako samostatnú kategóriu.</li>
+<li><code>uptake</code> je spojitý. Použijeme <strong>ekvifrekvenčnú diskretizáciu</strong> do 4 intervalov, aby mal každý interval dosť trénovacích príkladov (dát je len 84). Pri ekvidištančnej by krajné intervaly mali veľmi málo záznamov.</li>
+<li>Hranice intervalov počítame <strong>len z trénovacích dát</strong> a krajné intervaly rozšírime do ±∞, aby sa do nich zmestili aj hodnoty z testovacej množiny.</li>
+<li>Na diskrétne atribúty použijeme <code>CategoricalNB</code>, ktorý pracuje s početnosťami kategórií namiesto normálneho rozdelenia.</li>
+</ul>
+<p>Cieľový atribút je podľa zadania <code>Type</code>. Na porovnanie s predošlým modelom vyhodnotíme oba ciele (<code>Treatment</code> aj <code>Type</code>) s pôvodnými spojitými aj s diskretizovanými vstupmi.</p>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>from sklearn.naive_bayes import CategoricalNB
+from sklearn.metrics import accuracy_score
+
+# hranice ekvifrekvenčných intervalov pre uptake – len z trénovacích dát
+_, hranice_uptake = pd.qcut(CO2.loc[train_idx, &quot;uptake&quot;], q=4, retbins=True)
+hranice_uptake[0], hranice_uptake[-1] = -np.inf, np.inf
+print(&quot;Hranice intervalov uptake:&quot;, hranice_uptake.round(2))
+
+diskretne = pd.DataFrame({
+    &quot;conc&quot;: CO2[&quot;conc&quot;].astype(&quot;category&quot;).cat.codes,                           # 7 kategórií
+    &quot;uptake&quot;: pd.cut(CO2[&quot;uptake&quot;], bins=hranice_uptake, labels=False),       # 4 intervaly
+}, index=CO2.index)
+
+def vyhodnot(model, vstupy_df, ciel):
+    model.fit(vstupy_df.loc[train_idx], CO2.loc[train_idx, ciel])
+    return CO2.loc[test_idx, ciel], model.predict(vstupy_df.loc[test_idx])
+
+# Type s diskretizovanými vstupmi
+y_true_type, y_pred_type = vyhodnot(CategoricalNB(), diskretne, &quot;Type&quot;)
+print(&quot;\nCieľ Type, diskretizované vstupy:&quot;)
+print(pd.crosstab(y_true_type, y_pred_type, rownames=[&quot;Skutočnosť&quot;], colnames=[&quot;Predikcia&quot;]))
+print()
+print(classification_report(y_true_type, y_pred_type))</code></pre>
+<pre class="code-out stream"><code>Hranice intervalov uptake: [ -inf 16.05 29.25 37.18   inf]
+
+Cieľ Type, diskretizované vstupy:
+Predikcia    Mississippi  Quebec
+Skutočnosť                      
+Mississippi           12       3
+Quebec                 3       8
+
+              precision    recall  f1-score   support
+
+ Mississippi       0.80      0.80      0.80        15
+      Quebec       0.73      0.73      0.73        11
+
+    accuracy                           0.77        26
+   macro avg       0.76      0.76      0.76        26
+weighted avg       0.77      0.77      0.77        26</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># Porovnanie úspešnosti (accuracy) na testovacej množine
+porovnanie = {}
+for ciel in [&quot;Treatment&quot;, &quot;Type&quot;]:
+    porovnanie[ciel] = {
+        &quot;GaussianNB (spojité conc, uptake)&quot;: accuracy_score(*vyhodnot(GaussianNB(), CO2[vstupy], ciel)),
+        &quot;CategoricalNB (diskretizované)&quot;: accuracy_score(*vyhodnot(CategoricalNB(), diskretne, ciel)),
+    }
+pd.DataFrame(porovnanie).round(3)</code></pre>
+<pre class="code-out"><code>                                   Treatment   Type
+GaussianNB (spojité conc, uptake)      0.615  0.731
+CategoricalNB (diskretizované)         0.423  0.769</code></pre>
+</div>
+
+<div class="riesenie-text">
+<p><strong>Zhodnotenie:</strong></p>
+<ul>
+<li>Pre cieľ <strong><code>Type</code></strong> diskretizácia pomohla (úspešnosť 0,73 → 0,77). Rastliny z Quebecu majú výrazne vyšší <code>uptake</code> ako rastliny z Mississippi, takže intervaly tento rozdiel zachytia dobre a nepotrebujú predpoklad normálneho rozdelenia ako <code>GaussianNB</code>.</li>
+<li>Pre <strong><code>Treatment</code></strong> sa výsledok zhoršil (0,62 → 0,42). Rozdiel medzi <code>chilled</code> a <code>nonchilled</code> je jemnejší a pri 4 hrubých intervaloch sa stratí.</li>
+<li>Testovacích záznamov je len 26, preto výsledky silno závisia od konkrétneho rozdelenia dát. Pri inom <code>random_state</code> môžu vyjsť inak.</li>
+</ul>
+</div>
+
+<h2>5️⃣ K-najbližších susedov (k-NN) – úvod</h2>
+<p>K-najbližších susedov (k-NN) je <strong>jedna z najjednoduchších klasifikačných metód</strong>, ktorá sa používa na klasifikáciu triedy nového záznamu na základe <strong>najbližších k záznamov</strong> v trénovacích dátach.</p>
+<p>👉 Jednoducho povedané:<br />
+Nový bod sa zaradí do triedy, ktorá je <strong>najčastejšia medzi jeho k najbližšími susedmi</strong>.<br />
+Metóda nevyžaduje zložité trénovanie – len <strong>uloží všetky trénovacie dáta</strong> a pri predikcii porovná vzdialenosti.</p>
+<hr />
+
+<h3>Úloha 5: K-najbližších susedov (dáta CO2)</h3>
+<p><strong>Úlohy:</strong></p>
+<ol>
+<li>
+<p>Rozdeľ dáta CO2 na <strong>trénovaciu</strong> a <strong>testovaciu množinu</strong>  v pomere 80 ku 20.</p>
+<ul>
+<li>Použi iba atribúty <code>conc</code> a <code>uptake</code>, cieľový atribút je <code>Treatment</code>.</li>
+</ul>
+</li>
+<li>
+<p>Použi metódu <strong>k-NN</strong> s nastavenám hodnoty <code>k = 2</code> na predikciu cieľového atribútu pre testovaciu množinu.</p>
+<ul>
+<li>Výsledky ulož do premennej <code>co2_pred</code>.</li>
+</ul>
+</li>
+<li>
+<p>Porovnaj predikované hodnoty (<code>co2_pred</code>) s reálnymi hodnotami pomocou <strong>kontingenčnej tabuľky</strong>.</p>
+</li>
+<li>
+<p>Vypočítaj <strong>úspešnosť, presnosť, návratnosť a F1-skóre</strong> klasifikácie pomocou klasifikačného reportu.</p>
+</li>
+</ol>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>from sklearn.neighbors import KNeighborsClassifier
+
+# 1. Rozdelenie 80 : 20, vstupy conc a uptake, cieľ Treatment
+X_knn = CO2[[&quot;conc&quot;, &quot;uptake&quot;]]
+y_knn = CO2[&quot;Treatment&quot;]
+X_train_knn, X_test_knn, y_train_knn, y_test_knn = train_test_split(
+    X_knn, y_knn, test_size=0.2, random_state=1)
+
+# 3. k-NN s k = 2
+knn = KNeighborsClassifier(n_neighbors=2)
+knn.fit(X_train_knn, y_train_knn)
+co2_pred = knn.predict(X_test_knn)
+
+# 4. Kontingenčná tabuľka
+print(pd.crosstab(y_test_knn, co2_pred, rownames=[&quot;Skutočnosť&quot;], colnames=[&quot;Predikcia&quot;]))
+print()
+
+# 5. Úspešnosť (accuracy), presnosť (precision), návratnosť (recall), F1-skóre
+print(classification_report(y_test_knn, co2_pred))</code></pre>
+<pre class="code-out stream"><code>Predikcia   chilled  nonchilled
+Skutočnosť                     
+chilled           9           2
+nonchilled        3           3
+
+              precision    recall  f1-score   support
+
+     chilled       0.75      0.82      0.78        11
+  nonchilled       0.60      0.50      0.55         6
+
+    accuracy                           0.71        17
+   macro avg       0.68      0.66      0.66        17
+weighted avg       0.70      0.71      0.70        17</code></pre>
+</div>
+
+</section>

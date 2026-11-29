@@ -1,0 +1,936 @@
+<!-- ===== Options and settings ===== -->
+<section id="options-and-settings" class="sekcia" hidden>
+
+<h2>Overview</h2>
+
+<p>pandas has an options API to configure and customize global behavior related to
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> display, data behavior and more.</p>
+
+<p>Options have a full “dotted-style”, case-insensitive name (e.g. <code>display.max_rows</code>).
+You can get/set options directly as attributes of the top-level <code>options</code> attribute:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd</code></pre>
+<pre class="code-in"><code>pd.options.display.max_rows</code></pre>
+<pre class="code-out"><code>15</code></pre>
+<pre class="code-in"><code>pd.options.display.max_rows = 999</code></pre>
+<pre class="code-in"><code>pd.options.display.max_rows</code></pre>
+<pre class="code-out"><code>999</code></pre>
+</div>
+
+<p>The API is composed of 5 relevant functions, available directly from the <code>pandas</code>
+namespace:</p>
+
+<ul>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.get_option.html#pandas.get_option" target="_blank" rel="noopener"><code>get_option()</code></a> / <a href="https://pandas.pydata.org/docs/reference/api/pandas.set_option.html#pandas.set_option" target="_blank" rel="noopener"><code>set_option()</code></a> - get/set the value of a single option.</p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.reset_option.html#pandas.reset_option" target="_blank" rel="noopener"><code>reset_option()</code></a> - reset one or more options to their default value.</p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.describe_option.html#pandas.describe_option" target="_blank" rel="noopener"><code>describe_option()</code></a> - print the descriptions of one or more options.</p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.option_context.html#pandas.option_context" target="_blank" rel="noopener"><code>option_context()</code></a> - execute a codeblock with a set of options
+that revert to prior settings after execution.</p>
+
+</li>
+</ul>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Developers can check out <a href="https://github.com/pandas-dev/pandas/blob/main/pandas/core/config_init.py" target="_blank" rel="noopener">pandas/core/config_init.py</a> for more information.</p>
+
+</div>
+
+<p>All of the functions above accept a regexp pattern (<code>re.search</code> style) as an argument,
+to match an unambiguous substring:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.get_option("display.chop_threshold")</code></pre>
+<pre class="code-in"><code>pd.set_option("display.chop_threshold", 2)</code></pre>
+<pre class="code-in"><code>pd.get_option("display.chop_threshold")</code></pre>
+<pre class="code-out"><code>2</code></pre>
+<pre class="code-in"><code>pd.set_option("chop", 4)</code></pre>
+<pre class="code-in"><code>pd.get_option("display.chop_threshold")</code></pre>
+<pre class="code-out"><code>4</code></pre>
+</div>
+
+<p>The following will <strong>not work</strong> because it matches multiple option names, e.g.
+<code>display.max_colwidth</code>, <code>display.max_rows</code>, <code>display.max_columns</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.get_option("max")</code></pre>
+<pre class="code-out"><code>---------------------------------------------------------------------------
+OptionError                               Traceback (most recent call last)
+Cell In[10], line 1
+----&gt; 1 pd.get_option("max")
+
+File ~/work/pandas/pandas/pandas/_config/config.py:187, in get_option(pat)
+    143 def get_option(pat: str) -&gt; Any:
+    144     """
+    145     Retrieve the value of the specified option.
+    146
+   (...)    185     4
+    186     """
+--&gt; 187     key = _get_single_key(pat)
+    189     # walk the nested dict
+    190     root, k = _get_root(key)
+
+File ~/work/pandas/pandas/pandas/_config/config.py:133, in _get_single_key(pat)
+    131     raise OptionError(f"No such keys(s): {pat!r}")
+    132 if len(keys) &gt; 1:
+--&gt; 133     raise OptionError("Pattern matched multiple keys")
+    134 key = keys[0]
+    136 _warn_if_deprecated(key)
+
+OptionError: Pattern matched multiple keys</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Warning</p>
+
+<p>Using this form of shorthand may cause your code to break if new options with similar names are added in future versions.</p>
+
+</div>
+
+<h2>Available options</h2>
+
+<p>You can get a list of available options and their descriptions with <a href="https://pandas.pydata.org/docs/reference/api/pandas.describe_option.html#pandas.describe_option" target="_blank" rel="noopener"><code>describe_option()</code></a>. When called
+with no argument <a href="https://pandas.pydata.org/docs/reference/api/pandas.describe_option.html#pandas.describe_option" target="_blank" rel="noopener"><code>describe_option()</code></a> will print out the descriptions for all available options.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.describe_option()</code></pre>
+<pre class="code-out"><code>compute.use_bottleneck : bool
+    Use the bottleneck library to accelerate if it is installed,
+    the default is True
+    Valid values: False,True
+    [default: True] [currently: True]
+compute.use_numba : bool
+    Use the numba engine option for select operations if it is installed,
+    the default is False
+    Valid values: False,True
+    [default: False] [currently: False]
+compute.use_numexpr : bool
+    Use the numexpr library to accelerate computation if it is installed,
+    the default is True
+    Valid values: False,True
+    [default: True] [currently: True]
+display.chop_threshold : float or None
+    if set to a float value, all float values smaller than the given threshold
+    will be displayed as exactly 0 by repr and friends.
+    [default: None] [currently: None]
+display.colheader_justify : 'left'/'right'
+    Controls the justification of column headers. used by DataFrameFormatter.
+    [default: right] [currently: right]
+display.date_dayfirst : boolean
+    When True, prints and parses dates with the day first, eg 20/01/2005
+    [default: False] [currently: False]
+display.date_yearfirst : boolean
+    When True, prints and parses dates with the year first, eg 2005/01/20
+    [default: False] [currently: False]
+display.encoding : str/unicode
+    Defaults to the detected encoding of the console.
+    Specifies the encoding to be used for strings returned by to_string,
+    these are generally strings meant to be displayed on the console.
+    [default: utf-8] [currently: utf8]
+display.expand_frame_repr : boolean
+    Whether to print out the full DataFrame repr for wide DataFrames across
+    multiple lines, `max_columns` is still respected, but the output will
+    wrap-around across multiple "pages" if its width exceeds `display.width`.
+    [default: True] [currently: True]
+display.float_format : callable
+    The callable should accept a floating point number and return
+    a string with the desired format of the number. This is used
+    in some places like SeriesFormatter.
+    See formats.format.EngFormatter for an example.
+    [default: None] [currently: None]
+display.html.border : int
+    A ``border=value`` attribute is inserted in the ``&lt;table&gt;`` tag
+    for the DataFrame HTML repr.
+    [default: 1] [currently: 1]
+display.html.table_schema : boolean
+    Whether to publish a Table Schema representation for frontends
+    that support it.
+    (default: False)
+    [default: False] [currently: False]
+display.html.use_mathjax : boolean
+    When True, Jupyter notebook will process table contents using MathJax,
+    rendering mathematical expressions enclosed by the dollar symbol.
+    (default: True)
+    [default: True] [currently: True]
+display.large_repr : 'truncate'/'info'
+    For DataFrames exceeding max_rows/max_cols, the repr (and HTML repr) can
+    show a truncated table, or switch to the view from
+    df.info() (the behaviour in earlier versions of pandas).
+    [default: truncate] [currently: truncate]
+display.max_categories : int
+    This sets the maximum number of categories pandas should output when
+    printing out a `Categorical` or a Series of dtype "category".
+    [default: 8] [currently: 8]
+display.max_columns : int
+    If max_cols is exceeded, switch to truncate view. Depending on
+    `large_repr`, objects are either centrally truncated or printed as
+    a summary view.
+
+    'None' value means unlimited. Beware that printing a large number of
+    columns could cause your rendering environment (the browser, etc.) to
+    crash.
+
+    In case python/IPython is running in a terminal and `large_repr`
+    equals 'truncate' this can be set to 0 or None and pandas will auto-detect
+    the width of the terminal and print a truncated object which fits
+    the screen width. The IPython notebook, IPython qtconsole, or IDLE
+    do not run in a terminal and hence it is not possible to do
+    correct auto-detection and defaults to 20.
+    [default: 0] [currently: 0]
+display.max_colwidth : int or None
+    The maximum width in characters of a column in the repr of
+    a pandas data structure. When the column overflows, a "..."
+    placeholder is embedded in the output. A 'None' value means unlimited.
+    [default: 50] [currently: 50]
+display.max_dir_items : int
+    The number of items that will be added to `dir(...)`. 'None' value means
+    unlimited. Because dir is cached, changing this option will not immediately
+    affect already existing dataframes until a column is deleted or added.
+
+    This is for instance used to suggest columns from a dataframe to tab
+    completion.
+    [default: 100] [currently: 100]
+display.max_info_columns : int
+    max_info_columns is used in DataFrame.info method to decide if
+    per column information will be printed.
+    [default: 100] [currently: 100]
+display.max_info_rows : int
+    df.info() will usually show null-counts for each column.
+    For large frames this can be quite slow. max_info_rows and max_info_cols
+    limit this null check only to frames with smaller dimensions than
+    specified.
+    [default: 1690785] [currently: 1690785]
+display.max_rows : int
+    If max_rows is exceeded, switch to truncate view. Depending on
+    `large_repr`, objects are either centrally truncated or printed as
+    a summary view.
+
+    'None' value means unlimited. Beware that printing a large number of rows
+    could cause your rendering environment (the browser, etc.) to crash.
+
+    In case python/IPython is running in a terminal and `large_repr`
+    equals 'truncate' this can be set to 0 and pandas will auto-detect
+    the height of the terminal and print a truncated object which fits
+    the screen height. The IPython notebook, IPython qtconsole, or
+    IDLE do not run in a terminal and hence it is not possible to do
+    correct auto-detection.
+    [default: 60] [currently: 60]
+display.max_seq_items : int or None
+    When pretty-printing a long sequence, no more then `max_seq_items`
+    will be printed. If items are omitted, they will be denoted by the
+    addition of "..." to the resulting string.
+
+    If set to None, the number of items to be printed is unlimited.
+    [default: 100] [currently: 100]
+display.memory_usage : bool, string or None
+    This specifies if the memory usage of a DataFrame should be displayed when
+    df.info() is called. Valid values True,False,'deep'
+    [default: True] [currently: True]
+display.min_rows : int
+    The numbers of rows to show in a truncated view (when `max_rows` is
+    exceeded). Ignored when `max_rows` is set to None or 0. When set to
+    None, follows the value of `max_rows`.
+    [default: 10] [currently: 10]
+display.multi_sparse : boolean
+    "sparsify" MultiIndex display (don't display repeated
+    elements in outer levels within groups)
+    [default: True] [currently: True]
+display.notebook_repr_html : boolean
+    When True, IPython notebook will use html representation for
+    pandas objects (if it is available).
+    [default: True] [currently: True]
+display.pprint_nest_depth : int
+    Controls the number of nested levels to process when pretty-printing
+    [default: 3] [currently: 3]
+display.precision : int
+    Floating point output precision in terms of number of places after the
+    decimal, for regular formatting as well as scientific notation. Similar
+    to ``precision`` in :meth:`numpy.set_printoptions`.
+    [default: 6] [currently: 6]
+display.show_dimensions : boolean or 'truncate'
+    Whether to print out dimensions at the end of DataFrame repr.
+    If 'truncate' is specified, only print out the dimensions if the
+    frame is truncated (e.g. not display all rows and/or columns)
+    [default: truncate] [currently: truncate]
+display.unicode.ambiguous_as_wide : boolean
+    Whether to use the Unicode East Asian Width to calculate the display text
+    width.
+    Enabling this may affect to the performance (default: False)
+    [default: False] [currently: False]
+display.unicode.east_asian_width : boolean
+    Whether to use the Unicode East Asian Width to calculate the display text
+    width.
+    Enabling this may affect to the performance (default: False)
+    [default: False] [currently: False]
+display.width : int
+    Width of the display in characters. In case python/IPython is running in
+    a terminal this can be set to None and pandas will correctly auto-detect
+    the width.
+    Note that the IPython notebook, IPython qtconsole, or IDLE do not run in a
+    terminal and hence it is not possible to correctly detect the width.
+    [default: 80] [currently: 80]
+future.distinguish_nan_and_na Whether to treat NaN entries as distinct from pd.NA in numpy-nullable and pyarrow float dtypes. By default treats both interchangeable as missing values (NaN will be coerced to NA). See discussion in https://github.com/pandas-dev/pandas/issues/32265
+    [default: False] [currently: False]
+future.infer_string Whether to infer sequence of str objects as pyarrow string dtype, which will be the default in pandas 3.0 (at which point this option will be deprecated).
+    [default: True] [currently: True]
+future.no_silent_downcasting This option is deprecated and will be removed in a future version. It has no effect.
+    [default: False] [currently: False]
+    (Deprecated, use `` instead.)
+future.python_scalars Whether to return Python scalars instead of NumPy or PyArrow scalars. Currently experimental, setting to True is not recommended for end users.
+    [default: False] [currently: False]
+io.excel.ods.reader : string
+    The default Excel reader engine for 'ods' files. Available options:
+    auto, odf, calamine.
+    [default: auto] [currently: auto]
+io.excel.ods.writer : string
+    The default Excel writer engine for 'ods' files. Available options:
+    auto, odf.
+    [default: auto] [currently: auto]
+io.excel.xls.reader : string
+    The default Excel reader engine for 'xls' files. Available options:
+    auto, xlrd, calamine.
+    [default: auto] [currently: auto]
+io.excel.xlsb.reader : string
+    The default Excel reader engine for 'xlsb' files. Available options:
+    auto, pyxlsb, calamine.
+    [default: auto] [currently: auto]
+io.excel.xlsm.reader : string
+    The default Excel reader engine for 'xlsm' files. Available options:
+    auto, xlrd, openpyxl, calamine.
+    [default: auto] [currently: auto]
+io.excel.xlsm.writer : string
+    The default Excel writer engine for 'xlsm' files. Available options:
+    auto, openpyxl.
+    [default: auto] [currently: auto]
+io.excel.xlsx.reader : string
+    The default Excel reader engine for 'xlsx' files. Available options:
+    auto, xlrd, openpyxl, calamine.
+    [default: auto] [currently: auto]
+io.excel.xlsx.writer : string
+    The default Excel writer engine for 'xlsx' files. Available options:
+    auto, openpyxl, xlsxwriter.
+    [default: auto] [currently: auto]
+io.hdf.default_format : format
+    default format writing format, if None, then
+    put will default to 'fixed' and append will default to 'table'
+    [default: None] [currently: None]
+io.hdf.dropna_table : boolean
+    drop ALL nan rows when appending to a table
+    [default: False] [currently: False]
+io.parquet.engine : string
+    The default parquet reader/writer engine. Available options:
+    'auto', 'pyarrow', 'fastparquet', the default is 'auto'
+    [default: auto] [currently: auto]
+io.sql.engine : string
+    The default sql reader/writer engine. Available options:
+    'auto', 'sqlalchemy', the default is 'auto'
+    [default: auto] [currently: auto]
+mode.chained_assignment : string
+    Raise an exception, warn, or no action if trying to use chained assignment,
+    The default is warn
+    [default: warn] [currently: warn]
+mode.copy_on_write : bool
+    Use new copy-view behaviour using Copy-on-Write. No longer used,
+    pandas now always uses Copy-on-Write behavior. This option will
+    be removed in pandas 4.0.
+    [default: True] [currently: True]
+    (Deprecated, use `` instead.)
+mode.performance_warnings : boolean
+    Whether to show or hide PerformanceWarnings.
+    [default: True] [currently: True]
+mode.sim_interactive : boolean
+    Whether to simulate interactive mode for purposes of testing
+    [default: False] [currently: False]
+mode.string_storage : string
+    The default storage for StringDtype.
+    [default: auto] [currently: auto]
+plotting.backend : str
+    The plotting backend to use. The default value is "matplotlib", the
+    backend provided with pandas. Other backends can be specified by
+    providing the name of the module that implements the backend.
+    [default: matplotlib] [currently: matplotlib]
+plotting.matplotlib.register_converters : bool or 'auto'.
+    Whether to register converters with matplotlib's units registry for
+    dates, times, datetimes, and Periods. Toggling to False will remove
+    the converters, restoring any converters that pandas overwrote.
+    [default: auto] [currently: auto]
+styler.format.decimal : str
+    The character representation for the decimal separator for floats and complex.
+    [default: .] [currently: .]
+styler.format.escape : str, optional
+    Whether to escape certain characters according to the given context; html or latex.
+    [default: None] [currently: None]
+styler.format.formatter : str, callable, dict, optional
+    A formatter object to be used as default within ``Styler.format``.
+    [default: None] [currently: None]
+styler.format.na_rep : str, optional
+    The string representation for values identified as missing.
+    [default: None] [currently: None]
+styler.format.precision : int
+    The precision for floats and complex numbers.
+    [default: 6] [currently: 6]
+styler.format.thousands : str, optional
+    The character representation for thousands separator for floats, int and complex.
+    [default: None] [currently: None]
+styler.html.mathjax : bool
+    If False will render special CSS classes to table attributes that indicate Mathjax
+    will not be used in Jupyter Notebook.
+    [default: True] [currently: True]
+styler.latex.environment : str
+    The environment to replace ``\begin{table}``. If "longtable" is used results
+    in a specific longtable environment format.
+    [default: None] [currently: None]
+styler.latex.hrules : bool
+    Whether to add horizontal rules on top and bottom and below the headers.
+    [default: False] [currently: False]
+styler.latex.multicol_align : {"r", "c", "l", "naive-l", "naive-r"}
+    The specifier for horizontal alignment of sparsified LaTeX multicolumns. Pipe
+    decorators can also be added to non-naive values to draw vertical
+    rules, e.g. "\|r" will draw a rule on the left side of right aligned merged cells.
+    [default: r] [currently: r]
+styler.latex.multirow_align : {"c", "t", "b"}
+    The specifier for vertical alignment of sparsified LaTeX multirows.
+    [default: c] [currently: c]
+styler.render.encoding : str
+    The encoding used for output HTML and LaTeX files.
+    [default: utf-8] [currently: utf-8]
+styler.render.max_columns : int, optional
+    The maximum number of columns that will be rendered. May still be reduced to
+    satisfy ``max_elements``, which takes precedence.
+    [default: None] [currently: None]
+styler.render.max_elements : int
+    The maximum number of data-cell (&lt;td&gt;) elements that will be rendered before
+    trimming will occur over columns, rows or both if needed.
+    [default: 262144] [currently: 262144]
+styler.render.max_rows : int, optional
+    The maximum number of rows that will be rendered. May still be reduced to
+    satisfy ``max_elements``, which takes precedence.
+    [default: None] [currently: None]
+styler.render.repr : str
+    Determine which output to use in Jupyter Notebook in {"html", "latex"}.
+    [default: html] [currently: html]
+styler.sparse.columns : bool
+    Whether to sparsify the display of hierarchical columns. Setting to False will
+    display each explicit level element in a hierarchical key for each column.
+    [default: True] [currently: True]
+styler.sparse.index : bool
+    Whether to sparsify the display of a hierarchical index. Setting to False will
+    display each explicit level element in a hierarchical key for each row.
+    [default: True] [currently: True]</code></pre>
+</div>
+
+<h2>Getting and setting options</h2>
+
+<p>As described above, <a href="https://pandas.pydata.org/docs/reference/api/pandas.get_option.html#pandas.get_option" target="_blank" rel="noopener"><code>get_option()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.set_option.html#pandas.set_option" target="_blank" rel="noopener"><code>set_option()</code></a>
+are available from the pandas namespace.  To change an option, call
+<code>set_option('option regex', new_value)</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.get_option("mode.sim_interactive")</code></pre>
+<pre class="code-out"><code>False</code></pre>
+<pre class="code-in"><code>pd.set_option("mode.sim_interactive", True)</code></pre>
+<pre class="code-in"><code>pd.get_option("mode.sim_interactive")</code></pre>
+<pre class="code-out"><code>True</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>The option <code>'mode.sim_interactive'</code> is mostly used for debugging purposes.</p>
+
+</div>
+
+<p>You can use <a href="https://pandas.pydata.org/docs/reference/api/pandas.reset_option.html#pandas.reset_option" target="_blank" rel="noopener"><code>reset_option()</code></a> to revert to a setting’s default value</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.get_option("display.max_rows")</code></pre>
+<pre class="code-out"><code>60</code></pre>
+<pre class="code-in"><code>pd.set_option("display.max_rows", 999)</code></pre>
+<pre class="code-in"><code>pd.get_option("display.max_rows")</code></pre>
+<pre class="code-out"><code>999</code></pre>
+<pre class="code-in"><code>pd.reset_option("display.max_rows")</code></pre>
+<pre class="code-in"><code>pd.get_option("display.max_rows")</code></pre>
+<pre class="code-out"><code>60</code></pre>
+</div>
+
+<p>It’s also possible to reset multiple options at once (using a regex):</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.reset_option("^display")</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.option_context.html#pandas.option_context" target="_blank" rel="noopener"><code>option_context()</code></a> context manager has been exposed through
+the top-level API, allowing you to execute code with given option values. Option values
+are restored automatically when you exit the <code>with</code> block:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>with pd.option_context("display.max_rows", 10, "display.max_columns", 5):
+    print(pd.get_option("display.max_rows"))
+    print(pd.get_option("display.max_columns"))</code></pre>
+<pre class="code-out"><code>10
+5</code></pre>
+<pre class="code-in"><code>print(pd.get_option("display.max_rows"))</code></pre>
+<pre class="code-out"><code>60</code></pre>
+<pre class="code-in"><code>print(pd.get_option("display.max_columns"))</code></pre>
+<pre class="code-out"><code>0</code></pre>
+</div>
+
+<h2>Setting startup options in Python/IPython environment</h2>
+
+<p>Using startup scripts for the Python/IPython environment to import pandas and set options makes working with pandas more efficient.
+To do this, create a <code>.py</code> or <code>.ipy</code> script in the startup directory of the desired profile.
+An example where the startup folder is in a default IPython profile can be found at:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>$IPYTHONDIR/profile_default/startup</code></pre>
+</div>
+
+<p>More information can be found in the <a href="https://ipython.org/ipython-doc/stable/interactive/tutorial.html#startup-files" target="_blank" rel="noopener">IPython documentation</a>.  An example startup script for pandas is displayed below:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+
+pd.set_option("display.max_rows", 999)
+pd.set_option("display.precision", 5)</code></pre>
+</div>
+
+<h2>Frequently used options</h2>
+
+<p>The following is a demonstrates the more frequently used display options.</p>
+
+<p><code>display.max_rows</code> and <code>display.max_columns</code> sets the maximum number
+of rows and columns displayed when a frame is pretty-printed. Truncated
+lines are replaced by an ellipsis.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(7, 2))</code></pre>
+<pre class="code-in"><code>pd.set_option("display.max_rows", 7)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>          0         1
+0  0.469112 -0.282863
+1 -1.509059 -1.135632
+2  1.212112 -0.173215
+3  0.119209 -1.044236
+4 -0.861849 -2.104569
+5 -0.494929  1.071804
+6  0.721555 -0.706771</code></pre>
+<pre class="code-in"><code>pd.set_option("display.max_rows", 5)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>           0         1
+0   0.469112 -0.282863
+1  -1.509059 -1.135632
+..       ...       ...
+5  -0.494929  1.071804
+6   0.721555 -0.706771
+
+[7 rows x 2 columns]</code></pre>
+<pre class="code-in"><code>pd.reset_option("display.max_rows")</code></pre>
+</div>
+
+<p>Once the <code>display.max_rows</code> is exceeded, the <code>display.min_rows</code> options
+determines how many rows are shown in the truncated repr.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.set_option("display.max_rows", 8)</code></pre>
+<pre class="code-in"><code>pd.set_option("display.min_rows", 4)</code></pre>
+<pre class="code-out"><code># below max_rows -&gt; all rows shown</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(7, 2))</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>          0         1
+0 -1.039575  0.271860
+1 -0.424972  0.567020
+2  0.276232 -1.087401
+3 -0.673690  0.113648
+4 -1.478427  0.524988
+5  0.404705  0.577046
+6 -1.715002 -1.039268
+
+# above max_rows -&gt; only min_rows (4) rows shown</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(9, 2))</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>           0         1
+0  -0.370647 -1.157892
+1  -1.344312  0.844885
+..       ...       ...
+7   0.276662 -0.472035
+8  -0.013960 -0.362543
+
+[9 rows x 2 columns]</code></pre>
+<pre class="code-in"><code>pd.reset_option("display.max_rows")</code></pre>
+<pre class="code-in"><code>pd.reset_option("display.min_rows")</code></pre>
+</div>
+
+<p><code>display.expand_frame_repr</code> allows for the representation of a
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> to stretch across pages, wrapped over the all the columns.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(5, 10))</code></pre>
+<pre class="code-in"><code>pd.set_option("expand_frame_repr", True)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>          0         1         2  ...         7         8         9
+0 -0.006154 -0.923061  0.895717  ...  1.340309 -1.170299 -0.226169
+1  0.410835  0.813850  0.132003  ... -1.436737 -1.413681  1.607920
+2  1.024180  0.569605  0.875906  ... -0.078638  0.545952 -1.219217
+3 -1.226825  0.769804 -1.281247  ...  0.341734  0.959726 -1.110336
+4 -0.619976  0.149748 -0.732339  ...  0.301624 -2.179861 -1.369849
+
+[5 rows x 10 columns]</code></pre>
+<pre class="code-in"><code>pd.set_option("expand_frame_repr", False)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>          0         1         2         3         4         5         6         7         8         9
+0 -0.006154 -0.923061  0.895717  0.805244 -1.206412  2.565646  1.431256  1.340309 -1.170299 -0.226169
+1  0.410835  0.813850  0.132003 -0.827317 -0.076467 -1.187678  1.130127 -1.436737 -1.413681  1.607920
+2  1.024180  0.569605  0.875906 -2.211372  0.974466 -2.006747 -0.410001 -0.078638  0.545952 -1.219217
+3 -1.226825  0.769804 -1.281247 -0.727707 -0.121306 -0.097883  0.695775  0.341734  0.959726 -1.110336
+4 -0.619976  0.149748 -0.732339  0.687738  0.176444  0.403310 -0.154951  0.301624 -2.179861 -1.369849</code></pre>
+<pre class="code-in"><code>pd.reset_option("expand_frame_repr")</code></pre>
+</div>
+
+<p><code>display.large_repr</code> displays a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> that exceed
+<code>max_columns</code> or <code>max_rows</code> as a truncated frame or summary.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(10, 10))</code></pre>
+<pre class="code-in"><code>pd.set_option("display.max_rows", 5)</code></pre>
+<pre class="code-in"><code>pd.set_option("large_repr", "truncate")</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>           0         1         2  ...         7         8         9
+0  -0.954208  1.462696 -1.743161  ...  0.995761  2.396780  0.014871
+1   3.357427 -0.317441 -1.236269  ...  0.380396  0.084844  0.432390
+..       ...       ...       ...  ...       ...       ...       ...
+8  -0.303421 -0.858447  0.306996  ...  0.476720  0.473424 -0.242861
+9  -0.014805 -0.284319  0.650776  ...  1.613616  0.464000  0.227371
+
+[10 rows x 10 columns]</code></pre>
+<pre class="code-in"><code>pd.set_option("large_repr", "info")</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>&lt;class 'pandas.DataFrame'&gt;
+RangeIndex: 10 entries, 0 to 9
+Data columns (total 10 columns):
+ #   Column  Non-Null Count  Dtype
+---  ------  --------------  -----
+ 0   0       10 non-null     float64
+ 1   1       10 non-null     float64
+ 2   2       10 non-null     float64
+ 3   3       10 non-null     float64
+ 4   4       10 non-null     float64
+ 5   5       10 non-null     float64
+ 6   6       10 non-null     float64
+ 7   7       10 non-null     float64
+ 8   8       10 non-null     float64
+ 9   9       10 non-null     float64
+dtypes: float64(10)
+memory usage: 932.0 bytes</code></pre>
+<pre class="code-in"><code>pd.reset_option("large_repr")</code></pre>
+<pre class="code-in"><code>pd.reset_option("display.max_rows")</code></pre>
+</div>
+
+<p><code>display.max_colwidth</code> sets the maximum width of columns.  Cells
+of this length or longer will be truncated with an ellipsis.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    np.array(
+        [
+            ["foo", "bar", "bim", "uncomfortably long string"],
+            ["horse", "cow", "banana", "apple"],
+        ]
+    )
+)</code></pre>
+<pre class="code-in"><code>pd.set_option("max_colwidth", 40)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>       0    1       2                          3
+0    foo  bar     bim  uncomfortably long string
+1  horse  cow  banana                      apple</code></pre>
+<pre class="code-in"><code>pd.set_option("max_colwidth", 6)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>       0    1      2      3
+0    foo  bar    bim  un...
+1  horse  cow  ba...  apple</code></pre>
+<pre class="code-in"><code>pd.reset_option("max_colwidth")</code></pre>
+</div>
+
+<p><code>display.max_info_columns</code> sets a threshold for the number of columns
+displayed when calling <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.info.html#pandas.DataFrame.info" target="_blank" rel="noopener"><code>info()</code></a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(10, 10))</code></pre>
+<pre class="code-in"><code>pd.set_option("max_info_columns", 11)</code></pre>
+<pre class="code-in"><code>df.info()</code></pre>
+<pre class="code-out"><code>&lt;class 'pandas.DataFrame'&gt;
+RangeIndex: 10 entries, 0 to 9
+Data columns (total 10 columns):
+ #   Column  Non-Null Count  Dtype
+---  ------  --------------  -----
+ 0   0       10 non-null     float64
+ 1   1       10 non-null     float64
+ 2   2       10 non-null     float64
+ 3   3       10 non-null     float64
+ 4   4       10 non-null     float64
+ 5   5       10 non-null     float64
+ 6   6       10 non-null     float64
+ 7   7       10 non-null     float64
+ 8   8       10 non-null     float64
+ 9   9       10 non-null     float64
+dtypes: float64(10)
+memory usage: 932.0 bytes</code></pre>
+<pre class="code-in"><code>pd.set_option("max_info_columns", 5)</code></pre>
+<pre class="code-in"><code>df.info()</code></pre>
+<pre class="code-out"><code>&lt;class 'pandas.DataFrame'&gt;
+RangeIndex: 10 entries, 0 to 9
+Columns: 10 entries, 0 to 9
+dtypes: float64(10)
+memory usage: 932.0 bytes</code></pre>
+<pre class="code-in"><code>pd.reset_option("max_info_columns")</code></pre>
+</div>
+
+<p><code>display.max_info_rows</code>: <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.info.html#pandas.DataFrame.info" target="_blank" rel="noopener"><code>info()</code></a> will usually show null-counts for each column.
+For a large <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>, this can be quite slow. <code>max_info_rows</code> and <code>max_info_cols</code>
+limit this null check to the specified rows and columns respectively. The <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.info.html#pandas.DataFrame.info" target="_blank" rel="noopener"><code>info()</code></a>
+keyword argument <code>show_counts=True</code> will override this.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(np.random.choice([0, 1, np.nan], size=(10, 10)))</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>     0    1    2    3    4    5    6    7    8    9
+0  0.0  NaN  1.0  NaN  NaN  0.0  NaN  0.0  NaN  1.0
+1  1.0  NaN  1.0  1.0  1.0  1.0  NaN  0.0  0.0  NaN
+2  0.0  NaN  1.0  0.0  0.0  NaN  NaN  NaN  NaN  0.0
+3  NaN  NaN  NaN  0.0  1.0  1.0  NaN  1.0  NaN  1.0
+4  0.0  NaN  NaN  NaN  0.0  NaN  NaN  NaN  1.0  0.0
+5  0.0  1.0  1.0  1.0  1.0  0.0  NaN  NaN  1.0  0.0
+6  1.0  1.0  1.0  NaN  1.0  NaN  1.0  0.0  NaN  NaN
+7  0.0  0.0  1.0  0.0  1.0  0.0  1.0  1.0  0.0  NaN
+8  NaN  NaN  NaN  0.0  NaN  NaN  NaN  NaN  1.0  NaN
+9  0.0  NaN  0.0  NaN  NaN  0.0  NaN  1.0  1.0  0.0</code></pre>
+<pre class="code-in"><code>pd.set_option("max_info_rows", 11)</code></pre>
+<pre class="code-in"><code>df.info()</code></pre>
+<pre class="code-out"><code>&lt;class 'pandas.DataFrame'&gt;
+RangeIndex: 10 entries, 0 to 9
+Data columns (total 10 columns):
+ #   Column  Non-Null Count  Dtype
+---  ------  --------------  -----
+ 0   0       8 non-null      float64
+ 1   1       3 non-null      float64
+ 2   2       7 non-null      float64
+ 3   3       6 non-null      float64
+ 4   4       7 non-null      float64
+ 5   5       6 non-null      float64
+ 6   6       2 non-null      float64
+ 7   7       6 non-null      float64
+ 8   8       6 non-null      float64
+ 9   9       6 non-null      float64
+dtypes: float64(10)
+memory usage: 932.0 bytes</code></pre>
+<pre class="code-in"><code>pd.set_option("max_info_rows", 5)</code></pre>
+<pre class="code-in"><code>df.info()</code></pre>
+<pre class="code-out"><code>&lt;class 'pandas.DataFrame'&gt;
+RangeIndex: 10 entries, 0 to 9
+Data columns (total 10 columns):
+ #   Column  Dtype
+---  ------  -----
+ 0   0       float64
+ 1   1       float64
+ 2   2       float64
+ 3   3       float64
+ 4   4       float64
+ 5   5       float64
+ 6   6       float64
+ 7   7       float64
+ 8   8       float64
+ 9   9       float64
+dtypes: float64(10)
+memory usage: 932.0 bytes</code></pre>
+<pre class="code-in"><code>pd.reset_option("max_info_rows")</code></pre>
+</div>
+
+<p><code>display.precision</code> sets the output display precision in terms of decimal places.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(5, 5))</code></pre>
+<pre class="code-in"><code>pd.set_option("display.precision", 7)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>           0          1          2          3          4
+0 -1.1506406 -0.7983341 -0.5576966  0.3813531  1.3371217
+1 -1.5310949  1.3314582 -0.5713290 -0.0266708 -1.0856630
+2 -1.1147378 -0.0582158 -0.4867681  1.6851483  0.1125723
+3 -1.4953086  0.8984347 -0.1482168 -1.5960698  0.1596530
+4  0.2621358  0.0362196  0.1847350 -0.2550694 -0.2710197</code></pre>
+<pre class="code-in"><code>pd.set_option("display.precision", 4)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>        0       1       2       3       4
+0 -1.1506 -0.7983 -0.5577  0.3814  1.3371
+1 -1.5311  1.3315 -0.5713 -0.0267 -1.0857
+2 -1.1147 -0.0582 -0.4868  1.6851  0.1126
+3 -1.4953  0.8984 -0.1482 -1.5961  0.1597
+4  0.2621  0.0362  0.1847 -0.2551 -0.2710</code></pre>
+</div>
+
+<p><code>display.chop_threshold</code> sets the rounding threshold to zero when displaying a
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>. This setting does not change the
+precision at which the number is stored.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(6, 6))</code></pre>
+<pre class="code-in"><code>pd.set_option("chop_threshold", 0)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>        0       1       2       3       4       5
+0  1.2884  0.2946 -1.1658  0.8470 -0.6856  0.6091
+1 -0.3040  0.6256 -0.0593  0.2497  1.1039 -1.0875
+2  1.9980 -0.2445  0.1362  0.8863 -1.3507 -0.8863
+3 -1.0133  1.9209 -0.3882 -2.3144  0.6655  0.4026
+4  0.3996 -1.7660  0.8504  0.3881  0.9923  0.7441
+5 -0.7398 -1.0549 -0.1796  0.6396  1.5850  1.9067</code></pre>
+<pre class="code-in"><code>pd.set_option("chop_threshold", 0.5)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>        0       1       2       3       4       5
+0  1.2884  0.0000 -1.1658  0.8470 -0.6856  0.6091
+1  0.0000  0.6256  0.0000  0.0000  1.1039 -1.0875
+2  1.9980  0.0000  0.0000  0.8863 -1.3507 -0.8863
+3 -1.0133  1.9209  0.0000 -2.3144  0.6655  0.0000
+4  0.0000 -1.7660  0.8504  0.0000  0.9923  0.7441
+5 -0.7398 -1.0549  0.0000  0.6396  1.5850  1.9067</code></pre>
+<pre class="code-in"><code>pd.reset_option("chop_threshold")</code></pre>
+</div>
+
+<p><code>display.colheader_justify</code> controls the justification of the headers.
+The options are <code>'right'</code>, and <code>'left'</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    np.array([np.random.randn(6), np.random.randint(1, 9, 6) * 0.1, np.zeros(6)]).T,
+    columns=["A", "B", "C"],
+    dtype="float",
+)</code></pre>
+<pre class="code-in"><code>pd.set_option("colheader_justify", "right")</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>        A    B    C
+0  0.1040  0.1  0.0
+1  0.1741  0.5  0.0
+2 -0.4395  0.4  0.0
+3 -0.7413  0.8  0.0
+4 -0.0797  0.4  0.0
+5 -0.9229  0.3  0.0</code></pre>
+<pre class="code-in"><code>pd.set_option("colheader_justify", "left")</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   A       B    C
+0  0.1040  0.1  0.0
+1  0.1741  0.5  0.0
+2 -0.4395  0.4  0.0
+3 -0.7413  0.8  0.0
+4 -0.0797  0.4  0.0
+5 -0.9229  0.3  0.0</code></pre>
+<pre class="code-in"><code>pd.reset_option("colheader_justify")</code></pre>
+</div>
+
+<h2>Number formatting</h2>
+
+<p>pandas also allows you to set how numbers are displayed in the console.
+This option is not set through the <code>set_options</code> API.</p>
+
+<p>Use the <code>set_eng_float_format</code> function
+to alter the floating-point formatting of pandas objects to produce a particular
+format.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import numpy as np</code></pre>
+<pre class="code-in"><code>pd.set_eng_float_format(accuracy=3, use_eng_prefix=True)</code></pre>
+<pre class="code-in"><code>s = pd.Series(np.random.randn(5), index=["a", "b", "c", "d", "e"])</code></pre>
+<pre class="code-in"><code>s / 1.0e3</code></pre>
+<pre class="code-out"><code>a    303.638u
+b   -721.084u
+c   -622.696u
+d    648.250u
+e     -1.945m
+dtype: float64</code></pre>
+<pre class="code-in"><code>s / 1.0e6</code></pre>
+<pre class="code-out"><code>a    303.638n
+b   -721.084n
+c   -622.696n
+d    648.250n
+e     -1.945u
+dtype: float64</code></pre>
+</div>
+
+<p>Use <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.round.html#pandas.DataFrame.round" target="_blank" rel="noopener"><code>round()</code></a> to specifically control rounding of an individual <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a></p>
+
+<h2>Unicode formatting</h2>
+
+<div class="admonition">
+<p class="admonition-title">Warning</p>
+
+<p>Enabling this option will affect the performance for printing of DataFrame and Series (about 2 times slower).
+Use only when it is actually required.</p>
+
+</div>
+
+<p>Some East Asian countries use Unicode characters whose width corresponds to two Latin characters.
+If a DataFrame or Series contains these characters, the default output mode may not align them properly.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"国籍": ["UK", "日本"], "名前": ["Alice", "しのぶ"]})</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   国籍     名前
+0  UK  Alice
+1  日本    しのぶ</code></pre>
+</div>
+
+<p>Enabling <code>display.unicode.east_asian_width</code> allows pandas to check each character’s “East Asian Width” property.
+These characters can be aligned properly by setting this option to <code>True</code>. However, this will result in longer render
+times than the standard <code>len</code> function.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.set_option("display.unicode.east_asian_width", True)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   国籍    名前
+0    UK   Alice
+1  日本  しのぶ</code></pre>
+</div>
+
+<p>In addition, Unicode characters whose width is “ambiguous” can either be 1 or 2 characters wide depending on the
+terminal setting or encoding. The option <code>display.unicode.ambiguous_as_wide</code> can be used to handle the ambiguity.</p>
+
+<p>By default, an “ambiguous” character’s width, such as “¡” (inverted exclamation) in the example below, is taken to be 1.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"a": ["xxx", "¡¡"], "b": ["yyy", "¡¡"]})</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>     a    b
+0  xxx  yyy
+1   ¡¡   ¡¡</code></pre>
+</div>
+
+<p>Enabling <code>display.unicode.ambiguous_as_wide</code> makes pandas interpret these characters’ widths to be 2.
+(Note that this option will only be effective when <code>display.unicode.east_asian_width</code> is enabled.)</p>
+
+<p>However, setting this option incorrectly for your terminal will cause these characters to be aligned incorrectly:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.set_option("display.unicode.ambiguous_as_wide", True)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>      a     b
+0   xxx   yyy
+1  ¡¡  ¡¡</code></pre>
+</div>
+
+<h2>Table schema display</h2>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> will publish a Table Schema representation
+by default. This can be enabled globally with the
+<code>display.html.table_schema</code> option:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.set_option("display.html.table_schema", True)</code></pre>
+</div>
+
+<p>Only <code>'display.max_rows'</code> are serialized and published.</p>
+
+</section>

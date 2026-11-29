@@ -1,0 +1,1395 @@
+<!-- ===== Working with text data ===== -->
+<section id="working-with-text-data" class="sekcia" hidden>
+
+<p>Changed in version 3.0: The inference and behavior of strings changed significantly in pandas 3.0.
+See the Migration guide for the new string data type (pandas 3.0).</p>
+
+<h2>Text data types</h2>
+
+<p>There are two ways to store text data in pandas:</p>
+
+<ol>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.StringDtype.html#pandas.StringDtype" target="_blank" rel="noopener"><code>StringDtype</code></a> extension type.</p>
+
+</li>
+<li><p>NumPy <code>object</code> dtype.</p>
+
+</li>
+</ol>
+
+<p>We recommend using <a href="https://pandas.pydata.org/docs/reference/api/pandas.StringDtype.html#pandas.StringDtype" target="_blank" rel="noopener"><code>StringDtype</code></a> to store text data via the alias
+<code>dtype="str"</code> (the default when dtype of strings is inferred), see
+below for more details.</p>
+
+<p>Prior to pandas 1.0, <code>object</code> dtype was the only option. This was unfortunate
+for many reasons:</p>
+
+<ol>
+<li><p>You can accidentally store a <em>mixture</em> of strings and non-strings in an
+<code>object</code> dtype array. It’s better to have a dedicated dtype.</p>
+
+</li>
+<li><p><code>object</code> dtype breaks dtype-specific operations like <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.select_dtypes.html#pandas.DataFrame.select_dtypes" target="_blank" rel="noopener"><code>DataFrame.select_dtypes()</code></a>.
+There isn’t a clear way to select <em>just</em> text while excluding non-text
+but still object-dtype columns.</p>
+
+</li>
+<li><p>When reading code, the contents of an <code>object</code> dtype array is less clear
+than <code>'string'</code>.</p>
+
+</li>
+</ol>
+
+<p>When using <a href="https://pandas.pydata.org/docs/reference/api/pandas.StringDtype.html#pandas.StringDtype" target="_blank" rel="noopener"><code>StringDtype</code></a> with PyArrow as the storage (see below),
+users will see large performance improvements in memory as well as time
+for certain operations when compared to <code>object</code> dtype arrays. When
+not using PyArrow as the storage, the performance of <a href="https://pandas.pydata.org/docs/reference/api/pandas.StringDtype.html#pandas.StringDtype" target="_blank" rel="noopener"><code>StringDtype</code></a>
+is about the same as that of <code>object</code>. We expect future enhancements
+to significantly increase the performance and lower the memory overhead of
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.StringDtype.html#pandas.StringDtype" target="_blank" rel="noopener"><code>StringDtype</code></a> in this case.</p>
+
+<p>Changed in version 3.0: The default when pandas infers the dtype of a collection of
+strings is to use <code>dtype='str'</code>. This will use <code>np.nan</code>
+as it’s NA value and be backed by a PyArrow string array when
+PyArrow is installed, or backed by NumPy <code>object</code> array
+when PyArrow is not installed.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series(["a", "b", "c"])</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    c
+dtype: str</code></pre>
+</div>
+
+<h2>Specifying <a href="https://pandas.pydata.org/docs/reference/api/pandas.StringDtype.html#pandas.StringDtype" target="_blank" rel="noopener"><code>StringDtype</code></a> explicitly</h2>
+
+<p>When it is desired to explicitly specify the dtype, we generally recommend
+using the alias <code>dtype="str"</code> if you desire to have <code>np.nan</code> as the NA
+value or the alias <code>dtype="string"</code> if you desire to have <code>pd.NA</code> as
+the NA value.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series(["a", "b", None], dtype="str")</code></pre>
+<pre class="code-out"><code>0      a
+1      b
+2    NaN
+dtype: str</code></pre>
+<pre class="code-in"><code>pd.Series(["a", "b", None], dtype="string")</code></pre>
+<pre class="code-out"><code>0       a
+1       b
+2    &lt;NA&gt;
+dtype: string</code></pre>
+</div>
+
+<p>Specifying either alias will also convert non-string data to strings:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["a", 2, np.nan], dtype="str")</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0      a
+1      2
+2    NaN
+dtype: str</code></pre>
+<pre class="code-in"><code>type(s[1])</code></pre>
+<pre class="code-out"><code>str</code></pre>
+</div>
+
+<p>or convert from existing pandas data:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s1 = pd.Series([1, 2, pd.NA], dtype="Int64")</code></pre>
+<pre class="code-in"><code>s1</code></pre>
+<pre class="code-out"><code>0       1
+1       2
+2    &lt;NA&gt;
+dtype: Int64</code></pre>
+<pre class="code-in"><code>s2 = s1.astype("string")</code></pre>
+<pre class="code-in"><code>s2</code></pre>
+<pre class="code-out"><code>0       1
+1       2
+2    &lt;NA&gt;
+dtype: string</code></pre>
+<pre class="code-in"><code>type(s2[0])</code></pre>
+<pre class="code-out"><code>str</code></pre>
+</div>
+
+<p>However there are four distinct <a href="https://pandas.pydata.org/docs/reference/api/pandas.StringDtype.html#pandas.StringDtype" target="_blank" rel="noopener"><code>StringDtype</code></a> variants that may be utilized.
+See The four StringDtype variants section below for details.</p>
+
+<h2>String methods</h2>
+
+<p>Series and Index are equipped with a set of string processing methods
+that make it easy to operate on each element of the array. Perhaps most
+importantly, these methods exclude missing/NA values automatically. These are
+accessed via the <code>str</code> attribute and generally have names matching
+the equivalent (scalar) built-in string methods:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(
+    ["A", "B", "C", "Aaba", np.nan, "dog", "cat"],
+    dtype="str",
+)</code></pre>
+<pre class="code-in"><code>s.str.lower()</code></pre>
+<pre class="code-out"><code>0       a
+1       b
+2       c
+3    aaba
+4     NaN
+5     dog
+6     cat
+dtype: str</code></pre>
+<pre class="code-in"><code>s.str.upper()</code></pre>
+<pre class="code-out"><code>0       A
+1       B
+2       C
+3    AABA
+4     NaN
+5     DOG
+6     CAT
+dtype: str</code></pre>
+<pre class="code-in"><code>s.str.len()</code></pre>
+<pre class="code-out"><code>0    1.0
+1    1.0
+2    1.0
+3    4.0
+4    NaN
+5    3.0
+6    3.0
+dtype: float64</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>idx = pd.Index([" jack", "jill ", " jesse ", "frank"])</code></pre>
+<pre class="code-in"><code>idx.str.strip()</code></pre>
+<pre class="code-out"><code>Index(['jack', 'jill', 'jesse', 'frank'], dtype='str')</code></pre>
+<pre class="code-in"><code>idx.str.lstrip()</code></pre>
+<pre class="code-out"><code>Index(['jack', 'jill ', 'jesse ', 'frank'], dtype='str')</code></pre>
+<pre class="code-in"><code>idx.str.rstrip()</code></pre>
+<pre class="code-out"><code>Index([' jack', 'jill', ' jesse', 'frank'], dtype='str')</code></pre>
+</div>
+
+<p>The string methods on Index are especially useful for cleaning up or
+transforming DataFrame columns. For instance, you may have columns with
+leading or trailing whitespace:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    np.random.randn(3, 2),
+    columns=[" Column A ", " Column B "],
+    index=range(3),
+)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   Column A   Column B
+0   0.469112  -0.282863
+1  -1.509059  -1.135632
+2   1.212112  -0.173215</code></pre>
+</div>
+
+<p>Since <code>df.columns</code> is an Index object, we can use the <code>.str</code> accessor</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.columns.str.strip()</code></pre>
+<pre class="code-out"><code>Index(['Column A', 'Column B'], dtype='str')</code></pre>
+<pre class="code-in"><code>df.columns.str.lower()</code></pre>
+<pre class="code-out"><code>Index([' column a ', ' column b '], dtype='str')</code></pre>
+</div>
+
+<p>These string methods can then be used to clean up the columns as needed.
+Here we are removing leading and trailing whitespaces, lower casing all names,
+and replacing any remaining whitespaces with underscores:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.columns = df.columns.str.strip().str.lower().str.replace(" ", "_")</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   column_a  column_b
+0  0.469112 -0.282863
+1 -1.509059 -1.135632
+2  1.212112 -0.173215</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>If you have a <code>Series</code> where lots of elements are repeated
+(i.e. the number of unique elements in the <code>Series</code> is a lot smaller than the length of the
+<code>Series</code>), it can be faster to convert the original <code>Series</code> to one of type
+<code>category</code> and then use <code>.str.&lt;method&gt;</code> or <code>.dt.&lt;property&gt;</code> on that.
+The performance difference comes from the fact that, for <code>Series</code> of type <code>category</code>, the
+string operations are done on the <code>.categories</code> and not on each element of the
+<code>Series</code>.</p>
+
+<p>Please note that a <code>Series</code> of type <code>category</code> with string <code>.categories</code> has
+some limitations in comparison to <code>Series</code> of type string (e.g. you can’t add strings to
+each other: <code>s + " " + s</code> won’t work if <code>s</code> is a <code>Series</code> of type <code>category</code>). Also,
+<code>.str</code> methods which operate on elements of type <code>list</code> are not available on such a
+<code>Series</code>.</p>
+
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Warning</p>
+
+<p>The type of the Series is inferred and is one among the allowed types (i.e. strings).</p>
+
+<p>Generally speaking, the <code>.str</code> accessor is intended to work only on strings. With very few
+exceptions, other uses are not supported, and may be disabled at a later point.</p>
+
+</div>
+
+<h2>Splitting and replacing strings</h2>
+
+<p>Methods like <code>split</code> return a Series of lists:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s2 = pd.Series(["a_b_c", "c_d_e", np.nan, "f_g_h"], dtype="str")</code></pre>
+<pre class="code-in"><code>s2.str.split("_")</code></pre>
+<pre class="code-out"><code>0    [a, b, c]
+1    [c, d, e]
+2          NaN
+3    [f, g, h]
+dtype: object</code></pre>
+</div>
+
+<p>Elements in the split lists can be accessed using <code>get</code> or <code>[]</code> notation:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s2.str.split("_").str.get(1)</code></pre>
+<pre class="code-out"><code>0      b
+1      d
+2    NaN
+3      g
+dtype: object</code></pre>
+<pre class="code-in"><code>s2.str.split("_").str[1]</code></pre>
+<pre class="code-out"><code>0      b
+1      d
+2    NaN
+3      g
+dtype: object</code></pre>
+</div>
+
+<p>It is easy to expand this to return a DataFrame using <code>expand</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s2.str.split("_", expand=True)</code></pre>
+<pre class="code-out"><code>     0    1    2
+0    a    b    c
+1    c    d    e
+2  NaN  NaN  NaN
+3    f    g    h</code></pre>
+</div>
+
+<p>When original <code>Series</code> has <a href="https://pandas.pydata.org/docs/reference/api/pandas.StringDtype.html#pandas.StringDtype" target="_blank" rel="noopener"><code>StringDtype</code></a>, the output columns will all
+be <a href="https://pandas.pydata.org/docs/reference/api/pandas.StringDtype.html#pandas.StringDtype" target="_blank" rel="noopener"><code>StringDtype</code></a> as well.</p>
+
+<p>It is also possible to limit the number of splits:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s2.str.split("_", expand=True, n=1)</code></pre>
+<pre class="code-out"><code>     0    1
+0    a  b_c
+1    c  d_e
+2  NaN  NaN
+3    f  g_h</code></pre>
+</div>
+
+<p><code>rsplit</code> is similar to <code>split</code> except it works in the reverse direction,
+i.e., from the end of the string to the beginning of the string:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s2.str.rsplit("_", expand=True, n=1)</code></pre>
+<pre class="code-out"><code>     0    1
+0  a_b    c
+1  c_d    e
+2  NaN  NaN
+3  f_g    h</code></pre>
+</div>
+
+<p><code>replace</code> optionally uses <a href="https://docs.python.org/3/library/re.html" target="_blank" rel="noopener">regular expressions</a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s3 = pd.Series(
+    ["A", "B", "C", "Aaba", "Baca", "", np.nan, "CABA", "dog", "cat"],
+    dtype="str",
+)</code></pre>
+<pre class="code-in"><code>s3</code></pre>
+<pre class="code-out"><code>0       A
+1       B
+2       C
+3    Aaba
+4    Baca
+5
+6     NaN
+7    CABA
+8     dog
+9     cat
+dtype: str</code></pre>
+<pre class="code-in"><code>s3.str.replace("^.a|dog", "XX-XX ", case=False, regex=True)</code></pre>
+<pre class="code-out"><code>0           A
+1           B
+2           C
+3    XX-XX ba
+4    XX-XX ca
+5
+6         NaN
+7    XX-XX BA
+8      XX-XX
+9     XX-XX t
+dtype: str</code></pre>
+</div>
+
+<p>Changed in version 2.0: Single character pattern with <code>regex=True</code> will also be treated as regular expressions:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s4 = pd.Series(["a.b", ".", "b", np.nan, ""], dtype="str")</code></pre>
+<pre class="code-in"><code>s4</code></pre>
+<pre class="code-out"><code>0    a.b
+1      .
+2      b
+3    NaN
+4
+dtype: str</code></pre>
+<pre class="code-in"><code>s4.str.replace(".", "a", regex=True)</code></pre>
+<pre class="code-out"><code>0    aaa
+1      a
+2      a
+3    NaN
+4
+dtype: str</code></pre>
+</div>
+
+<p>If you want literal replacement of a string (equivalent to <a href="https://docs.python.org/3/builtins/stdtypes.html#str.replace" target="_blank" rel="noopener"><code>str.replace()</code></a>), you
+can set the optional <code>regex</code> parameter to <code>False</code>, rather than escaping each
+character. In this case both <code>pat</code> and <code>repl</code> must be strings:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dollars = pd.Series(["12", "-$10", "$10,000"], dtype="str")</code></pre>
+<pre class="code-out"><code># These lines are equivalent</code></pre>
+<pre class="code-in"><code>dollars.str.replace(r"-\$", "-", regex=True)</code></pre>
+<pre class="code-out"><code>0         12
+1        -10
+2    $10,000
+dtype: str</code></pre>
+<pre class="code-in"><code>dollars.str.replace("-$", "-", regex=False)</code></pre>
+<pre class="code-out"><code>0         12
+1        -10
+2    $10,000
+dtype: str</code></pre>
+</div>
+
+<p>The <code>replace</code> method can also take a callable as replacement. It is called
+on every <code>pat</code> using <a href="https://docs.python.org/3/library/re.html#re.sub" target="_blank" rel="noopener"><code>re.sub()</code></a>. The callable should expect one
+positional argument (a regex object) and return a string.</p>
+
+<div class="code-block">
+<pre class="code-out"><code># Reverse every lowercase alphabetic word</code></pre>
+<pre class="code-in"><code>pat = r"[a-z]+"</code></pre>
+<pre class="code-in"><code>def repl(m):
+    return m.group(0)[::-1]</code></pre>
+<pre class="code-in"><code>pd.Series(["foo 123", "bar baz", np.nan], dtype="str").str.replace(
+    pat, repl, regex=True
+)</code></pre>
+<pre class="code-out"><code>0    oof 123
+1    rab zab
+2        NaN
+dtype: str
+
+# Using regex groups</code></pre>
+<pre class="code-in"><code>pat = r"(?P&lt;one&gt;\w+) (?P&lt;two&gt;\w+) (?P&lt;three&gt;\w+)"</code></pre>
+<pre class="code-in"><code>def repl(m):
+    return m.group("two").swapcase()</code></pre>
+<pre class="code-in"><code>pd.Series(["Foo Bar Baz", np.nan], dtype="str").str.replace(
+    pat, repl, regex=True
+)</code></pre>
+<pre class="code-out"><code>0    bAR
+1    NaN
+dtype: str</code></pre>
+</div>
+
+<p>The <code>replace</code> method also accepts a compiled regular expression object
+from <a href="https://docs.python.org/3/library/re.html#re.compile" target="_blank" rel="noopener"><code>re.compile()</code></a> as a pattern. All flags should be included in the
+compiled regular expression object.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import re</code></pre>
+<pre class="code-in"><code>regex_pat = re.compile(r"^.a|dog", flags=re.IGNORECASE)</code></pre>
+<pre class="code-in"><code>s3.str.replace(regex_pat, "XX-XX ", regex=True)</code></pre>
+<pre class="code-out"><code>0           A
+1           B
+2           C
+3    XX-XX ba
+4    XX-XX ca
+5
+6         NaN
+7    XX-XX BA
+8      XX-XX
+9     XX-XX t
+dtype: str</code></pre>
+</div>
+
+<p>Including a <code>flags</code> argument when calling <code>replace</code> with a compiled
+regular expression object will raise a <code>ValueError</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s3.str.replace(regex_pat, 'XX-XX ', flags=re.IGNORECASE)</code></pre>
+<pre class="code-out"><code>---------------------------------------------------------------------------
+ValueError: case and flags cannot be set when pat is a compiled regex</code></pre>
+</div>
+
+<p><code>removeprefix</code> and <code>removesuffix</code> have the same effect as <code>str.removeprefix</code> and <code>str.removesuffix</code> added in
+<a href="https://docs.python.org/3/library/stdtypes.html#str.removeprefix" target="_blank" rel="noopener">Python 3.9</a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["str_foo", "str_bar", "no_prefix"])</code></pre>
+<pre class="code-in"><code>s.str.removeprefix("str_")</code></pre>
+<pre class="code-out"><code>0          foo
+1          bar
+2    no_prefix
+dtype: str</code></pre>
+<pre class="code-in"><code>s = pd.Series(["foo_str", "bar_str", "no_suffix"])</code></pre>
+<pre class="code-in"><code>s.str.removesuffix("_str")</code></pre>
+<pre class="code-out"><code>0          foo
+1          bar
+2    no_suffix
+dtype: str</code></pre>
+</div>
+
+<h2>Concatenation</h2>
+
+<p>There are several ways to concatenate a <code>Series</code> or <code>Index</code>, either with itself or others, all based on <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.cat.html#pandas.Series.str.cat" target="_blank" rel="noopener"><code>cat()</code></a>,
+resp. <code>Index.str.cat</code>.</p>
+
+<h3>Concatenating a single Series into a string</h3>
+
+<p>The content of a <code>Series</code> (or <code>Index</code>) can be concatenated:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["a", "b", "c", "d"], dtype="str")</code></pre>
+<pre class="code-in"><code>s.str.cat(sep=",")</code></pre>
+<pre class="code-out"><code>'a,b,c,d'</code></pre>
+</div>
+
+<p>If not specified, the keyword <code>sep</code> for the separator defaults to the empty string, <code>sep=''</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.str.cat()</code></pre>
+<pre class="code-out"><code>'abcd'</code></pre>
+</div>
+
+<p>By default, missing values are ignored. Using <code>na_rep</code>, they can be given a representation:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>t = pd.Series(["a", "b", np.nan, "d"], dtype="str")</code></pre>
+<pre class="code-in"><code>t.str.cat(sep=",")</code></pre>
+<pre class="code-out"><code>'a,b,d'</code></pre>
+<pre class="code-in"><code>t.str.cat(sep=",", na_rep="-")</code></pre>
+<pre class="code-out"><code>'a,b,-,d'</code></pre>
+</div>
+
+<h3>Concatenating a Series and something list-like into a Series</h3>
+
+<p>The first argument to <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.cat.html#pandas.Series.str.cat" target="_blank" rel="noopener"><code>cat()</code></a> can be a list-like object, provided that it matches the length of the calling <code>Series</code> (or <code>Index</code>).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.str.cat(["A", "B", "C", "D"])</code></pre>
+<pre class="code-out"><code>0    aA
+1    bB
+2    cC
+3    dD
+dtype: str</code></pre>
+</div>
+
+<p>Missing values on either side will result in missing values in the result as well, <em>unless</em> <code>na_rep</code> is specified:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.str.cat(t)</code></pre>
+<pre class="code-out"><code>0     aa
+1     bb
+2    NaN
+3     dd
+dtype: str</code></pre>
+<pre class="code-in"><code>s.str.cat(t, na_rep="-")</code></pre>
+<pre class="code-out"><code>0    aa
+1    bb
+2    c-
+3    dd
+dtype: str</code></pre>
+</div>
+
+<h3>Concatenating a Series and something array-like into a Series</h3>
+
+<p>The parameter <code>others</code> can also be two-dimensional. In this case, the number or rows must match the lengths of the calling <code>Series</code> (or <code>Index</code>).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>d = pd.concat([t, s], axis=1)</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    c
+3    d
+dtype: str</code></pre>
+<pre class="code-in"><code>d</code></pre>
+<pre class="code-out"><code>     0  1
+0    a  a
+1    b  b
+2  NaN  c
+3    d  d</code></pre>
+<pre class="code-in"><code>s.str.cat(d, na_rep="-")</code></pre>
+<pre class="code-out"><code>0    aaa
+1    bbb
+2    c-c
+3    ddd
+dtype: str</code></pre>
+</div>
+
+<h3>Concatenating a Series and an indexed object into a Series, with alignment</h3>
+
+<p>For concatenation with a <code>Series</code> or <code>DataFrame</code>, it is possible to align the indexes before concatenation by setting
+the <code>join</code>-keyword.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>u = pd.Series(["b", "d", "a", "c"], index=[1, 3, 0, 2], dtype="str")</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    c
+3    d
+dtype: str</code></pre>
+<pre class="code-in"><code>u</code></pre>
+<pre class="code-out"><code>1    b
+3    d
+0    a
+2    c
+dtype: str</code></pre>
+<pre class="code-in"><code>s.str.cat(u)</code></pre>
+<pre class="code-out"><code>0    aa
+1    bb
+2    cc
+3    dd
+dtype: str</code></pre>
+<pre class="code-in"><code>s.str.cat(u, join="left")</code></pre>
+<pre class="code-out"><code>0    aa
+1    bb
+2    cc
+3    dd
+dtype: str</code></pre>
+</div>
+
+<p>The usual options are available for <code>join</code> (one of <code>'left', 'outer', 'inner', 'right'</code>).
+In particular, alignment also means that the different lengths do not need to coincide anymore.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>v = pd.Series(["z", "a", "b", "d", "e"], index=[-1, 0, 1, 3, 4], dtype="str")</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    c
+3    d
+dtype: str</code></pre>
+<pre class="code-in"><code>v</code></pre>
+<pre class="code-out"><code>-1    z
+ 0    a
+ 1    b
+ 3    d
+ 4    e
+dtype: str</code></pre>
+<pre class="code-in"><code>s.str.cat(v, join="left", na_rep="-")</code></pre>
+<pre class="code-out"><code>0    aa
+1    bb
+2    c-
+3    dd
+dtype: str</code></pre>
+<pre class="code-in"><code>s.str.cat(v, join="outer", na_rep="-")</code></pre>
+<pre class="code-out"><code>-1    -z
+ 0    aa
+ 1    bb
+ 2    c-
+ 3    dd
+ 4    -e
+dtype: str</code></pre>
+</div>
+
+<p>The same alignment can be used when <code>others</code> is a <code>DataFrame</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>f = d.loc[[3, 2, 1, 0], :]</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    c
+3    d
+dtype: str</code></pre>
+<pre class="code-in"><code>f</code></pre>
+<pre class="code-out"><code>     0  1
+3    d  d
+2  NaN  c
+1    b  b
+0    a  a</code></pre>
+<pre class="code-in"><code>s.str.cat(f, join="left", na_rep="-")</code></pre>
+<pre class="code-out"><code>0    aaa
+1    bbb
+2    c-c
+3    ddd
+dtype: str</code></pre>
+</div>
+
+<h3>Concatenating a Series and many objects into a Series</h3>
+
+<p>Several array-like items (specifically: <code>Series</code>, <code>Index</code>, and 1-dimensional variants of <code>np.ndarray</code>)
+can be combined in a list-like container (including iterators, <code>dict</code>-views, etc.).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    a
+1    b
+2    c
+3    d
+dtype: str</code></pre>
+<pre class="code-in"><code>u</code></pre>
+<pre class="code-out"><code>1    b
+3    d
+0    a
+2    c
+dtype: str</code></pre>
+<pre class="code-in"><code>s.str.cat([u, u.to_numpy()], join="left")</code></pre>
+<pre class="code-out"><code>0    aab
+1    bbd
+2    cca
+3    ddc
+dtype: str</code></pre>
+</div>
+
+<p>All elements without an index (e.g. <code>np.ndarray</code>) within the passed list-like must match in length to the calling <code>Series</code> (or <code>Index</code>),
+but <code>Series</code> and <code>Index</code> may have arbitrary length (as long as alignment is not disabled with <code>join=None</code>):</p>
+
+<div class="code-block">
+<pre class="code-in"><code>v</code></pre>
+<pre class="code-out"><code>-1    z
+ 0    a
+ 1    b
+ 3    d
+ 4    e
+dtype: str</code></pre>
+<pre class="code-in"><code>s.str.cat([v, u, u.to_numpy()], join="outer", na_rep="-")</code></pre>
+<pre class="code-out"><code>-1    -z--
+0     aaab
+1     bbbd
+2     c-ca
+3     dddc
+4     -e--
+dtype: str</code></pre>
+</div>
+
+<p>If using <code>join='right'</code> on a list-like of <code>others</code> that contains different indexes,
+the union of these indexes will be used as the basis for the final concatenation:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>u.loc[[3]]</code></pre>
+<pre class="code-out"><code>3    d
+dtype: str</code></pre>
+<pre class="code-in"><code>v.loc[[-1, 0]]</code></pre>
+<pre class="code-out"><code>-1    z
+ 0    a
+dtype: str</code></pre>
+<pre class="code-in"><code>s.str.cat([u.loc[[3]], v.loc[[-1, 0]]], join="right", na_rep="-")</code></pre>
+<pre class="code-out"><code> 3    dd-
+-1    --z
+ 0    a-a
+dtype: str</code></pre>
+</div>
+
+<h2>Indexing with <code>.str</code></h2>
+
+<p>You can use <code>[]</code> notation to directly index by position locations. If you index past the end
+of the string, the result will be a <code>NaN</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(
+    ["A", "B", "C", "Aaba", "Baca", np.nan, "CABA", "dog", "cat"], dtype="str"
+)</code></pre>
+<pre class="code-in"><code>s.str[0]</code></pre>
+<pre class="code-out"><code>0      A
+1      B
+2      C
+3      A
+4      B
+5    NaN
+6      C
+7      d
+8      c
+dtype: str</code></pre>
+<pre class="code-in"><code>s.str[1]</code></pre>
+<pre class="code-out"><code>0    NaN
+1    NaN
+2    NaN
+3      a
+4      a
+5    NaN
+6      A
+7      o
+8      a
+dtype: str</code></pre>
+</div>
+
+<h2>Extracting substrings</h2>
+
+<h3>Extract first match in each subject (extract)</h3>
+
+<p>The <code>extract</code> method accepts a <a href="https://docs.python.org/3/library/re.html" target="_blank" rel="noopener">regular expression</a> with at least one
+capture group.</p>
+
+<p>Extracting a regular expression with more than one group returns a
+DataFrame with one column per group.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series(
+    ["a1", "b2", "c3"],
+    dtype="str",
+).str.extract(r"([ab])(\d)", expand=False)</code></pre>
+<pre class="code-out"><code>     0    1
+0    a    1
+1    b    2
+2  NaN  NaN</code></pre>
+</div>
+
+<p>Elements that do not match return a row filled with <code>NaN</code>. Thus, a
+Series of messy strings can be “converted” into a like-indexed Series
+or DataFrame of cleaned-up or more useful strings, without
+necessitating <code>get()</code> to access tuples or <code>re.match</code> objects. The
+dtype of the result is always object, even if no match is found and
+the result only contains <code>NaN</code>.</p>
+
+<p>Named groups like</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series(["a1", "b2", "c3"], dtype="str").str.extract(
+    r"(?P&lt;letter&gt;[ab])(?P&lt;digit&gt;\d)", expand=False
+)</code></pre>
+<pre class="code-out"><code>  letter digit
+0      a     1
+1      b     2
+2    NaN   NaN</code></pre>
+</div>
+
+<p>and optional groups like</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series(
+    ["a1", "b2", "3"],
+    dtype="str",
+).str.extract(r"([ab])?(\d)", expand=False)</code></pre>
+<pre class="code-out"><code>     0  1
+0    a  1
+1    b  2
+2  NaN  3</code></pre>
+</div>
+
+<p>can also be used. Note that any capture group names in the regular
+expression will be used for column names; otherwise capture group
+numbers will be used.</p>
+
+<p>Extracting a regular expression with one group returns a <code>DataFrame</code>
+with one column if <code>expand=True</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series(["a1", "b2", "c3"], dtype="str").str.extract(r"[ab](\d)", expand=True)</code></pre>
+<pre class="code-out"><code>     0
+0    1
+1    2
+2  NaN</code></pre>
+</div>
+
+<p>It returns a Series if <code>expand=False</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series(["a1", "b2", "c3"], dtype="str").str.extract(r"[ab](\d)", expand=False)</code></pre>
+<pre class="code-out"><code>0      1
+1      2
+2    NaN
+dtype: str</code></pre>
+</div>
+
+<p>Calling on an <code>Index</code> with a regex with exactly one capture group
+returns a <code>DataFrame</code> with one column if <code>expand=True</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["a1", "b2", "c3"], ["A11", "B22", "C33"], dtype="str")</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>A11    a1
+B22    b2
+C33    c3
+dtype: str</code></pre>
+<pre class="code-in"><code>s.index.str.extract("(?P&lt;letter&gt;[a-zA-Z])", expand=True)</code></pre>
+<pre class="code-out"><code>  letter
+0      A
+1      B
+2      C</code></pre>
+</div>
+
+<p>It returns an <code>Index</code> if <code>expand=False</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.index.str.extract("(?P&lt;letter&gt;[a-zA-Z])", expand=False)</code></pre>
+<pre class="code-out"><code>Index(['A', 'B', 'C'], dtype='str', name='letter')</code></pre>
+</div>
+
+<p>Calling on an <code>Index</code> with a regex with more than one capture group
+returns a <code>DataFrame</code> if <code>expand=True</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.index.str.extract("(?P&lt;letter&gt;[a-zA-Z])([0-9]+)", expand=True)</code></pre>
+<pre class="code-out"><code>  letter   1
+0      A  11
+1      B  22
+2      C  33</code></pre>
+</div>
+
+<p>It raises <code>ValueError</code> if <code>expand=False</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.index.str.extract("(?P&lt;letter&gt;[a-zA-Z])([0-9]+)", expand=False)</code></pre>
+<pre class="code-out"><code>---------------------------------------------------------------------------
+ValueError                                Traceback (most recent call last)
+Cell In[104], line 1
+----&gt; 1 s.index.str.extract("(?P&lt;letter&gt;[a-zA-Z])([0-9]+)", expand=False)
+
+File ~/work/pandas/pandas/pandas/core/strings/accessor.py:142, in forbid_nonstring_types.&lt;locals&gt;._forbid_nonstring_types.&lt;locals&gt;.wrapper(self, *args, **kwargs)
+    137     msg = (
+    138         f"Cannot use .str.{func_name} with values of "
+    139         f"inferred dtype '{self._inferred_dtype}'."
+    140     )
+    141     raise TypeError(msg)
+--&gt; 142 return func(self, *args, **kwargs)
+
+File ~/work/pandas/pandas/pandas/core/strings/accessor.py:3428, in StringMethods.extract(self, pat, flags, expand)
+   3425     raise ValueError("pattern contains no capture groups")
+   3427 if not expand and regex.groups &gt; 1 and isinstance(self._data, ABCIndex):
+-&gt; 3428     raise ValueError("only one regex group is supported with Index")
+   3430 obj = self._data
+   3431 result_dtype = _result_dtype(obj)
+
+ValueError: only one regex group is supported with Index</code></pre>
+</div>
+
+<p>The table below summarizes the behavior of <code>extract(expand=False)</code>
+(input subject in first column, number of groups in regex in
+first row)</p>
+
+<table>
+<tbody>
+<tr><td></td><td>1 group</td><td>&gt;1 group</td></tr>
+<tr><td>Index</td><td>Index</td><td>ValueError</td></tr>
+<tr><td>Series</td><td>Series</td><td>DataFrame</td></tr>
+</tbody>
+</table>
+
+<h3>Extract all matches in each subject (extractall)</h3>
+
+<p>Unlike <code>extract</code> (which returns only the first match),</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["a1a2", "b1", "c1"], index=["A", "B", "C"], dtype="str")</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>A    a1a2
+B      b1
+C      c1
+dtype: str</code></pre>
+<pre class="code-in"><code>two_groups = "(?P&lt;letter&gt;[a-z])(?P&lt;digit&gt;[0-9])"</code></pre>
+<pre class="code-in"><code>s.str.extract(two_groups, expand=True)</code></pre>
+<pre class="code-out"><code>  letter digit
+A      a     1
+B      b     1
+C      c     1</code></pre>
+</div>
+
+<p>the <code>extractall</code> method returns every match. The result of
+<code>extractall</code> is always a <code>DataFrame</code> with a <code>MultiIndex</code> on its
+rows. The last level of the <code>MultiIndex</code> is named <code>match</code> and
+indicates the order in the subject.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.str.extractall(two_groups)</code></pre>
+<pre class="code-out"><code>        letter digit
+  match
+A 0          a     1
+  1          a     2
+B 0          b     1
+C 0          c     1</code></pre>
+</div>
+
+<p>When each subject string in the Series has exactly one match,</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["a3", "b3", "c2"], dtype="str")</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    a3
+1    b3
+2    c2
+dtype: str</code></pre>
+</div>
+
+<p>then <code>extractall(pat).xs(0, level='match')</code> gives the same result as
+<code>extract(pat)</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>extract_result = s.str.extract(two_groups, expand=True)</code></pre>
+<pre class="code-in"><code>extract_result</code></pre>
+<pre class="code-out"><code>  letter digit
+0      a     3
+1      b     3
+2      c     2</code></pre>
+<pre class="code-in"><code>extractall_result = s.str.extractall(two_groups)</code></pre>
+<pre class="code-in"><code>extractall_result</code></pre>
+<pre class="code-out"><code>        letter digit
+  match
+0 0          a     3
+1 0          b     3
+2 0          c     2</code></pre>
+<pre class="code-in"><code>extractall_result.xs(0, level="match")</code></pre>
+<pre class="code-out"><code>  letter digit
+0      a     3
+1      b     3
+2      c     2</code></pre>
+</div>
+
+<p><code>Index</code> also supports <code>.str.extractall</code>. It returns a <code>DataFrame</code> which has the
+same result as a <code>Series.str.extractall</code> with a default index (starts from 0).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Index(["a1a2", "b1", "c1"]).str.extractall(two_groups)</code></pre>
+<pre class="code-out"><code>        letter digit
+  match
+0 0          a     1
+  1          a     2
+1 0          b     1
+2 0          c     1</code></pre>
+<pre class="code-in"><code>pd.Series(["a1a2", "b1", "c1"], dtype="str").str.extractall(two_groups)</code></pre>
+<pre class="code-out"><code>        letter digit
+  match
+0 0          a     1
+  1          a     2
+1 0          b     1
+2 0          c     1</code></pre>
+</div>
+
+<h2>Testing for strings that match or contain a pattern</h2>
+
+<p>You can check whether elements contain a pattern:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pattern = r"[0-9][a-z]"</code></pre>
+<pre class="code-in"><code>pd.Series(
+    ["1", "2", "3a", "3b", "03c", "4dx"],
+    dtype="str",
+).str.contains(pattern)</code></pre>
+<pre class="code-out"><code>0    False
+1    False
+2     True
+3     True
+4     True
+5     True
+dtype: bool</code></pre>
+</div>
+
+<p>Or whether elements match a pattern:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series(
+    ["1", "2", "3a", "3b", "03c", "4dx"],
+    dtype="str",
+).str.match(pattern)</code></pre>
+<pre class="code-out"><code>0    False
+1    False
+2     True
+3     True
+4    False
+5     True
+dtype: bool</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series(
+    ["1", "2", "3a", "3b", "03c", "4dx"],
+    dtype="str",
+).str.fullmatch(pattern)</code></pre>
+<pre class="code-out"><code>0    False
+1    False
+2     True
+3     True
+4    False
+5    False
+dtype: bool</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>The distinction between <code>match</code>, <code>fullmatch</code>, and <code>contains</code> is strictness:
+<code>fullmatch</code> tests whether the entire string matches the regular expression;
+<code>match</code> tests whether there is a match of the regular expression that begins
+at the first character of the string; and <code>contains</code> tests whether there is
+a match of the regular expression at any position within the string.</p>
+
+<p>The corresponding functions in the <code>re</code> package for these three match modes are
+<a href="https://docs.python.org/3/library/re.html#re.fullmatch" target="_blank" rel="noopener">re.fullmatch</a>,
+<a href="https://docs.python.org/3/library/re.html#re.match" target="_blank" rel="noopener">re.match</a>, and
+<a href="https://docs.python.org/3/library/re.html#re.search" target="_blank" rel="noopener">re.search</a>,
+respectively.</p>
+
+</div>
+
+<p>Methods like <code>match</code>, <code>fullmatch</code>, <code>contains</code>, <code>startswith</code>, and
+<code>endswith</code> take an extra <code>na</code> argument so missing values can be considered
+True or False:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s4 = pd.Series(
+    ["A", "B", "C", "Aaba", "Baca", np.nan, "CABA", "dog", "cat"], dtype="str"
+)</code></pre>
+<pre class="code-in"><code>s4.str.contains("A", na=False)</code></pre>
+<pre class="code-out"><code>0     True
+1    False
+2    False
+3     True
+4    False
+5    False
+6     True
+7    False
+8    False
+dtype: bool</code></pre>
+</div>
+
+<h2>Creating indicator variables</h2>
+
+<p>You can extract dummy variables from string columns.
+For example if they are separated by a <code>'|'</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["a", "a|b", np.nan, "a|c"], dtype="str")</code></pre>
+<pre class="code-in"><code>s.str.get_dummies(sep="|")</code></pre>
+<pre class="code-out"><code>   a  b  c
+0  1  0  0
+1  1  1  0
+2  0  0  0
+3  1  0  1</code></pre>
+</div>
+
+<p>String <code>Index</code> also supports <code>get_dummies</code> which returns a <code>MultiIndex</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>idx = pd.Index(["a", "a|b", np.nan, "a|c"])</code></pre>
+<pre class="code-in"><code>idx.str.get_dummies(sep="|")</code></pre>
+<pre class="code-out"><code>MultiIndex([(1, 0, 0),
+            (1, 1, 0),
+            (0, 0, 0),
+            (1, 0, 1)],
+           names=['a', 'b', 'c'])</code></pre>
+</div>
+
+<p>See also <a href="https://pandas.pydata.org/docs/reference/api/pandas.get_dummies.html#pandas.get_dummies" target="_blank" rel="noopener"><code>get_dummies()</code></a>.</p>
+
+<h2>Behavior differences</h2>
+
+<p>Differences in behavior will be primarily due to the kind of NA value.</p>
+
+<h3><code>StringDtype</code> with <code>np.nan</code> NA values</h3>
+
+<ol>
+<li><p>Like <code>dtype="object"</code>, string accessor methods
+that return <strong>integer</strong> output will return a NumPy array that is
+either dtype int or float depending on the presence of NA values.
+Methods returning <strong>boolean</strong> output will return a NumPy array this is
+dtype bool, with the value <code>False</code> when an NA value is encountered.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["a", None, "b"], dtype="str")</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0      a
+1    NaN
+2      b
+dtype: str</code></pre>
+<pre class="code-in"><code>s.str.count("a")</code></pre>
+<pre class="code-out"><code>0    1.0
+1    NaN
+2    0.0
+dtype: float64</code></pre>
+<pre class="code-in"><code>s.dropna().str.count("a")</code></pre>
+<pre class="code-out"><code>0    1
+2    0
+dtype: int64</code></pre>
+</div>
+
+<p>When NA values are present, the output dtype is float64. However
+<strong>boolean</strong> output results in <code>False</code> for the NA values.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.str.isdigit()</code></pre>
+<pre class="code-out"><code>0    False
+1    False
+2    False
+dtype: bool</code></pre>
+<pre class="code-in"><code>s.str.match("a")</code></pre>
+<pre class="code-out"><code>0     True
+1    False
+2    False
+dtype: bool</code></pre>
+</div>
+
+</li>
+<li><p>Some string methods, like <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.decode.html#pandas.Series.str.decode" target="_blank" rel="noopener"><code>Series.str.decode()</code></a>, are not
+available because the underlying array can only contain
+strings, not bytes.</p>
+
+</li>
+<li><p>Comparison operations will return a NumPy array with dtype bool. Missing
+values will always compare as unequal just as <code>np.nan</code> does.</p>
+
+</li>
+</ol>
+
+<h3><code>StringDtype</code> with <code>pd.NA</code> NA values</h3>
+
+<ol>
+<li><p>String accessor methods
+that return <strong>integer</strong> output will always return a nullable integer dtype,
+rather than either int or float dtype (depending on the presence of NA values).
+Methods returning <strong>boolean</strong> output will return a nullable boolean dtype.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["a", None, "b"], dtype="string")</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0       a
+1    &lt;NA&gt;
+2       b
+dtype: string</code></pre>
+<pre class="code-in"><code>s.str.count("a")</code></pre>
+<pre class="code-out"><code>0       1
+1    &lt;NA&gt;
+2       0
+dtype: Int64</code></pre>
+<pre class="code-in"><code>s.dropna().str.count("a")</code></pre>
+<pre class="code-out"><code>0    1
+2    0
+dtype: Int64</code></pre>
+</div>
+
+<p>Both outputs are <code>Int64</code> dtype. Similarly for methods returning boolean values.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.str.isdigit()</code></pre>
+<pre class="code-out"><code>0    False
+1     &lt;NA&gt;
+2    False
+dtype: boolean</code></pre>
+<pre class="code-in"><code>s.str.match("a")</code></pre>
+<pre class="code-out"><code>0     True
+1     &lt;NA&gt;
+2    False
+dtype: boolean</code></pre>
+</div>
+
+</li>
+<li><p>Some string methods, like <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.decode.html#pandas.Series.str.decode" target="_blank" rel="noopener"><code>Series.str.decode()</code></a> because the underlying
+array can only contain strings, not bytes.</p>
+
+</li>
+<li><p>Comparison operations will return an object with <a href="https://pandas.pydata.org/docs/reference/api/pandas.BooleanDtype.html#pandas.BooleanDtype" target="_blank" rel="noopener"><code>BooleanDtype</code></a>,
+rather than a <code>bool</code> dtype object. Missing values will propagate
+in comparison operations, rather than always comparing
+unequal like <code>numpy.nan</code>.</p>
+
+</li>
+</ol>
+
+<div class="admonition">
+<p class="admonition-title">Important</p>
+
+<p>Everything else that follows in the rest of this document applies equally to
+<code>'str'</code>, <code>'string'</code>, and <code>object</code> dtype.</p>
+
+</div>
+
+<h2>The four <a href="https://pandas.pydata.org/docs/reference/api/pandas.StringDtype.html#pandas.StringDtype" target="_blank" rel="noopener"><code>StringDtype</code></a> variants</h2>
+
+<p>There are four <a href="https://pandas.pydata.org/docs/reference/api/pandas.StringDtype.html#pandas.StringDtype" target="_blank" rel="noopener"><code>StringDtype</code></a> variants that are available to users,
+controlled by the <code>storage</code> and <code>na_value</code> parameters of <a href="https://pandas.pydata.org/docs/reference/api/pandas.StringDtype.html#pandas.StringDtype" target="_blank" rel="noopener"><code>StringDtype</code></a>.
+At runtime, these can be checked via the <a href="https://pandas.pydata.org/docs/reference/api/pandas.StringDtype.storage.html#pandas.StringDtype.storage" target="_blank" rel="noopener"><code>StringDtype.storage</code></a>
+and <a href="https://pandas.pydata.org/docs/reference/api/pandas.StringDtype.na_value.html#pandas.StringDtype.na_value" target="_blank" rel="noopener"><code>StringDtype.na_value</code></a> attributes.</p>
+
+<h3>Python storage with <code>np.nan</code> values</h3>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>This is the same as <code>dtype='str'</code> <em>when PyArrow is not installed</em>.</p>
+
+</div>
+
+<p>The implementation uses a NumPy object array, which directly stores the
+Python string objects, hence why the storage here is called <code>'python'</code>.
+NA values in this array are represented and behave as <code>np.nan</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series(
+    ["a", "b", None, np.nan, pd.NA],
+    dtype=pd.StringDtype(storage="python", na_value=np.nan)
+)</code></pre>
+<pre class="code-out"><code>0      a
+1      b
+2    NaN
+3    NaN
+4    NaN
+dtype: str</code></pre>
+</div>
+
+<p>Notice that the last three values are all inferred by pandas as being
+NA values, and hence stored as <code>np.nan</code>.</p>
+
+<h3>PyArrow storage with <code>np.nan</code> values</h3>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>This is the same as <code>dtype='str'</code> <em>when PyArrow is installed</em>.</p>
+
+</div>
+
+<p>The implementation uses a PyArrow array, however NA values in this array
+are represented and behave as <code>np.nan</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series(
+    ["a", "b", None, np.nan, pd.NA],
+    dtype=pd.StringDtype(storage="pyarrow", na_value=np.nan)
+)</code></pre>
+<pre class="code-out"><code>0      a
+1      b
+2    NaN
+3    NaN
+4    NaN
+dtype: str</code></pre>
+</div>
+
+<p>Notice that the last three values are all inferred by pandas as being
+NA values, and hence stored as <code>np.nan</code>.</p>
+
+<h3>Python storage with <code>pd.NA</code> values</h3>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>This is the same as <code>dtype='string'</code> <em>when PyArrow is not installed</em>.</p>
+
+</div>
+
+<p>The implementation uses a NumPy object array, which directly stores the
+Python string objects, hence why the storage here is called <code>'python'</code>.
+NA values in this array are represented and behave as <code>np.nan</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series(
+    ["a", "b", None, np.nan, pd.NA],
+    dtype=pd.StringDtype(storage="python", na_value=pd.NA)
+)</code></pre>
+<pre class="code-out"><code>0       a
+1       b
+2    &lt;NA&gt;
+3    &lt;NA&gt;
+4    &lt;NA&gt;
+dtype: string</code></pre>
+</div>
+
+<p>Notice that the last three values are all inferred by pandas as
+being an NA values, and hence stored as <code>pd.NA</code>.</p>
+
+<h3>PyArrow storage with <code>pd.NA</code> values</h3>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>This is the same as <code>dtype='string'</code> <em>when PyArrow is installed</em>.</p>
+
+</div>
+
+<p>The implementation uses a PyArrow array. NA values in this array are
+represented and behave as <code>pd.NA</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series(
+    ["a", "b", None, np.nan, pd.NA],
+    dtype=pd.StringDtype(storage="python", na_value=pd.NA)
+)</code></pre>
+<pre class="code-out"><code>0       a
+1       b
+2    &lt;NA&gt;
+3    &lt;NA&gt;
+4    &lt;NA&gt;
+dtype: string</code></pre>
+</div>
+
+<p>Notice that the last three values are all inferred by pandas as being an NA
+values, and hence stored as <code>pd.NA</code>.</p>
+
+<h2>Method summary</h2>
+
+<table>
+<thead>
+<tr><th>Method</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.cat.html#pandas.Series.str.cat" target="_blank" rel="noopener"><code>cat()</code></a></td><td>Concatenate strings</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.split.html#pandas.Series.str.split" target="_blank" rel="noopener"><code>split()</code></a></td><td>Split strings on delimiter</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.rsplit.html#pandas.Series.str.rsplit" target="_blank" rel="noopener"><code>rsplit()</code></a></td><td>Split strings on delimiter working from the end of the string</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.get.html#pandas.Series.str.get" target="_blank" rel="noopener"><code>get()</code></a></td><td>Index into each element (retrieve i-th element)</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.join.html#pandas.Series.str.join" target="_blank" rel="noopener"><code>join()</code></a></td><td>Join strings in each element of the Series with passed separator</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.get_dummies.html#pandas.Series.str.get_dummies" target="_blank" rel="noopener"><code>get_dummies()</code></a></td><td>Split strings on the delimiter returning DataFrame of dummy variables</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.contains.html#pandas.Series.str.contains" target="_blank" rel="noopener"><code>contains()</code></a></td><td>Return boolean array if each string contains pattern/regex</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.replace.html#pandas.Series.str.replace" target="_blank" rel="noopener"><code>replace()</code></a></td><td>Replace occurrences of pattern/regex/string with some other string or the return value of a callable given the occurrence</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.removeprefix.html#pandas.Series.str.removeprefix" target="_blank" rel="noopener"><code>removeprefix()</code></a></td><td>Remove prefix from string i.e. only remove if string starts with prefix.</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.removesuffix.html#pandas.Series.str.removesuffix" target="_blank" rel="noopener"><code>removesuffix()</code></a></td><td>Remove suffix from string i.e. only remove if string ends with suffix.</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.repeat.html#pandas.Series.str.repeat" target="_blank" rel="noopener"><code>repeat()</code></a></td><td>Duplicate values (<code>s.str.repeat(3)</code> equivalent to <code>x * 3</code>)</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.pad.html#pandas.Series.str.pad" target="_blank" rel="noopener"><code>pad()</code></a></td><td>Add whitespace to the sides of strings</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.center.html#pandas.Series.str.center" target="_blank" rel="noopener"><code>center()</code></a></td><td>Equivalent to <code>str.center</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.ljust.html#pandas.Series.str.ljust" target="_blank" rel="noopener"><code>ljust()</code></a></td><td>Equivalent to <code>str.ljust</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.rjust.html#pandas.Series.str.rjust" target="_blank" rel="noopener"><code>rjust()</code></a></td><td>Equivalent to <code>str.rjust</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.zfill.html#pandas.Series.str.zfill" target="_blank" rel="noopener"><code>zfill()</code></a></td><td>Equivalent to <code>str.zfill</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.wrap.html#pandas.Series.str.wrap" target="_blank" rel="noopener"><code>wrap()</code></a></td><td>Split long strings into lines with length less than a given width</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.slice.html#pandas.Series.str.slice" target="_blank" rel="noopener"><code>slice()</code></a></td><td>Slice each string in the Series</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.slice_replace.html#pandas.Series.str.slice_replace" target="_blank" rel="noopener"><code>slice_replace()</code></a></td><td>Replace slice in each string with passed value</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.count.html#pandas.Series.str.count" target="_blank" rel="noopener"><code>count()</code></a></td><td>Count occurrences of pattern</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.startswith.html#pandas.Series.str.startswith" target="_blank" rel="noopener"><code>startswith()</code></a></td><td>Equivalent to <code>str.startswith(pat)</code> for each element</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.endswith.html#pandas.Series.str.endswith" target="_blank" rel="noopener"><code>endswith()</code></a></td><td>Equivalent to <code>str.endswith(pat)</code> for each element</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.findall.html#pandas.Series.str.findall" target="_blank" rel="noopener"><code>findall()</code></a></td><td>Compute list of all occurrences of pattern/regex for each string</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.match.html#pandas.Series.str.match" target="_blank" rel="noopener"><code>match()</code></a></td><td>Call <code>re.match</code> on each element returning matched groups as list</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.extract.html#pandas.Series.str.extract" target="_blank" rel="noopener"><code>extract()</code></a></td><td>Call <code>re.search</code> on each element returning DataFrame with one row for each element and one column for each regex capture group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.extractall.html#pandas.Series.str.extractall" target="_blank" rel="noopener"><code>extractall()</code></a></td><td>Call <code>re.findall</code> on each element returning DataFrame with one row for each match and one column for each regex capture group</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.len.html#pandas.Series.str.len" target="_blank" rel="noopener"><code>len()</code></a></td><td>Compute string lengths</td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.strip.html#pandas.Series.str.strip" target="_blank" rel="noopener"><code>strip()</code></a></td><td>Equivalent to <code>str.strip</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.rstrip.html#pandas.Series.str.rstrip" target="_blank" rel="noopener"><code>rstrip()</code></a></td><td>Equivalent to <code>str.rstrip</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.lstrip.html#pandas.Series.str.lstrip" target="_blank" rel="noopener"><code>lstrip()</code></a></td><td>Equivalent to <code>str.lstrip</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.partition.html#pandas.Series.str.partition" target="_blank" rel="noopener"><code>partition()</code></a></td><td>Equivalent to <code>str.partition</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.rpartition.html#pandas.Series.str.rpartition" target="_blank" rel="noopener"><code>rpartition()</code></a></td><td>Equivalent to <code>str.rpartition</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.lower.html#pandas.Series.str.lower" target="_blank" rel="noopener"><code>lower()</code></a></td><td>Equivalent to <code>str.lower</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.casefold.html#pandas.Series.str.casefold" target="_blank" rel="noopener"><code>casefold()</code></a></td><td>Equivalent to <code>str.casefold</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.upper.html#pandas.Series.str.upper" target="_blank" rel="noopener"><code>upper()</code></a></td><td>Equivalent to <code>str.upper</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.find.html#pandas.Series.str.find" target="_blank" rel="noopener"><code>find()</code></a></td><td>Equivalent to <code>str.find</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.rfind.html#pandas.Series.str.rfind" target="_blank" rel="noopener"><code>rfind()</code></a></td><td>Equivalent to <code>str.rfind</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.index.html#pandas.Series.str.index" target="_blank" rel="noopener"><code>index()</code></a></td><td>Equivalent to <code>str.index</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.rindex.html#pandas.Series.str.rindex" target="_blank" rel="noopener"><code>rindex()</code></a></td><td>Equivalent to <code>str.rindex</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.capitalize.html#pandas.Series.str.capitalize" target="_blank" rel="noopener"><code>capitalize()</code></a></td><td>Equivalent to <code>str.capitalize</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.swapcase.html#pandas.Series.str.swapcase" target="_blank" rel="noopener"><code>swapcase()</code></a></td><td>Equivalent to <code>str.swapcase</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.normalize.html#pandas.Series.str.normalize" target="_blank" rel="noopener"><code>normalize()</code></a></td><td>Return Unicode normal form. Equivalent to <code>unicodedata.normalize</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.translate.html#pandas.Series.str.translate" target="_blank" rel="noopener"><code>translate()</code></a></td><td>Equivalent to <code>str.translate</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.isalnum.html#pandas.Series.str.isalnum" target="_blank" rel="noopener"><code>isalnum()</code></a></td><td>Equivalent to <code>str.isalnum</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.isalpha.html#pandas.Series.str.isalpha" target="_blank" rel="noopener"><code>isalpha()</code></a></td><td>Equivalent to <code>str.isalpha</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.isdigit.html#pandas.Series.str.isdigit" target="_blank" rel="noopener"><code>isdigit()</code></a></td><td>Equivalent to <code>str.isdigit</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.isspace.html#pandas.Series.str.isspace" target="_blank" rel="noopener"><code>isspace()</code></a></td><td>Equivalent to <code>str.isspace</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.islower.html#pandas.Series.str.islower" target="_blank" rel="noopener"><code>islower()</code></a></td><td>Equivalent to <code>str.islower</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.isupper.html#pandas.Series.str.isupper" target="_blank" rel="noopener"><code>isupper()</code></a></td><td>Equivalent to <code>str.isupper</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.istitle.html#pandas.Series.str.istitle" target="_blank" rel="noopener"><code>istitle()</code></a></td><td>Equivalent to <code>str.istitle</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.isnumeric.html#pandas.Series.str.isnumeric" target="_blank" rel="noopener"><code>isnumeric()</code></a></td><td>Equivalent to <code>str.isnumeric</code></td></tr>
+<tr><td><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.str.isdecimal.html#pandas.Series.str.isdecimal" target="_blank" rel="noopener"><code>isdecimal()</code></a></td><td>Equivalent to <code>str.isdecimal</code></td></tr>
+</tbody>
+</table>
+
+</section>

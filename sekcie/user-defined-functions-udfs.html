@@ -1,0 +1,425 @@
+<!-- ===== User-Defined Functions (UDFs) ===== -->
+<section id="user-defined-functions-udfs" class="sekcia" hidden>
+
+<p>In pandas, User-Defined Functions (UDFs) provide a way to extend the library’s
+functionality by allowing users to apply custom computations to their data. While
+pandas comes with a set of built-in functions for data manipulation, UDFs offer
+flexibility when built-in methods are not sufficient. These functions can be
+applied at different levels: element-wise, row-wise, column-wise, or group-wise,
+and behave differently, depending on the method used.</p>
+
+<p>Here’s a simple example to illustrate a UDF applied to a Series:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series([1, 2, 3])</code></pre>
+<pre class="code-out"><code># Simple UDF that adds 1 to a value</code></pre>
+<pre class="code-in"><code>def add_one(x):
+    return x + 1</code></pre>
+<pre class="code-out"><code># Apply the function element-wise using .map</code></pre>
+<pre class="code-in"><code>s.map(add_one)</code></pre>
+<pre class="code-out"><code>0    2
+1    3
+2    4
+dtype: int64</code></pre>
+</div>
+
+<h2>Why Not To Use User-Defined Functions</h2>
+
+<p>While UDFs provide flexibility, they come with significant drawbacks, primarily
+related to performance and behavior. When using UDFs, pandas must perform inference
+on the result, and that inference could be incorrect. Furthermore, unlike vectorized operations,
+UDFs are slower because pandas can’t optimize their computations, leading to
+inefficient processing.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>In general, most tasks can and should be accomplished using pandas’ built-in methods or vectorized operations.</p>
+
+</div>
+
+<p>Despite their drawbacks, UDFs can be helpful when:</p>
+
+<ul>
+<li><p><strong>Custom Computations Are Needed</strong>: Implementing complex logic or domain-specific calculations that pandas’
+built-in methods cannot handle.</p>
+
+</li>
+<li><p><strong>Extending pandas’ Functionality</strong>: Applying external libraries or specialized algorithms unavailable in pandas.</p>
+
+</li>
+<li><p><strong>Handling Complex Grouped Operations</strong>: Performing operations on grouped data that standard methods do not support.</p>
+
+</li>
+</ul>
+
+<p>For example:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from sklearn.linear_model import LinearRegression
+
+# Sample data
+df = pd.DataFrame({
+    'group': ['A', 'A', 'A', 'B', 'B', 'B'],
+    'x': [1, 2, 3, 1, 2, 3],
+    'y': [2, 4, 6, 1, 2, 1.5]
+})
+
+# Function to fit a model to each group
+def fit_model(group):
+    model = LinearRegression()
+    model.fit(group[['x']], group['y'])
+    group['y_pred'] = model.predict(group[['x']])
+    return group
+
+result = df.groupby('group').apply(fit_model)</code></pre>
+</div>
+
+<h2>Methods that support User-Defined Functions</h2>
+
+<p>User-Defined Functions can be applied across various pandas methods:</p>
+
+<table>
+<thead>
+<tr><th>Method</th><th>Function Input</th><th>Function Output</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td>Series.map() and DataFrame.map()</td><td>Scalar</td><td>Scalar</td><td>Apply a function to each element</td></tr>
+<tr><td>Series.apply() and DataFrame.apply() (axis=0)</td><td>Column (Series)</td><td>Column (Series)</td><td>Apply a function to each column</td></tr>
+<tr><td>Series.apply() and DataFrame.apply() (axis=1)</td><td>Row (Series)</td><td>Row (Series)</td><td>Apply a function to each row</td></tr>
+<tr><td>Series.pipe() and DataFrame.pipe()</td><td>Series or DataFrame</td><td>Series or DataFrame</td><td>Chain functions together to apply to Series or Dataframe</td></tr>
+<tr><td>Series.filter() and DataFrame.filter()</td><td>Series or DataFrame</td><td>Boolean</td><td>Only accepts UDFs in group by. Function is called for each group, and the group is removed from the result if the function returns <code>False</code></td></tr>
+<tr><td>Series.agg() and DataFrame.agg()</td><td>Series or DataFrame</td><td>Scalar or Series</td><td>Aggregate and summarizes values, e.g., sum or custom reducer</td></tr>
+<tr><td>Series.transform() and DataFrame.transform() (axis=0)</td><td>Column (Series)</td><td>Column (Series)</td><td>Same as <code>apply()</code> with (axis=0), but it raises an exception if the function changes the shape of the data</td></tr>
+<tr><td>Series.transform() and DataFrame.transform() (axis=1)</td><td>Row (Series)</td><td>Row (Series)</td><td>Same as <code>apply()</code> with (axis=1), but it raises an exception if the function changes the shape of the data</td></tr>
+</tbody>
+</table>
+
+<p>When applying UDFs in pandas, it is essential to select the appropriate method based
+on your specific task. Each method has its strengths and is designed for different use
+cases. Understanding the purpose and behavior of each method will help you make informed
+decisions, ensuring more efficient and maintainable code.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Some of these methods are can also be applied to groupby, resample, and various window objects.
+See <a href="#group-by-split-apply-combine">Group by: split-apply-combine</a>, <a href="#time-series-date-functionality">resample()</a>, <a href="#windowing-operations">rolling()</a>, <a href="#windowing-operations">expanding()</a>,
+and <a href="#windowing-operations">ewm()</a> for details.</p>
+
+</div>
+
+<h3><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.map.html#pandas.Series.map" target="_blank" rel="noopener"><code>Series.map()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.map.html#pandas.DataFrame.map" target="_blank" rel="noopener"><code>DataFrame.map()</code></a></h3>
+
+<p>The <code>map()</code> method is used specifically to apply element-wise UDFs. This means the function
+will be called for each element in the <code>Series</code> or <code>DataFrame</code>, with the individual value or
+the cell as the function argument.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>temperature_celsius = pd.DataFrame({
+    "NYC": [14, 21, 23],
+    "Los Angeles": [22, 28, 31],
+})</code></pre>
+<pre class="code-in"><code>def to_fahrenheit(value):
+    return value * (9 / 5) + 32</code></pre>
+<pre class="code-in"><code>temperature_celsius.map(to_fahrenheit)</code></pre>
+<pre class="code-out"><code>    NYC  Los Angeles
+0  57.2         71.6
+1  69.8         82.4
+2  73.4         87.8</code></pre>
+</div>
+
+<p>In this example, the function <code>to_fahrenheit</code> will be called 6 times, once for each value
+in the <code>DataFrame</code>. And the result of each call will be returned in the corresponding cell
+of the resulting <code>DataFrame</code>.</p>
+
+<p>In general, <code>map</code> will be slow, as it will not make use of vectorization. Instead, a Python
+function call for each value will be required, which will slow down things significantly if
+working with medium or large data.</p>
+
+<p>When to use: Use <code>map()</code> for applying element-wise UDFs to DataFrames or Series.</p>
+
+<h3><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.apply.html#pandas.Series.apply" target="_blank" rel="noopener"><code>Series.apply()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.apply.html#pandas.DataFrame.apply" target="_blank" rel="noopener"><code>DataFrame.apply()</code></a></h3>
+
+<p>The <code>apply()</code> method allows you to apply UDFs for a whole column or row. This is different
+from <code>map()</code> in that the function will be called for each column (or row), not for each individual value.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>temperature_celsius = pd.DataFrame({
+    "NYC": [14, 21, 23],
+    "Los Angeles": [22, 28, 31],
+})</code></pre>
+<pre class="code-in"><code>def to_fahrenheit(column):
+    return column * (9 / 5) + 32</code></pre>
+<pre class="code-in"><code>temperature_celsius.apply(to_fahrenheit)</code></pre>
+<pre class="code-out"><code>    NYC  Los Angeles
+0  57.2         71.6
+1  69.8         82.4
+2  73.4         87.8</code></pre>
+</div>
+
+<p>In the example, <code>to_fahrenheit</code> will be called only twice, as opposed to the 6 times with <code>map()</code>.
+This will be faster than using <code>map()</code>, since the operations for each column are vectorized, and the
+overhead of iterating over data in Python and calling Python functions is significantly reduced.</p>
+
+<p>In some cases, the function may require all the data to be able to compute the result. So <code>apply()</code>
+is needed, since with <code>map()</code> the function can only access one element at a time.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>temperature = pd.DataFrame({
+    "NYC": [14, 21, 23],
+    "Los Angeles": [22, 28, 31],
+})</code></pre>
+<pre class="code-in"><code>def normalize(column):
+    return column / column.mean()</code></pre>
+<pre class="code-in"><code>temperature.apply(normalize)</code></pre>
+<pre class="code-out"><code>        NYC  Los Angeles
+0  0.724138     0.814815
+1  1.086207     1.037037
+2  1.189655     1.148148</code></pre>
+</div>
+
+<p>In the example, the <code>normalize</code> function needs to compute the mean of the whole column in order
+to divide each element by it. So, we cannot call the function for each element, but we need the
+function to receive the whole column.</p>
+
+<p><code>apply()</code> can also execute function by row, by specifying <code>axis=1</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>temperature = pd.DataFrame({
+    "NYC": [14, 21, 23],
+    "Los Angeles": [22, 28, 31],
+})</code></pre>
+<pre class="code-in"><code>def hotter(row):
+    return row["Los Angeles"] - row["NYC"]</code></pre>
+<pre class="code-in"><code>temperature.apply(hotter, axis=1)</code></pre>
+<pre class="code-out"><code>0    8
+1    7
+2    8
+dtype: int64</code></pre>
+</div>
+
+<p>In the example, the function <code>hotter</code> will be called 3 times, once for each row. And each
+call will receive the whole row as the argument, allowing computations that require more than
+one value in the row.</p>
+
+<p><code>apply</code> is also available for <code>SeriesGroupBy.apply()</code>, <code>DataFrameGroupBy.apply()</code>,
+<code>Rolling.apply()</code>, <code>Expanding.apply()</code> and <code>Resampler.apply()</code>. You can read more
+about <code>apply</code> in groupby operations <a href="#group-by-split-apply-combine">Flexible apply</a>.</p>
+
+<p>When to use: <code>apply()</code> is suitable when no alternative vectorized method or UDF method is available,
+but consider optimizing performance with vectorized operations wherever possible.</p>
+
+<h3><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.pipe.html#pandas.Series.pipe" target="_blank" rel="noopener"><code>Series.pipe()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.pipe.html#pandas.DataFrame.pipe" target="_blank" rel="noopener"><code>DataFrame.pipe()</code></a></h3>
+
+<p>The <code>pipe</code> method is similar to <code>map</code> and <code>apply</code>, but the function receives the whole <code>Series</code>
+or <code>DataFrame</code> it is called on.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>temperature = pd.DataFrame({
+    "NYC": [14, 21, 23],
+    "Los Angeles": [22, 28, 31],
+})</code></pre>
+<pre class="code-in"><code>def normalize(df):
+    return df / df.mean().mean()</code></pre>
+<pre class="code-in"><code>temperature.pipe(normalize)</code></pre>
+<pre class="code-out"><code>        NYC  Los Angeles
+0  0.604317     0.949640
+1  0.906475     1.208633
+2  0.992806     1.338129</code></pre>
+</div>
+
+<p>This is equivalent to calling the <code>normalize</code> function with the <code>DataFrame</code> as the parameter.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>normalize(temperature)</code></pre>
+<pre class="code-out"><code>        NYC  Los Angeles
+0  0.604317     0.949640
+1  0.906475     1.208633
+2  0.992806     1.338129</code></pre>
+</div>
+
+<p>The main advantage of using <code>pipe</code> is readability. It allows method chaining and clearer code when
+calling multiple functions.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>temperature_celsius = pd.DataFrame({
+    "NYC": [14, 21, 23],
+    "Los Angeles": [22, 28, 31],
+})</code></pre>
+<pre class="code-in"><code>def multiply_by_9(value):
+    return value * 9</code></pre>
+<pre class="code-in"><code>def divide_by_5(value):
+    return value / 5</code></pre>
+<pre class="code-in"><code>def add_32(value):
+    return value + 32</code></pre>
+<pre class="code-out"><code># Without `pipe`:</code></pre>
+<pre class="code-in"><code>fahrenheit = add_32(divide_by_5(multiply_by_9(temperature_celsius)))</code></pre>
+<pre class="code-out"><code># With `pipe`:</code></pre>
+<pre class="code-in"><code>fahrenheit = (temperature_celsius.pipe(multiply_by_9)
+                                 .pipe(divide_by_5)
+                                 .pipe(add_32))</code></pre>
+</div>
+
+<p><code>pipe</code> is also available for <code>SeriesGroupBy.pipe()</code>, <code>DataFrameGroupBy.pipe()</code> and
+<code>Resampler.pipe()</code>. You can read more about <code>pipe</code> in groupby operations in <a href="#group-by-split-apply-combine">Piping function calls</a>.</p>
+
+<p>When to use: Use <code>pipe()</code> when you need to create a pipeline of operations and want to keep the code readable and maintainable.</p>
+
+<h3><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.filter.html#pandas.Series.filter" target="_blank" rel="noopener"><code>Series.filter()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.filter.html#pandas.DataFrame.filter" target="_blank" rel="noopener"><code>DataFrame.filter()</code></a></h3>
+
+<p>The <code>filter</code> method is used to select a subset of rows that match certain criteria.
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.filter.html#pandas.Series.filter" target="_blank" rel="noopener"><code>Series.filter()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.filter.html#pandas.DataFrame.filter" target="_blank" rel="noopener"><code>DataFrame.filter()</code></a> do not support user defined functions,
+but <code>SeriesGroupBy.filter()</code> and <code>DataFrameGroupBy.filter()</code> do. You can read more
+about <code>filter</code> in groupby operations in <a href="#group-by-split-apply-combine">Filtration</a>.</p>
+
+<h3><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.agg.html#pandas.Series.agg" target="_blank" rel="noopener"><code>Series.agg()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.agg.html#pandas.DataFrame.agg" target="_blank" rel="noopener"><code>DataFrame.agg()</code></a></h3>
+
+<p>The <code>agg</code> method is used to aggregate a set of data points into a single one.
+The most common aggregation functions such as <code>min</code>, <code>max</code>, <code>mean</code>, <code>sum</code>, etc.
+are already implemented in pandas. <code>agg</code> allows to implement other custom aggregate
+functions.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>temperature = pd.DataFrame({
+    "NYC": [14, 21, 23],
+    "Los Angeles": [22, 28, 31],
+})</code></pre>
+<pre class="code-in"><code>def highest_jump(column):
+    return column.pct_change().max()</code></pre>
+<pre class="code-in"><code>temperature.agg(highest_jump)</code></pre>
+<pre class="code-out"><code>NYC            0.500000
+Los Angeles    0.272727
+dtype: float64</code></pre>
+</div>
+
+<p>When to use: Use <code>agg()</code> for performing custom aggregations, where the operation returns
+a scalar value on each input.</p>
+
+<h3><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.transform.html#pandas.Series.transform" target="_blank" rel="noopener"><code>Series.transform()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.transform.html#pandas.DataFrame.transform" target="_blank" rel="noopener"><code>DataFrame.transform()</code></a></h3>
+
+<p>The <code>transform`</code> method is similar to an aggregation, with the difference that the result is broadcasted
+to the original data.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>temperature = pd.DataFrame({
+    "NYC": [14, 21, 23],
+    "Los Angeles": [22, 28, 31]},
+    index=pd.date_range("2000-01-01", "2000-01-03"))</code></pre>
+<pre class="code-in"><code>def warm_up_all_days(column):
+    return pd.Series(column.max(), index=column.index)</code></pre>
+<pre class="code-in"><code>temperature.transform(warm_up_all_days)</code></pre>
+<pre class="code-out"><code>            NYC  Los Angeles
+2000-01-01   23           31
+2000-01-02   23           31
+2000-01-03   23           31</code></pre>
+</div>
+
+<p>In the example, the <code>warm_up_all_days</code> function computes the <code>max</code> like an aggregation, but instead
+of returning just the maximum value, it returns a <code>DataFrame</code> with the same shape as the original one
+with the values of each day replaced by the maximum temperature of the city.</p>
+
+<p><code>transform</code> is also available for <code>SeriesGroupBy.transform()</code>, <code>DataFrameGroupBy.transform()</code> and
+<code>Resampler.transform()</code>, where it’s more common. You can read more about <code>transform</code> in groupby
+operations in <a href="#group-by-split-apply-combine">Transformation</a>.</p>
+
+<p>When to use: When you need to perform an aggregation that will be returned in the original structure of
+the DataFrame.</p>
+
+<h2>Performance</h2>
+
+<p>While UDFs provide flexibility, their use is generally discouraged as they can introduce
+performance issues, especially when written in pure Python. To improve efficiency,
+consider using built-in <code>NumPy</code> or <code>pandas</code> functions instead of UDFs
+for common operations.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>If performance is critical, explore <strong>vectorized operations</strong> before resorting
+to UDFs.</p>
+
+</div>
+
+<h3>Vectorized Operations</h3>
+
+<p>Below is a comparison of using UDFs versus using Vectorized Operations:</p>
+
+<div class="code-block">
+<pre class="code-in"><code># User-defined function
+def calc_ratio(row):
+    return 100 * (row["one"] / row["two"])
+
+df["new_col"] = df.apply(calc_ratio, axis=1)
+
+# Vectorized Operation
+df["new_col2"] = 100 * (df["one"] / df["two"])</code></pre>
+</div>
+
+<p>Measuring how long each operation takes:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>User-defined function:  5.6435 secs
+Vectorized:             0.0043 secs</code></pre>
+</div>
+
+<p>Vectorized operations in pandas are significantly faster than using <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.apply.html#pandas.DataFrame.apply" target="_blank" rel="noopener"><code>DataFrame.apply()</code></a>
+with UDFs because they leverage highly optimized C functions
+via <code>NumPy</code> to process entire arrays at once. This approach avoids the overhead of looping
+through rows in Python and making separate function calls for each row, which is slow and
+inefficient. Additionally, <code>NumPy</code> arrays benefit from memory efficiency and CPU-level
+optimizations, making vectorized operations the preferred choice whenever possible.</p>
+
+<h3>Improving Performance with UDFs</h3>
+
+<p>In scenarios where UDFs are necessary, there are still ways to mitigate their performance drawbacks.
+One approach is to use <strong>Numba</strong>, a Just-In-Time (JIT) compiler that can significantly speed up numerical
+Python code by compiling Python functions to optimized machine code at runtime.</p>
+
+<p>By annotating your UDFs with <code>@numba.jit</code>, you can achieve performance closer to vectorized operations,
+especially for computationally heavy tasks.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>You may also refer to the user guide on <a href="https://pandas.pydata.org/pandas-docs/dev/user_guide/enhancingperf.html#numba-jit-compilation" target="_blank" rel="noopener">Enhancing performance</a>
+for a more detailed guide to using <strong>Numba</strong>.</p>
+
+</div>
+
+<h3>Using <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.pipe.html#pandas.DataFrame.pipe" target="_blank" rel="noopener"><code>DataFrame.pipe()</code></a> for Composable Logic</h3>
+
+<p>Another useful pattern for improving readability and composability, especially when mixing
+vectorized logic with UDFs, is to use the <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.pipe.html#pandas.DataFrame.pipe" target="_blank" rel="noopener"><code>DataFrame.pipe()</code></a> method.</p>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.pipe.html#pandas.DataFrame.pipe" target="_blank" rel="noopener"><code>DataFrame.pipe()</code></a> doesn’t improve performance directly, but it enables cleaner
+method chaining by passing the entire object into a function. This is especially helpful
+when chaining custom transformations:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>def add_ratio_column(df):
+    df["ratio"] = 100 * (df["one"] / df["two"])
+    return df
+
+df = (
+    df
+    .query("one &gt; 0")
+    .pipe(add_ratio_column)
+    .dropna()
+)</code></pre>
+</div>
+
+<p>This is functionally equivalent to calling <code>add_ratio_column(df)</code>, but keeps your code
+clean and composable. The function you pass to <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.pipe.html#pandas.DataFrame.pipe" target="_blank" rel="noopener"><code>DataFrame.pipe()</code></a> can use vectorized operations,
+row-wise UDFs, or any other logic; <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.pipe.html#pandas.DataFrame.pipe" target="_blank" rel="noopener"><code>DataFrame.pipe()</code></a> is agnostic.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>While <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.pipe.html#pandas.DataFrame.pipe" target="_blank" rel="noopener"><code>DataFrame.pipe()</code></a> does not improve performance on its own,
+it promotes clean, modular design and allows both vectorized and UDF-based logic
+to be composed in method chains.</p>
+
+</div>
+
+</section>

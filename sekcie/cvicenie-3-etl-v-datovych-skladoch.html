@@ -1,0 +1,394 @@
+<!-- ===== Cvičenie 3: ETL v dátových skladoch ===== -->
+<section id="cvicenie-3-etl-v-datovych-skladoch" class="sekcia" hidden>
+
+<p class="subory">Súbory na stiahnutie: <a href="cvicenia/cvicenie_3.ipynb" download><code>cvicenie_3.ipynb</code></a> (zadanie), <a href="cvicenia/cvicenie_3_riesenie.ipynb" download><code>cvicenie_3_riesenie.ipynb</code></a> (riešenie), <a href="cvicenia/pobocky.zip" download><code>pobocky.zip</code></a></p>
+
+<h2>ETL fáza v dátových skladoch</h2>
+<p><strong>ETL</strong> je skratka pre <strong>Extract, Transform, Load</strong> a predstavuje kľúčovú fázu v príprave dát pre <strong>dátové sklady</strong>. Ide o proces, ktorý pripravuje dáta z rôznych zdrojov tak, aby boli vhodné pre vloženie do dátového skladu a pre vytvorenie dátovej kocky. Rovnaké procesy sa dajú využiť aj v širšom kontexte pre <strong>ďalšie analýzy</strong>, napríklad ako <strong>krok prípravy dát v procese prediktívnej dátovej analytiky</strong> vo všeobecnosti, ak sú vstupom heterogénne zdroje dát.</p>
+<h3>1. Extract (Extrahovanie)</h3>
+<ul>
+<li>Dáta sa <strong>vyextrahujú zo zdrojových systémov</strong> – databáz, CSV súborov, API, webových zdrojov, ERP systémov a pod.</li>
+<li><strong>Cieľ:</strong> získať dáta v ich pôvodnej forme.</li>
+</ul>
+<h3>2. Transform (Transformácia)</h3>
+<ul>
+<li>Dáta sa <strong>čistia, upravujú a transformujú</strong> do vhodného formátu.</li>
+<li>Typické operácie:
+<ul>
+<li>Odstránenie duplicitných alebo chybných záznamov</li>
+<li>Normalizácia alebo štandardizácia formátov</li>
+<li>Agregácia alebo výpočty nových hodnôt</li>
+<li>Spájanie dát z viacerých zdrojov</li>
+<li>...</li>
+</ul>
+</li>
+<li><strong>Cieľ:</strong> dáta sú konzistentné, presné a vhodné pre vloženie do dátového skladu, alebo pre ďalšie analýzy.</li>
+</ul>
+<h3>3. Load (Nahrávanie / Ukladanie)</h3>
+<ul>
+<li>Dáta sa <strong>nahrajú do cieľového systému</strong>, napríklad do <strong>dátového skladu</strong> alebo inej databázy, či zvolenej analytickej platformy.</li>
+<li><strong>Cieľ:</strong> umožniť rýchly a efektívny prístup k agregovaným dátam v podobe dátovej kocky v dátovom sklade, prípadne poskytnúť dáta pre ďalšie analýzy.</li>
+</ul>
+<blockquote>
+<p>💡 <strong>Poznámka:</strong> ETL je základom pre vytvorenie dátových kociek v dátových skladoch. Ako súbor procesov prípravy dát je užitočný aj pre ďalší reporting, či použitie prediktívnej analytiky, napríklad v kroku dolovania dát s použitím strojového učenia. Bez kvalitného ETL sú dáta často nekonzistentné, neúplné alebo nečitateľné, čo môže viesť k zlým rozhodnutiam.</p>
+</blockquote>
+<hr />
+
+<h2>Cvičenie ETL – Podniková analytika</h2>
+<h3>Cieľ cvičenia</h3>
+<ul>
+<li>analyzovať kroky potrebné pre <strong>zjednotenie dát</strong>,</li>
+<li>identifikovať a vyriešiť možné <strong>problémy a nejednotnosti</strong>,</li>
+<li>pripraviť finálny integrovaný dataframe s názvom <strong><code>predaje</code></strong>,</li>
+<li>rozšíriť dáta o  <strong>dimenzie</strong> (časovú, geografickú, produktovú).</li>
+</ul>
+<p>Výsledkom má byť jedna prehľadná tabuľka, ktorá je vhodná pre ďalšiu analýzu alebo uloženie do dátového skladu.</p>
+<blockquote>
+<p>👉 Nasledujúce úlohy by mali byť inšpiráciou čo všetko môžeš urobiť. Neboj sa však popustiť uzdu fantázii – skús pridať aj vlastné nápady, čo by bolo dobré transformovať alebo doplniť.</p>
+</blockquote>
+<hr />
+
+<h2>Úloha 1: Extrahovanie dát (Extract)</h2>
+<ul>
+<li>Stiahni si súbor <code>pobocky.zip</code>, ktorý obsahuje transakcie z obchodov v SR a ČR.</li>
+<li>Prezri si jednotlivé tabuľky a zisti:
+<ul>
+<li>Zakladné vlastnosti datasetov: počet riadkov, stĺpce, typy dát, prvé riadky.</li>
+<li>Identifikuj možné problémy (iné názvy stĺpcov, rôzne formáty, rozdiely v názvoch, peňažných menách).</li>
+</ul>
+</li>
+</ul>
+<blockquote>
+<p>💡 <strong>Tipy a poznámky:</strong></p>
+<ul>
+<li>Skontroluj stĺpce pomocou funkcie <code>info()</code> alebo prehľadom prvých riadkov (<code>head()</code>), aby si vedel, čo obsahuje dataset.</li>
+<li>Zisti, či názvy stĺpcov v SR a CZ tabuľkách sú rovnaké – ak nie, zapíš si, ktoré je potrebné zmeniť alebo zjednotiť.</li>
+<li>Prezri si typy dát: dátum by mal byť v jednotnom formáte, číselné stĺpce by mali byť numerické, textové stĺpce string.</li>
+<li>Hľadaj možné <strong>chýbajúce hodnoty</strong>, ktoré môžu spôsobiť problémy pri zlučovaní.</li>
+<li>Urob si krátky <strong>prehľad veľkosti datasetu</strong> (počet riadkov a stĺpcov), aby si vedel, ako veľké dáta budeš spracovávať.</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>import zipfile
+import pandas as pd
+
+# Extract: všetky CSV súbory načítame priamo zo ZIP archívu do slovníka {mesto: DataFrame}
+pobocky = {}
+with zipfile.ZipFile(&quot;pobocky.zip&quot;) as z:
+    for nazov in z.namelist():
+        with z.open(nazov) as f:
+            # prvý (nepomenovaný) stĺpec je len poradové číslo riadku -&gt; použijeme ho ako index
+            pobocky[nazov.replace(&quot;.csv&quot;, &quot;&quot;)] = pd.read_csv(f, index_col=0)
+
+for mesto, df in pobocky.items():
+    print(f&quot;===== {mesto}: {df.shape[0]} riadkov, {df.shape[1]} stĺpce&quot;)
+    print(&quot;typy:&quot;, dict(df.dtypes.astype(str)))
+    print(&quot;chýbajúce hodnoty:&quot;, df.isna().sum().sum())
+    print(&quot;obdobie:&quot;, df[&quot;cas_nakupu&quot;].min(), &quot;až&quot;, df[&quot;cas_nakupu&quot;].max())
+    print(&quot;cena podľa produktu:&quot;, df.groupby(&quot;produkt&quot;)[&quot;cena&quot;].unique().apply(list).to_dict())
+    print()</code></pre>
+<pre class="code-out stream"><code>===== bratislava: 18000 riadkov, 3 stĺpce
+typy: {&#x27;cas_nakupu&#x27;: &#x27;object&#x27;, &#x27;produkt&#x27;: &#x27;object&#x27;, &#x27;cena&#x27;: &#x27;int64&#x27;}
+chýbajúce hodnoty: 0
+obdobie: 2015-01-01 až 2016-01-01
+cena podľa produktu: {&#x27;Chlieb&#x27;: [2], &#x27;Laptop&#x27;: [540], &#x27;Mlieko&#x27;: [3], &#x27;Mobil&#x27;: [230], &#x27;Sveter&#x27;: [25], &#x27;Tablet&#x27;: [350], &#x27;Tricko&#x27;: [10]}
+
+===== brno: 17000 riadkov, 3 stĺpce
+typy: {&#x27;cas_nakupu&#x27;: &#x27;object&#x27;, &#x27;produkt&#x27;: &#x27;object&#x27;, &#x27;cena&#x27;: &#x27;int64&#x27;}
+chýbajúce hodnoty: 0
+obdobie: 2015-01-01 až 2016-01-01
+cena podľa produktu: {&#x27;Chleb&#x27;: [40], &#x27;Laptop&#x27;: [14500], &#x27;Mleko&#x27;: [55], &#x27;Mobil&#x27;: [6300], &#x27;Svetr&#x27;: [620], &#x27;Tablet&#x27;: [9200], &#x27;Triko&#x27;: [250]}
+
+===== kosice: 15000 riadkov, 3 stĺpce
+typy: {&#x27;cas_nakupu&#x27;: &#x27;object&#x27;, &#x27;produkt&#x27;: &#x27;object&#x27;, &#x27;cena&#x27;: &#x27;int64&#x27;}
+chýbajúce hodnoty: 0
+obdobie: 2015-01-01 až 2016-01-01
+cena podľa produktu: {&#x27;Chlieb&#x27;: [2], &#x27;Laptop&#x27;: [540], &#x27;Mlieko&#x27;: [3], &#x27;Mobil&#x27;: [230], &#x27;Sveter&#x27;: [25], &#x27;Tablet&#x27;: [350], &#x27;Tricko&#x27;: [10]}
+
+===== nitra: 10000 riadkov, 3 stĺpce
+typy: {&#x27;cas_nakupu&#x27;: &#x27;object&#x27;, &#x27;produkt&#x27;: &#x27;object&#x27;, &#x27;cena&#x27;: &#x27;int64&#x27;}
+chýbajúce hodnoty: 0
+obdobie: 2015-01-01 až 2016-01-01
+cena podľa produktu: {&#x27;Chlieb&#x27;: [2], &#x27;Laptop&#x27;: [540], &#x27;Mlieko&#x27;: [3], &#x27;Mobil&#x27;: [230], &#x27;Sveter&#x27;: [25], &#x27;Tablet&#x27;: [350], &#x27;Tricko&#x27;: [10]}
+
+===== ostrava: 15000 riadkov, 3 stĺpce
+typy: {&#x27;cas_nakupu&#x27;: &#x27;object&#x27;, &#x27;produkt&#x27;: &#x27;object&#x27;, &#x27;cena&#x27;: &#x27;int64&#x27;}
+chýbajúce hodnoty: 0
+obdobie: 2015-01-01 až 2016-01-01
+cena podľa produktu: {&#x27;Chleb&#x27;: [40], &#x27;Laptop&#x27;: [14500], &#x27;Mleko&#x27;: [55], &#x27;Mobil&#x27;: [6300], &#x27;Svetr&#x27;: [620], &#x27;Tablet&#x27;: [9200], &#x27;Triko&#x27;: [250]}</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>pobocky[&quot;bratislava&quot;].info()
+pobocky[&quot;bratislava&quot;].head()</code></pre>
+<pre class="code-out stream"><code>&lt;class &#x27;pandas.core.frame.DataFrame&#x27;&gt;
+Index: 18000 entries, 1 to 18000
+Data columns (total 3 columns):
+ #   Column      Non-Null Count  Dtype 
+---  ------      --------------  ----- 
+ 0   cas_nakupu  18000 non-null  object
+ 1   produkt     18000 non-null  object
+ 2   cena        18000 non-null  int64 
+dtypes: int64(1), object(2)
+memory usage: 562.5+ KB</code></pre>
+<pre class="code-out"><code>   cas_nakupu produkt  cena
+1  2015-01-01  Mlieko     3
+2  2015-01-01  Tricko    10
+3  2015-01-01  Sveter    25
+4  2015-01-01  Chlieb     2
+5  2015-01-01  Mlieko     3</code></pre>
+</div>
+
+<div class="riesenie-text">
+<p><strong>Zistené problémy:</strong></p>
+<ul>
+<li>Všetky tabuľky majú rovnaké stĺpce (<code>cas_nakupu</code>, <code>produkt</code>, <code>cena</code>), chýba však informácia o <strong>meste a krajine</strong> – tá je len v názve súboru.</li>
+<li><strong>Názvy produktov</strong> sú v ČR po česky: <code>Mleko</code>, <code>Chleb</code>, <code>Triko</code>, <code>Svetr</code> vs. <code>Mlieko</code>, <code>Chlieb</code>, <code>Tricko</code>, <code>Sveter</code> v SR.</li>
+<li><strong>Meny</strong> – ceny v Brne a Ostrave sú v <strong>CZK</strong> (napr. Laptop 14 500), v SR v <strong>EUR</strong> (Laptop 540).</li>
+<li><code>cas_nakupu</code> je načítaný ako text (<code>object</code>) – treba ho previesť na dátum.</li>
+<li>Chýbajúce hodnoty sa v dátach nenachádzajú.</li>
+<li>Každý produkt má v rámci krajiny jednu pevnú cenu, jeden riadok = jeden predaný kus.</li>
+</ul>
+</div>
+
+<h3>1️⃣ Geografická dimenzia</h3>
+<ul>
+<li>Doplň do datasetu nové stĺpce:
+<ul>
+<li><code>&lt;Krajina&gt;</code> – (SR alebo ČR)</li>
+<li><code>&lt;Mesto&gt;</code></li>
+</ul>
+</li>
+</ul>
+<blockquote>
+<p>💡 <strong>Tipy pre študentov:</strong></p>
+<ul>
+<li>Názov datasetu ti prezradí, aké mesto a akú krajinu máš doplniť.</li>
+<li>Tento krok simuluje reálnu situáciu, kde sa často pridávajú doplnkové atribúty, ktoré pôvodne v zdroji chýbajú.</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># Geografická dimenzia – mesto a krajinu prezradí názov súboru
+mesta = {&quot;bratislava&quot;: &quot;Bratislava&quot;, &quot;kosice&quot;: &quot;Košice&quot;, &quot;nitra&quot;: &quot;Nitra&quot;,
+         &quot;brno&quot;: &quot;Brno&quot;, &quot;ostrava&quot;: &quot;Ostrava&quot;}
+krajiny = {&quot;bratislava&quot;: &quot;SR&quot;, &quot;kosice&quot;: &quot;SR&quot;, &quot;nitra&quot;: &quot;SR&quot;,
+           &quot;brno&quot;: &quot;ČR&quot;, &quot;ostrava&quot;: &quot;ČR&quot;}
+
+for subor, df in pobocky.items():
+    df[&quot;Krajina&quot;] = krajiny[subor]
+    df[&quot;Mesto&quot;] = mesta[subor]
+
+pobocky[&quot;brno&quot;].head()</code></pre>
+<pre class="code-out"><code>   cas_nakupu produkt  cena Krajina Mesto
+1  2015-01-01   Mleko    55      ČR  Brno
+2  2015-01-01   Mleko    55      ČR  Brno
+3  2015-01-01   Chleb    40      ČR  Brno
+4  2015-01-01   Triko   250      ČR  Brno
+5  2015-01-01   Mleko    55      ČR  Brno</code></pre>
+</div>
+
+<h2>Úloha 2: Transformácia dát (Transform)</h2>
+<p>Analyzuj kroky potrebné na <strong>zjednotenie dát do integrovanej tabuľky predaje</strong>, ktorá bude vhodná pre ďalšiu analýzu alebo uloženie do dátového skladu.
+Všetky nasledujúce kroky predstavujú len návod ako to môžeš urobiť, neboj sa experimentovať.
+V tomto kroku už môžeš jednotlivé súbory údajov kľudne spojiť do jedného.</p>
+<blockquote>
+<p>💡 <strong>V rámci transformácie nezabudni na:</strong></p>
+<ul>
+<li><strong>Nejednotné názvy produktov</strong> – napr. „mléko“ (CZ) vs. „mlieko“ (SR) treba zjednotiť.</li>
+<li><strong>Meny</strong> – ceny sú v rozdielnych menách (EUR v SR, CZK v ČR). .</li>
+<li><strong>Chýbajúce hodnoty</strong> – zisti, či dataset obsahuje prázdne polia (napr. produkt bez názvu) a rozhodni, čo s nimi.</li>
+<li><strong>Formát dátumu</strong> – uisti sa, že dátum je všade v rovnakom formáte (napr. <code>YYYY-MM-DD</code>).</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># Spojenie všetkých pobočiek do jednej tabuľky
+predaje = pd.concat(pobocky.values(), ignore_index=True)
+
+# 1. Zjednotenie názvov produktov (CZ -&gt; SK)
+predaje[&quot;produkt&quot;] = predaje[&quot;produkt&quot;].replace(
+    {&quot;Mleko&quot;: &quot;Mlieko&quot;, &quot;Chleb&quot;: &quot;Chlieb&quot;, &quot;Triko&quot;: &quot;Tricko&quot;, &quot;Svetr&quot;: &quot;Sveter&quot;})
+
+# 2. Meny – ceny z ČR prepočítame z CZK na EUR
+#    (priemerný kurz ECB za rok 2015: 1 EUR = 27,28 CZK)
+KURZ_EUR_CZK = 27.28
+v_cr = predaje[&quot;Krajina&quot;] == &quot;ČR&quot;
+predaje[&quot;Cena (EUR)&quot;] = predaje[&quot;cena&quot;].where(~v_cr, predaje[&quot;cena&quot;] / KURZ_EUR_CZK).round(2)
+predaje = predaje.drop(columns=&quot;cena&quot;)
+
+# 3. Chýbajúce hodnoty – kontrola (riadky bez produktu alebo ceny by sme odstránili)
+print(&quot;Chýbajúce hodnoty:\n&quot;, predaje.isna().sum(), sep=&quot;&quot;)
+predaje = predaje.dropna(subset=[&quot;produkt&quot;, &quot;Cena (EUR)&quot;])
+
+# 4. Formát dátumu – text YYYY-MM-DD -&gt; datetime
+predaje[&quot;cas_nakupu&quot;] = pd.to_datetime(predaje[&quot;cas_nakupu&quot;], format=&quot;%Y-%m-%d&quot;)
+
+print(&quot;\nProdukty po zjednotení:&quot;, sorted(predaje[&quot;produkt&quot;].unique()))
+predaje.info()</code></pre>
+<pre class="code-out stream"><code>Chýbajúce hodnoty:
+cas_nakupu    0
+produkt       0
+Krajina       0
+Mesto         0
+Cena (EUR)    0
+dtype: int64
+
+Produkty po zjednotení: [&#x27;Chlieb&#x27;, &#x27;Laptop&#x27;, &#x27;Mlieko&#x27;, &#x27;Mobil&#x27;, &#x27;Sveter&#x27;, &#x27;Tablet&#x27;, &#x27;Tricko&#x27;]
+&lt;class &#x27;pandas.core.frame.DataFrame&#x27;&gt;
+RangeIndex: 75000 entries, 0 to 74999
+Data columns (total 5 columns):
+ #   Column      Non-Null Count  Dtype         
+---  ------      --------------  -----         
+ 0   cas_nakupu  75000 non-null  datetime64[ns]
+ 1   produkt     75000 non-null  object        
+ 2   Krajina     75000 non-null  object        
+ 3   Mesto       75000 non-null  object        
+ 4   Cena (EUR)  75000 non-null  float64       
+dtypes: datetime64[ns](1), float64(1), object(3)
+memory usage: 2.9+ MB</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># Kontrola – priemerná cena produktu v krajinách po prepočte na EUR
+predaje.pivot_table(index=&quot;produkt&quot;, columns=&quot;Krajina&quot;, values=&quot;Cena (EUR)&quot;, aggfunc=&quot;mean&quot;).round(2)</code></pre>
+<pre class="code-out"><code>Krajina     SR      ČR
+produkt               
+Chlieb     2.0    1.47
+Laptop   540.0  531.52
+Mlieko     3.0    2.02
+Mobil    230.0  230.94
+Sveter    25.0   22.73
+Tablet   350.0  337.24
+Tricko    10.0    9.16</code></pre>
+</div>
+
+<h3>2️⃣ Časová dimenzia</h3>
+<ul>
+<li>Vytvor nové stĺpce:
+<ul>
+<li><code>&lt;Kvartál&gt;</code> – podľa dátumu nákupu</li>
+<li><code>&lt;Mesiac&gt;</code> – podľa dátumu nákupu</li>
+</ul>
+</li>
+<li>Po vytvorení týchto dimenzií odstráň pôvodný stĺpec <code>&lt;cas_nakupu&gt;</code></li>
+</ul>
+<blockquote>
+<p>💡 <strong>Tipy pre študentov:</strong></p>
+<ul>
+<li>Kvartál = časové delenie roka na 4 časti:</li>
+<li>
+<ol>
+<li>kvartál: január – marec</li>
+</ol>
+</li>
+<li>
+<ol start="2">
+<li>kvartál: apríl – jún</li>
+</ol>
+</li>
+<li>
+<ol start="3">
+<li>kvartál: júl – september</li>
+</ol>
+</li>
+<li>
+<ol start="4">
+<li>kvartál: október – december</li>
+</ol>
+</li>
+<li>Použitie časovej dimenzie umožní jednoduchšie agregácie a vizualizácie.</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># Časová dimenzia
+predaje[&quot;Kvartál&quot;] = predaje[&quot;cas_nakupu&quot;].dt.quarter
+predaje[&quot;Mesiac&quot;] = predaje[&quot;cas_nakupu&quot;].dt.month
+# vlastný doplnok: dáta obsahujú aj 1. 1. 2016, preto si ponecháme aj rok,
+# aby sa január 2016 nezlúčil s januárom 2015
+predaje[&quot;Rok&quot;] = predaje[&quot;cas_nakupu&quot;].dt.year
+
+predaje = predaje.drop(columns=&quot;cas_nakupu&quot;)
+
+print(predaje.groupby([&quot;Rok&quot;, &quot;Kvartál&quot;])[&quot;Cena (EUR)&quot;].sum().round(0))
+predaje.head()</code></pre>
+<pre class="code-out stream"><code>Rok   Kvartál
+2015  1          458702.0
+      2          447772.0
+      3          481501.0
+      4          457779.0
+2016  1            7025.0
+Name: Cena (EUR), dtype: float64</code></pre>
+<pre class="code-out"><code>  produkt Krajina       Mesto  Cena (EUR)  Kvartál  Mesiac   Rok
+0  Mlieko      SR  Bratislava         3.0        1       1  2015
+1  Tricko      SR  Bratislava        10.0        1       1  2015
+2  Sveter      SR  Bratislava        25.0        1       1  2015
+3  Chlieb      SR  Bratislava         2.0        1       1  2015
+4  Mlieko      SR  Bratislava         3.0        1       1  2015</code></pre>
+</div>
+
+<h3>3️⃣ Produktová dimenzia</h3>
+<ul>
+<li>Pridaj do tabuľky nový stĺpec <code>Kategória produktu</code>.</li>
+<li>Na základe zoznamu unikátnych produktov (<code>unique()</code>) vytvor vlastné kategórie produktov.</li>
+<li>Priraď produkty do kategórií podľa vlastného uváženia (napr. jedlo, elektronika, oblečenie, alebo iná logika podľa datasetu).</li>
+</ul>
+<blockquote>
+<p>💡 <strong>Tipy pre študentov:</strong></p>
+<ul>
+<li>Skontroluj všetky produkty vo všetkých datasetoch pomocou <code>unique()</code></li>
+<li>Názvy produktov by v tomto momente už mali byť jednotné (mléko - mlieko), aby sa ti to neskomplikovalo</li>
+<li>Po pridaní stĺpca <code>Kategória produktu</code> môžeš robiť agregácie podľa kategórie alebo analyzovať predaje konkrétnych produktov.</li>
+<li>Tento krok simuluje reálnu ETL fázu, kde je potrebné pripraviť produktovú dimenziu pre ďalšie reporty alebo dátový sklad.</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># Produktová dimenzia
+print(&quot;Unikátne produkty:&quot;, predaje[&quot;produkt&quot;].unique())
+
+kategorie = {
+    &quot;Mlieko&quot;: &quot;Potraviny&quot;, &quot;Chlieb&quot;: &quot;Potraviny&quot;,
+    &quot;Tricko&quot;: &quot;Oblečenie&quot;, &quot;Sveter&quot;: &quot;Oblečenie&quot;,
+    &quot;Mobil&quot;: &quot;Elektronika&quot;, &quot;Tablet&quot;: &quot;Elektronika&quot;, &quot;Laptop&quot;: &quot;Elektronika&quot;,
+}
+predaje[&quot;Kategória produktu&quot;] = predaje[&quot;produkt&quot;].map(kategorie)
+predaje = predaje.rename(columns={&quot;produkt&quot;: &quot;Produkt&quot;})
+
+# finálne poradie stĺpcov integrovanej tabuľky
+predaje = predaje[[&quot;Krajina&quot;, &quot;Mesto&quot;, &quot;Rok&quot;, &quot;Kvartál&quot;, &quot;Mesiac&quot;,
+                   &quot;Kategória produktu&quot;, &quot;Produkt&quot;, &quot;Cena (EUR)&quot;]]
+predaje.head()</code></pre>
+<pre class="code-out stream"><code>Unikátne produkty: [&#x27;Mlieko&#x27; &#x27;Tricko&#x27; &#x27;Sveter&#x27; &#x27;Chlieb&#x27; &#x27;Mobil&#x27; &#x27;Tablet&#x27; &#x27;Laptop&#x27;]</code></pre>
+<pre class="code-out"><code>  Krajina       Mesto   Rok  Kvartál  Mesiac Kategória produktu Produkt  Cena (EUR)
+0      SR  Bratislava  2015        1       1          Potraviny  Mlieko         3.0
+1      SR  Bratislava  2015        1       1          Oblečenie  Tricko        10.0
+2      SR  Bratislava  2015        1       1          Oblečenie  Sveter        25.0
+3      SR  Bratislava  2015        1       1          Potraviny  Chlieb         2.0
+4      SR  Bratislava  2015        1       1          Potraviny  Mlieko         3.0</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># Ukážka využitia dimenzií – tržby (EUR) podľa mesta a kategórie produktu
+predaje.pivot_table(index=[&quot;Krajina&quot;, &quot;Mesto&quot;], columns=&quot;Kategória produktu&quot;,
+                    values=&quot;Cena (EUR)&quot;, aggfunc=&quot;sum&quot;, margins=True, margins_name=&quot;Spolu&quot;).round(0)</code></pre>
+<pre class="code-out"><code>Kategória produktu  Elektronika  Oblečenie  Potraviny      Spolu
+Krajina Mesto                                                   
+SR      Bratislava     376510.0    44235.0    35946.0   456691.0
+        Košice         589150.0    35275.0    24954.0   649379.0
+        Nitra          103360.0    18890.0    20833.0   143083.0
+ČR      Brno           160340.0    28712.0    24952.0   214003.0
+        Ostrava        335317.0    33494.0    20812.0   389623.0
+Spolu                 1564677.0   160606.0   127497.0  1852780.0</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># Load: integrovanú tabuľku by sme uložili do dátového skladu, napr. ako CSV:
+# predaje.to_csv(&quot;predaje.csv&quot;, index=False)
+predaje.shape</code></pre>
+<pre class="code-out"><code>(75000, 8)</code></pre>
+</div>
+
+</section>

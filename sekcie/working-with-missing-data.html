@@ -1,0 +1,1187 @@
+<!-- ===== Working with missing data ===== -->
+<section id="working-with-missing-data" class="sekcia" hidden>
+
+<h2>Values considered “missing”</h2>
+
+<p>pandas uses different sentinel values to represent a missing (also referred to as NA)
+depending on the data type.</p>
+
+<p><code>numpy.nan</code> for NumPy data types. The disadvantage of using NumPy data types
+is that the original data type will be coerced to <code>np.float64</code> or <code>object</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series([1, 2], dtype=np.int64).reindex([0, 1, 2])</code></pre>
+<pre class="code-out"><code>0    1.0
+1    2.0
+2    NaN
+dtype: float64</code></pre>
+<pre class="code-in"><code>pd.Series([True, False], dtype=np.bool_).reindex([0, 1, 2])</code></pre>
+<pre class="code-out"><code>0     True
+1    False
+2      NaN
+dtype: object</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.NaT.html#pandas.NaT" target="_blank" rel="noopener"><code>NaT</code></a> for NumPy <code>np.datetime64</code>, <code>np.timedelta64</code>, and <a href="https://pandas.pydata.org/docs/reference/api/pandas.PeriodDtype.html#pandas.PeriodDtype" target="_blank" rel="noopener"><code>PeriodDtype</code></a>. For typing applications,
+use <code>api.typing.NaTType</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series([1, 2], dtype=np.dtype("timedelta64[ns]")).reindex([0, 1, 2])</code></pre>
+<pre class="code-out"><code>0   0 days 00:00:00.000000001
+1   0 days 00:00:00.000000002
+2                         NaT
+dtype: timedelta64[ns]</code></pre>
+<pre class="code-in"><code>pd.Series([1, 2], dtype=np.dtype("datetime64[ns]")).reindex([0, 1, 2])</code></pre>
+<pre class="code-out"><code>0   1970-01-01 00:00:00.000000001
+1   1970-01-01 00:00:00.000000002
+2                             NaT
+dtype: datetime64[ns]</code></pre>
+<pre class="code-in"><code>pd.Series(["2020", "2020"], dtype=pd.PeriodDtype("D")).reindex([0, 1, 2])</code></pre>
+<pre class="code-out"><code>0    2020-01-01
+1    2020-01-01
+2           NaT
+dtype: period[D]</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a> for <a href="https://pandas.pydata.org/docs/reference/api/pandas.StringDtype.html#pandas.StringDtype" target="_blank" rel="noopener"><code>StringDtype</code></a>, <a href="https://pandas.pydata.org/docs/reference/api/pandas.Int64Dtype.html#pandas.Int64Dtype" target="_blank" rel="noopener"><code>Int64Dtype</code></a> (and other bit widths),
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Float64Dtype.html#pandas.Float64Dtype" target="_blank" rel="noopener"><code>Float64Dtype</code></a> (and other bit widths), <a href="https://pandas.pydata.org/docs/reference/api/pandas.BooleanDtype.html#pandas.BooleanDtype" target="_blank" rel="noopener"><code>BooleanDtype</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.ArrowDtype.html#pandas.ArrowDtype" target="_blank" rel="noopener"><code>ArrowDtype</code></a>.
+These types will maintain the original data type of the data.
+For typing applications, use <code>api.typing.NAType</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series([1, 2], dtype="Int64").reindex([0, 1, 2])</code></pre>
+<pre class="code-out"><code>0       1
+1       2
+2    &lt;NA&gt;
+dtype: Int64</code></pre>
+<pre class="code-in"><code>pd.Series([True, False], dtype="boolean[pyarrow]").reindex([0, 1, 2])</code></pre>
+<pre class="code-out"><code>0     True
+1    False
+2     &lt;NA&gt;
+dtype: bool[pyarrow]</code></pre>
+</div>
+
+<p>To detect these missing value, use the <a href="https://pandas.pydata.org/docs/reference/api/pandas.isna.html#pandas.isna" target="_blank" rel="noopener"><code>isna()</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.notna.html#pandas.notna" target="_blank" rel="noopener"><code>notna()</code></a> methods.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ser = pd.Series([pd.Timestamp("2020-01-01"), pd.NaT])</code></pre>
+<pre class="code-in"><code>ser</code></pre>
+<pre class="code-out"><code>0   2020-01-01
+1          NaT
+dtype: datetime64[us]</code></pre>
+<pre class="code-in"><code>pd.isna(ser)</code></pre>
+<pre class="code-out"><code>0    False
+1     True
+dtype: bool</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.isna.html#pandas.isna" target="_blank" rel="noopener"><code>isna()</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.notna.html#pandas.notna" target="_blank" rel="noopener"><code>notna()</code></a> will also consider <code>None</code> a missing value.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ser = pd.Series([1, None], dtype=object)</code></pre>
+<pre class="code-in"><code>ser</code></pre>
+<pre class="code-out"><code>0       1
+1    None
+dtype: object</code></pre>
+<pre class="code-in"><code>pd.isna(ser)</code></pre>
+<pre class="code-out"><code>0    False
+1     True
+dtype: bool</code></pre>
+</div>
+
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Warning</p>
+
+<p>Equality comparisons between <code>np.nan</code>, <a href="https://pandas.pydata.org/docs/reference/api/pandas.NaT.html#pandas.NaT" target="_blank" rel="noopener"><code>NaT</code></a>, and <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a>
+do not act like <code>None</code></p>
+
+<div class="code-block">
+<pre class="code-in"><code>None == None  # noqa: E711</code></pre>
+<pre class="code-out"><code>True</code></pre>
+<pre class="code-in"><code>np.nan == np.nan</code></pre>
+<pre class="code-out"><code>False</code></pre>
+<pre class="code-in"><code>pd.NaT == pd.NaT</code></pre>
+<pre class="code-out"><code>False</code></pre>
+<pre class="code-in"><code>pd.NA == pd.NA</code></pre>
+<pre class="code-out"><code>&lt;NA&gt;</code></pre>
+</div>
+
+<p>Therefore, an equality comparison between a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a>
+with one of these missing values does not provide the same information as
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.isna.html#pandas.isna" target="_blank" rel="noopener"><code>isna()</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.notna.html#pandas.notna" target="_blank" rel="noopener"><code>notna()</code></a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ser = pd.Series([True, None], dtype="boolean[pyarrow]")</code></pre>
+<pre class="code-in"><code>ser == pd.NA</code></pre>
+<pre class="code-out"><code>0    &lt;NA&gt;
+1    &lt;NA&gt;
+dtype: bool[pyarrow]</code></pre>
+<pre class="code-in"><code>pd.isna(ser)</code></pre>
+<pre class="code-out"><code>0    False
+1     True
+dtype: bool</code></pre>
+</div>
+
+</div>
+
+<h2><a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a> semantics</h2>
+
+<div class="admonition">
+<p class="admonition-title">Warning</p>
+
+<p>Experimental: the behaviour of <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a> can still change without warning.</p>
+
+</div>
+
+<p>Starting from pandas 1.0, an experimental <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a> value (singleton) is
+available to represent scalar missing values. The goal of <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a> is provide a
+“missing” indicator that can be used consistently across data types
+(instead of <code>np.nan</code>, <code>None</code> or <code>pd.NaT</code> depending on the data type).</p>
+
+<p>For example, when having missing values in a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> with the nullable integer
+dtype, it will use <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series([1, 2, None], dtype="Int64")</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0       1
+1       2
+2    &lt;NA&gt;
+dtype: Int64</code></pre>
+<pre class="code-in"><code>s[2]</code></pre>
+<pre class="code-out"><code>&lt;NA&gt;</code></pre>
+<pre class="code-in"><code>s[2] is pd.NA</code></pre>
+<pre class="code-out"><code>True</code></pre>
+</div>
+
+<p>Currently, pandas does not use those data types using <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a> by default in
+a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a>, so you need to specify
+the dtype explicitly. An easy way to convert to those dtypes is explained in the
+conversion section.</p>
+
+<h3>Propagation in arithmetic and comparison operations</h3>
+
+<p>In general, missing values <em>propagate</em> in operations involving <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a>. When
+one of the operands is unknown, the outcome of the operation is also unknown.</p>
+
+<p>For example, <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a> propagates in arithmetic operations, similarly to
+<code>np.nan</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.NA + 1</code></pre>
+<pre class="code-out"><code>&lt;NA&gt;</code></pre>
+<pre class="code-in"><code>"a" * pd.NA</code></pre>
+<pre class="code-out"><code>&lt;NA&gt;</code></pre>
+</div>
+
+<p>There are a few special cases when the result is known, even when one of the
+operands is <code>NA</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.NA ** 0</code></pre>
+<pre class="code-out"><code>1</code></pre>
+<pre class="code-in"><code>1 ** pd.NA</code></pre>
+<pre class="code-out"><code>1</code></pre>
+</div>
+
+<p>In equality and comparison operations, <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a> also propagates. This deviates
+from the behaviour of <code>np.nan</code>, where comparisons with <code>np.nan</code> always
+return <code>False</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.NA == 1</code></pre>
+<pre class="code-out"><code>&lt;NA&gt;</code></pre>
+<pre class="code-in"><code>pd.NA == pd.NA</code></pre>
+<pre class="code-out"><code>&lt;NA&gt;</code></pre>
+<pre class="code-in"><code>pd.NA &lt; 2.5</code></pre>
+<pre class="code-out"><code>&lt;NA&gt;</code></pre>
+</div>
+
+<p>To check if a value is equal to <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a>, use <a href="https://pandas.pydata.org/docs/reference/api/pandas.isna.html#pandas.isna" target="_blank" rel="noopener"><code>isna()</code></a></p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.isna(pd.NA)</code></pre>
+<pre class="code-out"><code>True</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>An exception on this basic propagation rule are <em>reductions</em> (such as the
+mean or the minimum), where pandas defaults to skipping missing values. See the
+calculation section for more.</p>
+
+</div>
+
+<h3>Logical operations</h3>
+
+<p>For logical operations, <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a> follows the rules of the
+<a href="https://en.wikipedia.org/wiki/Three-valued_logic" target="_blank" rel="noopener">three-valued logic</a> (or
+<em>Kleene logic</em>, similarly to R, SQL and Julia). This logic means to only
+propagate missing values when it is logically required.</p>
+
+<p>For example, for the logical “or” operation (<code>|</code>), if one of the operands
+is <code>True</code>, we already know the result will be <code>True</code>, regardless of the
+other value (so regardless the missing value would be <code>True</code> or <code>False</code>).
+In this case, <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a> does not propagate:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>True | False</code></pre>
+<pre class="code-out"><code>True</code></pre>
+<pre class="code-in"><code>True | pd.NA</code></pre>
+<pre class="code-out"><code>True</code></pre>
+<pre class="code-in"><code>pd.NA | True</code></pre>
+<pre class="code-out"><code>True</code></pre>
+</div>
+
+<p>On the other hand, if one of the operands is <code>False</code>, the result depends
+on the value of the other operand. Therefore, in this case <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a>
+propagates:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>False | True</code></pre>
+<pre class="code-out"><code>True</code></pre>
+<pre class="code-in"><code>False | False</code></pre>
+<pre class="code-out"><code>False</code></pre>
+<pre class="code-in"><code>False | pd.NA</code></pre>
+<pre class="code-out"><code>&lt;NA&gt;</code></pre>
+</div>
+
+<p>The behaviour of the logical “and” operation (<code>&amp;</code>) can be derived using
+similar logic (where now <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a> will not propagate if one of the operands
+is already <code>False</code>):</p>
+
+<div class="code-block">
+<pre class="code-in"><code>False &amp; True</code></pre>
+<pre class="code-out"><code>False</code></pre>
+<pre class="code-in"><code>False &amp; False</code></pre>
+<pre class="code-out"><code>False</code></pre>
+<pre class="code-in"><code>False &amp; pd.NA</code></pre>
+<pre class="code-out"><code>False</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>True &amp; True</code></pre>
+<pre class="code-out"><code>True</code></pre>
+<pre class="code-in"><code>True &amp; False</code></pre>
+<pre class="code-out"><code>False</code></pre>
+<pre class="code-in"><code>True &amp; pd.NA</code></pre>
+<pre class="code-out"><code>&lt;NA&gt;</code></pre>
+</div>
+
+<h3><code>NA</code> in a boolean context</h3>
+
+<p>Since the actual value of an NA is unknown, it is ambiguous to convert NA
+to a boolean value.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>bool(pd.NA)</code></pre>
+<pre class="code-out"><code>---------------------------------------------------------------------------
+TypeError                                 Traceback (most recent call last)
+Cell In[45], line 1
+----&gt; 1 bool(pd.NA)
+
+File pandas/_libs/missing.pyx:415, in pandas._libs.missing.NAType.__bool__()
+--&gt; 415 'Could not get source, probably due dynamically evaluated source code.'
+TypeError: boolean value of NA is ambiguous</code></pre>
+</div>
+
+<p>This also means that <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a> cannot be used in a context where it is
+evaluated to a boolean, such as <code>if condition: ...</code> where <code>condition</code> can
+potentially be <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a>. In such cases, <a href="https://pandas.pydata.org/docs/reference/api/pandas.isna.html#pandas.isna" target="_blank" rel="noopener"><code>isna()</code></a> can be used to check
+for <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a> or <code>condition</code> being <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a> can be avoided, for example by
+filling missing values beforehand.</p>
+
+<p>A similar situation occurs when using <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> objects in <code>if</code>
+statements, see <a href="#frequently-asked-questions-faq">Using if/truth statements with pandas</a>.</p>
+
+<h3>NumPy ufuncs</h3>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>pandas.NA</code></a> implements NumPy’s <code>__array_ufunc__</code> protocol. Most ufuncs
+work with <code>NA</code>, and generally return <code>NA</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>np.log(pd.NA)</code></pre>
+<pre class="code-out"><code>&lt;NA&gt;</code></pre>
+<pre class="code-in"><code>np.add(pd.NA, 1)</code></pre>
+<pre class="code-out"><code>&lt;NA&gt;</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Warning</p>
+
+<p>Currently, ufuncs involving an ndarray and <code>NA</code> will return an
+object-dtype filled with NA values.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>a = np.array([1, 2, 3])</code></pre>
+<pre class="code-in"><code>np.greater(a, pd.NA)</code></pre>
+<pre class="code-out"><code>array([&lt;NA&gt;, &lt;NA&gt;, &lt;NA&gt;], dtype=object)</code></pre>
+</div>
+
+<p>The return type here may change to return a different array type
+in the future.</p>
+
+</div>
+
+<p>See <a href="#intro-to-data-structures">DataFrame interoperability with NumPy functions</a> for more on ufuncs.</p>
+
+<h4>Conversion</h4>
+
+<p>If you have a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> using <code>np.nan</code>,
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.convert_dtypes.html#pandas.DataFrame.convert_dtypes" target="_blank" rel="noopener"><code>DataFrame.convert_dtypes()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.convert_dtypes.html#pandas.Series.convert_dtypes" target="_blank" rel="noopener"><code>Series.convert_dtypes()</code></a>, respectively,
+will convert your data to use the nullable data types supporting <a href="https://pandas.pydata.org/docs/reference/api/pandas.NA.html#pandas.NA" target="_blank" rel="noopener"><code>NA</code></a>,
+such as <a href="https://pandas.pydata.org/docs/reference/api/pandas.Int64Dtype.html#pandas.Int64Dtype" target="_blank" rel="noopener"><code>Int64Dtype</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.ArrowDtype.html#pandas.ArrowDtype" target="_blank" rel="noopener"><code>ArrowDtype</code></a>. This is especially helpful after reading
+in data sets from IO methods where data types were inferred.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import io</code></pre>
+<pre class="code-in"><code>data = io.StringIO("a,b\n,True\n2,")</code></pre>
+<pre class="code-in"><code>df = pd.read_csv(data)</code></pre>
+<pre class="code-in"><code>df.dtypes</code></pre>
+<pre class="code-out"><code>a    float64
+b     object
+dtype: object</code></pre>
+<pre class="code-in"><code>df_conv = df.convert_dtypes()</code></pre>
+<pre class="code-in"><code>df_conv</code></pre>
+<pre class="code-out"><code>      a     b
+0  &lt;NA&gt;  True
+1     2  &lt;NA&gt;</code></pre>
+<pre class="code-in"><code>df_conv.dtypes</code></pre>
+<pre class="code-out"><code>a      Int64
+b    boolean
+dtype: object</code></pre>
+</div>
+
+<h2>Inserting missing data</h2>
+
+<p>You can insert missing values by simply assigning to a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>.
+The missing value sentinel used will be chosen based on the dtype.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ser = pd.Series([1., 2., 3.])</code></pre>
+<pre class="code-in"><code>ser.loc[0] = None</code></pre>
+<pre class="code-in"><code>ser</code></pre>
+<pre class="code-out"><code>0    NaN
+1    2.0
+2    3.0
+dtype: float64</code></pre>
+<pre class="code-in"><code>ser = pd.Series([pd.Timestamp("2021"), pd.Timestamp("2021")])</code></pre>
+<pre class="code-in"><code>ser.iloc[0] = np.nan</code></pre>
+<pre class="code-in"><code>ser</code></pre>
+<pre class="code-out"><code>0          NaT
+1   2021-01-01
+dtype: datetime64[us]</code></pre>
+<pre class="code-in"><code>ser = pd.Series([True, False], dtype="boolean[pyarrow]")</code></pre>
+<pre class="code-in"><code>ser.iloc[0] = None</code></pre>
+<pre class="code-in"><code>ser</code></pre>
+<pre class="code-out"><code>0     &lt;NA&gt;
+1    False
+dtype: bool[pyarrow]</code></pre>
+</div>
+
+<p>For <code>object</code> types, pandas will use the value given:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(["a", "b", "c"], dtype=object)</code></pre>
+<pre class="code-in"><code>s.loc[0] = None</code></pre>
+<pre class="code-in"><code>s.loc[1] = np.nan</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>0    None
+1     NaN
+2       c
+dtype: object</code></pre>
+</div>
+
+<h2>Calculations with missing data</h2>
+
+<p>Missing values propagate through arithmetic operations between pandas objects.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ser1 = pd.Series([np.nan, np.nan, 2, 3])</code></pre>
+<pre class="code-in"><code>ser2 = pd.Series([np.nan, 1, np.nan, 4])</code></pre>
+<pre class="code-in"><code>ser1</code></pre>
+<pre class="code-out"><code>0    NaN
+1    NaN
+2    2.0
+3    3.0
+dtype: float64</code></pre>
+<pre class="code-in"><code>ser2</code></pre>
+<pre class="code-out"><code>0    NaN
+1    1.0
+2    NaN
+3    4.0
+dtype: float64</code></pre>
+<pre class="code-in"><code>ser1 + ser2</code></pre>
+<pre class="code-out"><code>0    NaN
+1    NaN
+2    NaN
+3    7.0
+dtype: float64</code></pre>
+</div>
+
+<p>The descriptive statistics and computational methods discussed in the
+<a href="#essential-basic-functionality">data structure overview</a> (and listed here and here) all
+account for missing data.</p>
+
+<p>When summing data, NA values or empty data will be treated as zero.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series([np.nan]).sum()</code></pre>
+<pre class="code-out"><code>np.float64(0.0)</code></pre>
+<pre class="code-in"><code>pd.Series([], dtype="float64").sum()</code></pre>
+<pre class="code-out"><code>np.float64(0.0)</code></pre>
+</div>
+
+<p>When taking the product, NA values or empty data will be treated as 1.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series([np.nan]).prod()</code></pre>
+<pre class="code-out"><code>np.float64(1.0)</code></pre>
+<pre class="code-in"><code>pd.Series([], dtype="float64").prod()</code></pre>
+<pre class="code-out"><code>np.float64(1.0)</code></pre>
+</div>
+
+<p>Cumulative methods like <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.cumsum.html#pandas.DataFrame.cumsum" target="_blank" rel="noopener"><code>cumsum()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.cumprod.html#pandas.DataFrame.cumprod" target="_blank" rel="noopener"><code>cumprod()</code></a>
+ignore NA values by default, but preserve them in the resulting array. To override
+this behaviour and include NA values in the calculation, use <code>skipna=False</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ser = pd.Series([1, np.nan, 3, np.nan])</code></pre>
+<pre class="code-in"><code>ser</code></pre>
+<pre class="code-out"><code>0    1.0
+1    NaN
+2    3.0
+3    NaN
+dtype: float64</code></pre>
+<pre class="code-in"><code>ser.cumsum()</code></pre>
+<pre class="code-out"><code>0    1.0
+1    NaN
+2    4.0
+3    NaN
+dtype: float64</code></pre>
+<pre class="code-in"><code>ser.cumsum(skipna=False)</code></pre>
+<pre class="code-out"><code>0    1.0
+1    NaN
+2    NaN
+3    NaN
+dtype: float64</code></pre>
+</div>
+
+<h2>Dropping missing data</h2>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.dropna.html#pandas.DataFrame.dropna" target="_blank" rel="noopener"><code>dropna()</code></a> drops rows or columns with missing data.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame([[np.nan, 1, 2], [1, 2, np.nan], [1, 2, 3]])</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>     0  1    2
+0  NaN  1  2.0
+1  1.0  2  NaN
+2  1.0  2  3.0</code></pre>
+<pre class="code-in"><code>df.dropna()</code></pre>
+<pre class="code-out"><code>     0  1    2
+2  1.0  2  3.0</code></pre>
+<pre class="code-in"><code>df.dropna(axis=1)</code></pre>
+<pre class="code-out"><code>   1
+0  1
+1  2
+2  2</code></pre>
+<pre class="code-in"><code>ser = pd.Series([1, pd.NA], dtype="int64[pyarrow]")</code></pre>
+<pre class="code-in"><code>ser.dropna()</code></pre>
+<pre class="code-out"><code>0    1
+dtype: int64[pyarrow]</code></pre>
+</div>
+
+<h2>Filling missing data</h2>
+
+<h3>Filling by value</h3>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.fillna.html#pandas.DataFrame.fillna" target="_blank" rel="noopener"><code>fillna()</code></a> replaces NA values with non-NA data.</p>
+
+<p>Replace NA with a scalar value</p>
+
+<div class="code-block">
+<pre class="code-in"><code>data = {"np": [1.0, np.nan, np.nan, 2], "arrow": pd.array([1.0, pd.NA, pd.NA, 2], dtype="float64[pyarrow]")}</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(data)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>    np  arrow
+0  1.0    1.0
+1  NaN   &lt;NA&gt;
+2  NaN   &lt;NA&gt;
+3  2.0    2.0</code></pre>
+<pre class="code-in"><code>df.fillna(0)</code></pre>
+<pre class="code-out"><code>    np  arrow
+0  1.0    1.0
+1  0.0    0.0
+2  0.0    0.0
+3  2.0    2.0</code></pre>
+</div>
+
+<p>When the data has object dtype, you can control what type of NA values are present.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({"a": [pd.NA, np.nan, None]}, dtype=object)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>      a
+0  &lt;NA&gt;
+1   NaN
+2  None</code></pre>
+<pre class="code-in"><code>df.fillna(None)</code></pre>
+<pre class="code-out"><code>      a
+0  None
+1  None
+2  None</code></pre>
+<pre class="code-in"><code>df.fillna(np.nan)</code></pre>
+<pre class="code-out"><code>     a
+0  NaN
+1  NaN
+2  NaN</code></pre>
+<pre class="code-in"><code>df.fillna(pd.NA)</code></pre>
+<pre class="code-out"><code>      a
+0  &lt;NA&gt;
+1  &lt;NA&gt;
+2  &lt;NA&gt;</code></pre>
+</div>
+
+<p>However when the dtype is not object, these will all be replaced with the proper NA value for the dtype.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>data = {"np": [1.0, np.nan, np.nan, 2], "arrow": pd.array([1.0, pd.NA, pd.NA, 2], dtype="float64[pyarrow]")}</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(data)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>    np  arrow
+0  1.0    1.0
+1  NaN   &lt;NA&gt;
+2  NaN   &lt;NA&gt;
+3  2.0    2.0</code></pre>
+<pre class="code-in"><code>df.fillna(None)</code></pre>
+<pre class="code-out"><code>    np  arrow
+0  1.0    1.0
+1  NaN   &lt;NA&gt;
+2  NaN   &lt;NA&gt;
+3  2.0    2.0</code></pre>
+<pre class="code-in"><code>df.fillna(np.nan)</code></pre>
+<pre class="code-out"><code>    np  arrow
+0  1.0    1.0
+1  NaN   &lt;NA&gt;
+2  NaN   &lt;NA&gt;
+3  2.0    2.0</code></pre>
+<pre class="code-in"><code>df.fillna(pd.NA)</code></pre>
+<pre class="code-out"><code>    np  arrow
+0  1.0    1.0
+1  NaN   &lt;NA&gt;
+2  NaN   &lt;NA&gt;
+3  2.0    2.0</code></pre>
+</div>
+
+<p>Fill gaps forward or backward</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.ffill()</code></pre>
+<pre class="code-out"><code>    np  arrow
+0  1.0    1.0
+1  1.0    1.0
+2  1.0    1.0
+3  2.0    2.0</code></pre>
+<pre class="code-in"><code>df.bfill()</code></pre>
+<pre class="code-out"><code>    np  arrow
+0  1.0    1.0
+1  2.0    2.0
+2  2.0    2.0
+3  2.0    2.0</code></pre>
+</div>
+
+<p>Limit the number of NA values filled</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.ffill(limit=1)</code></pre>
+<pre class="code-out"><code>    np  arrow
+0  1.0    1.0
+1  1.0    1.0
+2  NaN   &lt;NA&gt;
+3  2.0    2.0</code></pre>
+</div>
+
+<p>NA values can be replaced with corresponding value from a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>
+where the index and column aligns between the original object and the filled object.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dff = pd.DataFrame(np.arange(30, dtype=np.float64).reshape(10, 3), columns=list("ABC"))</code></pre>
+<pre class="code-in"><code>dff.iloc[3:5, 0] = np.nan</code></pre>
+<pre class="code-in"><code>dff.iloc[4:6, 1] = np.nan</code></pre>
+<pre class="code-in"><code>dff.iloc[5:8, 2] = np.nan</code></pre>
+<pre class="code-in"><code>dff</code></pre>
+<pre class="code-out"><code>      A     B     C
+0   0.0   1.0   2.0
+1   3.0   4.0   5.0
+2   6.0   7.0   8.0
+3   NaN  10.0  11.0
+4   NaN   NaN  14.0
+5  15.0   NaN   NaN
+6  18.0  19.0   NaN
+7  21.0  22.0   NaN
+8  24.0  25.0  26.0
+9  27.0  28.0  29.0</code></pre>
+<pre class="code-in"><code>dff.fillna(dff.mean())</code></pre>
+<pre class="code-out"><code>       A     B          C
+0   0.00   1.0   2.000000
+1   3.00   4.0   5.000000
+2   6.00   7.0   8.000000
+3  14.25  10.0  11.000000
+4  14.25  14.5  14.000000
+5  15.00  14.5  13.571429
+6  18.00  19.0  13.571429
+7  21.00  22.0  13.571429
+8  24.00  25.0  26.000000
+9  27.00  28.0  29.000000</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.where.html#pandas.DataFrame.where" target="_blank" rel="noopener"><code>DataFrame.where()</code></a> can also be used to fill NA values. Same result as above.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dff.where(pd.notna(dff), dff.mean(), axis="columns")</code></pre>
+<pre class="code-out"><code>       A     B          C
+0   0.00   1.0   2.000000
+1   3.00   4.0   5.000000
+2   6.00   7.0   8.000000
+3  14.25  10.0  11.000000
+4  14.25  14.5  14.000000
+5  15.00  14.5  13.571429
+6  18.00  19.0  13.571429
+7  21.00  22.0  13.571429
+8  24.00  25.0  26.000000
+9  27.00  28.0  29.000000</code></pre>
+</div>
+
+</div>
+
+<h3>Interpolation</h3>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.interpolate.html#pandas.DataFrame.interpolate" target="_blank" rel="noopener"><code>DataFrame.interpolate()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.interpolate.html#pandas.Series.interpolate" target="_blank" rel="noopener"><code>Series.interpolate()</code></a> fills NA values
+using various interpolation methods.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    {
+        "A": [1, 2.1, np.nan, 4.7, 5.6, 6.8],
+        "B": [0.25, np.nan, np.nan, 4, 12.2, 14.4],
+    }
+)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>     A      B
+0  1.0   0.25
+1  2.1    NaN
+2  NaN    NaN
+3  4.7   4.00
+4  5.6  12.20
+5  6.8  14.40</code></pre>
+<pre class="code-in"><code>df.interpolate()</code></pre>
+<pre class="code-out"><code>     A      B
+0  1.0   0.25
+1  2.1   1.50
+2  3.4   2.75
+3  4.7   4.00
+4  5.6  12.20
+5  6.8  14.40</code></pre>
+<pre class="code-in"><code>idx = pd.date_range("2020-01-01", periods=10, freq="D")</code></pre>
+<pre class="code-in"><code>data = np.random.default_rng(2).integers(0, 10, 10).astype(np.float64)</code></pre>
+<pre class="code-in"><code>ts = pd.Series(data, index=idx)</code></pre>
+<pre class="code-in"><code>ts.iloc[[1, 2, 5, 6, 9]] = np.nan</code></pre>
+<pre class="code-in"><code>ts</code></pre>
+<pre class="code-out"><code>2020-01-01    8.0
+2020-01-02    NaN
+2020-01-03    NaN
+2020-01-04    2.0
+2020-01-05    4.0
+2020-01-06    NaN
+2020-01-07    NaN
+2020-01-08    0.0
+2020-01-09    3.0
+2020-01-10    NaN
+Freq: D, dtype: float64</code></pre>
+<pre class="code-in"><code>ts.plot()</code></pre>
+<pre class="code-out"><code>&lt;Axes: &gt;</code></pre>
+</div>
+
+<p><img src="https://pandas.pydata.org/docs/_images/series_before_interpolate.png" alt="series_before_interpolate.png" style="max-width:100%;height:auto"></p>
+
+<div class="code-block">
+<pre class="code-in"><code>ts.interpolate()</code></pre>
+<pre class="code-out"><code>2020-01-01    8.000000
+2020-01-02    6.000000
+2020-01-03    4.000000
+2020-01-04    2.000000
+2020-01-05    4.000000
+2020-01-06    2.666667
+2020-01-07    1.333333
+2020-01-08    0.000000
+2020-01-09    3.000000
+2020-01-10    3.000000
+Freq: D, dtype: float64</code></pre>
+<pre class="code-in"><code>ts.interpolate().plot()</code></pre>
+<pre class="code-out"><code>&lt;Axes: &gt;</code></pre>
+</div>
+
+<p><img src="https://pandas.pydata.org/docs/_images/series_interpolate.png" alt="series_interpolate.png" style="max-width:100%;height:auto"></p>
+
+<p>Interpolation relative to a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Timestamp.html#pandas.Timestamp" target="_blank" rel="noopener"><code>Timestamp</code></a> in the <a href="https://pandas.pydata.org/docs/reference/api/pandas.DatetimeIndex.html#pandas.DatetimeIndex" target="_blank" rel="noopener"><code>DatetimeIndex</code></a>
+is available by setting <code>method="time"</code></p>
+
+<div class="code-block">
+<pre class="code-in"><code>ts2 = ts.iloc[[0, 1, 3, 7, 9]]</code></pre>
+<pre class="code-in"><code>ts2</code></pre>
+<pre class="code-out"><code>2020-01-01    8.0
+2020-01-02    NaN
+2020-01-04    2.0
+2020-01-08    0.0
+2020-01-10    NaN
+dtype: float64</code></pre>
+<pre class="code-in"><code>ts2.interpolate()</code></pre>
+<pre class="code-out"><code>2020-01-01    8.0
+2020-01-02    5.0
+2020-01-04    2.0
+2020-01-08    0.0
+2020-01-10    0.0
+dtype: float64</code></pre>
+<pre class="code-in"><code>ts2.interpolate(method="time")</code></pre>
+<pre class="code-out"><code>2020-01-01    8.0
+2020-01-02    6.0
+2020-01-04    2.0
+2020-01-08    0.0
+2020-01-10    0.0
+dtype: float64</code></pre>
+</div>
+
+<p>For a floating-point index, use <code>method='values'</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>idx = [0.0, 1.0, 10.0]</code></pre>
+<pre class="code-in"><code>ser = pd.Series([0.0, np.nan, 10.0], idx)</code></pre>
+<pre class="code-in"><code>ser</code></pre>
+<pre class="code-out"><code>0.0      0.0
+1.0      NaN
+10.0    10.0
+dtype: float64</code></pre>
+<pre class="code-in"><code>ser.interpolate()</code></pre>
+<pre class="code-out"><code>0.0      0.0
+1.0      5.0
+10.0    10.0
+dtype: float64</code></pre>
+<pre class="code-in"><code>ser.interpolate(method="values")</code></pre>
+<pre class="code-out"><code>0.0      0.0
+1.0      1.0
+10.0    10.0
+dtype: float64</code></pre>
+</div>
+
+<p>If you have <a href="https://scipy.org/" target="_blank" rel="noopener">scipy</a> installed, you can pass the name of a 1-d interpolation routine to <code>method</code>.
+as specified in the scipy interpolation <a href="https://docs.scipy.org/doc/scipy/reference/interpolate.html#univariate-interpolation" target="_blank" rel="noopener">documentation</a> and reference <a href="https://docs.scipy.org/doc/scipy/tutorial/interpolate.html" target="_blank" rel="noopener">guide</a>.
+The appropriate interpolation method will depend on the data type.</p>
+
+<div class="admonition">
+<p class="admonition-title">Tip</p>
+
+<p>If you are dealing with a time series that is growing at an increasing rate,
+use <code>method='barycentric'</code>.</p>
+
+<p>If you have values approximating a cumulative distribution function,
+use <code>method='pchip'</code>.</p>
+
+<p>To fill missing values with goal of smooth plotting use <code>method='akima'</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+   {
+      "A": [1, 2.1, np.nan, 4.7, 5.6, 6.8],
+      "B": [0.25, np.nan, np.nan, 4, 12.2, 14.4],
+   }
+)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>     A      B
+0  1.0   0.25
+1  2.1    NaN
+2  NaN    NaN
+3  4.7   4.00
+4  5.6  12.20
+5  6.8  14.40</code></pre>
+<pre class="code-in"><code>df.interpolate(method="barycentric")</code></pre>
+<pre class="code-out"><code>      A       B
+0  1.00   0.250
+1  2.10  -7.660
+2  3.53  -4.515
+3  4.70   4.000
+4  5.60  12.200
+5  6.80  14.400</code></pre>
+<pre class="code-in"><code>df.interpolate(method="pchip")</code></pre>
+<pre class="code-out"><code>         A          B
+0  1.00000   0.250000
+1  2.10000   0.672808
+2  3.43454   1.928950
+3  4.70000   4.000000
+4  5.60000  12.200000
+5  6.80000  14.400000</code></pre>
+<pre class="code-in"><code>df.interpolate(method="akima")</code></pre>
+<pre class="code-out"><code>          A          B
+0  1.000000   0.250000
+1  2.100000  -0.873316
+2  3.406667   0.320034
+3  4.700000   4.000000
+4  5.600000  12.200000
+5  6.800000  14.400000</code></pre>
+</div>
+
+</div>
+
+<p>When interpolating via a polynomial or spline approximation, you must also specify
+the degree or order of the approximation:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.interpolate(method="spline", order=2)</code></pre>
+<pre class="code-out"><code>          A          B
+0  1.000000   0.250000
+1  2.100000  -0.428598
+2  3.404545   1.206900
+3  4.700000   4.000000
+4  5.600000  12.200000
+5  6.800000  14.400000</code></pre>
+<pre class="code-in"><code>df.interpolate(method="polynomial", order=2)</code></pre>
+<pre class="code-out"><code>          A          B
+0  1.000000   0.250000
+1  2.100000  -2.703846
+2  3.451351  -1.453846
+3  4.700000   4.000000
+4  5.600000  12.200000
+5  6.800000  14.400000</code></pre>
+</div>
+
+<p>Comparing several methods.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>np.random.seed(2)</code></pre>
+<pre class="code-in"><code>ser = pd.Series(np.arange(1, 10.1, 0.25) ** 2 + np.random.randn(37))</code></pre>
+<pre class="code-in"><code>missing = np.array([4, 13, 14, 15, 16, 17, 18, 20, 29])</code></pre>
+<pre class="code-in"><code>ser.iloc[missing] = np.nan</code></pre>
+<pre class="code-in"><code>methods = ["linear", "quadratic", "cubic"]</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame({m: ser.interpolate(method=m) for m in methods})</code></pre>
+<pre class="code-in"><code>df.plot()</code></pre>
+<pre class="code-out"><code>&lt;Axes: &gt;</code></pre>
+</div>
+
+<p><img src="https://pandas.pydata.org/docs/_images/compare_interpolations.png" alt="compare_interpolations.png" style="max-width:100%;height:auto"></p>
+
+<p>Interpolating new observations from expanding data with <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.reindex.html#pandas.Series.reindex" target="_blank" rel="noopener"><code>Series.reindex()</code></a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ser = pd.Series(np.sort(np.random.uniform(size=100)))</code></pre>
+<pre class="code-out"><code># interpolate at new_index</code></pre>
+<pre class="code-in"><code>new_index = ser.index.union(pd.Index([49.25, 49.5, 49.75, 50.25, 50.5, 50.75]))</code></pre>
+<pre class="code-in"><code>interp_s = ser.reindex(new_index).interpolate(method="pchip")</code></pre>
+<pre class="code-in"><code>interp_s.loc[49:51]</code></pre>
+<pre class="code-out"><code>49.00    0.471410
+49.25    0.476841
+49.50    0.481780
+49.75    0.485998
+50.00    0.489266
+50.25    0.491814
+50.50    0.493995
+50.75    0.495763
+51.00    0.497074
+dtype: float64</code></pre>
+</div>
+
+<h4>Interpolation limits</h4>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.interpolate.html#pandas.DataFrame.interpolate" target="_blank" rel="noopener"><code>interpolate()</code></a> accepts a <code>limit</code> keyword
+argument to limit the number of consecutive <code>NaN</code> values
+filled since the last valid observation</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ser = pd.Series([np.nan, np.nan, 5, np.nan, np.nan, np.nan, 13, np.nan, np.nan])</code></pre>
+<pre class="code-in"><code>ser</code></pre>
+<pre class="code-out"><code>0     NaN
+1     NaN
+2     5.0
+3     NaN
+4     NaN
+5     NaN
+6    13.0
+7     NaN
+8     NaN
+dtype: float64</code></pre>
+<pre class="code-in"><code>ser.interpolate()</code></pre>
+<pre class="code-out"><code>0     NaN
+1     NaN
+2     5.0
+3     7.0
+4     9.0
+5    11.0
+6    13.0
+7    13.0
+8    13.0
+dtype: float64</code></pre>
+<pre class="code-in"><code>ser.interpolate(limit=1)</code></pre>
+<pre class="code-out"><code>0     NaN
+1     NaN
+2     5.0
+3     7.0
+4     NaN
+5     NaN
+6    13.0
+7    13.0
+8     NaN
+dtype: float64</code></pre>
+</div>
+
+<p>By default, <code>NaN</code> values are filled in a <code>forward</code> direction. Use
+<code>limit_direction</code> parameter to fill <code>backward</code> or from <code>both</code> directions.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ser.interpolate(limit=1, limit_direction="backward")</code></pre>
+<pre class="code-out"><code>0     NaN
+1     5.0
+2     5.0
+3     NaN
+4     NaN
+5    11.0
+6    13.0
+7     NaN
+8     NaN
+dtype: float64</code></pre>
+<pre class="code-in"><code>ser.interpolate(limit=1, limit_direction="both")</code></pre>
+<pre class="code-out"><code>0     NaN
+1     5.0
+2     5.0
+3     7.0
+4     NaN
+5    11.0
+6    13.0
+7    13.0
+8     NaN
+dtype: float64</code></pre>
+<pre class="code-in"><code>ser.interpolate(limit_direction="both")</code></pre>
+<pre class="code-out"><code>0     5.0
+1     5.0
+2     5.0
+3     7.0
+4     9.0
+5    11.0
+6    13.0
+7    13.0
+8    13.0
+dtype: float64</code></pre>
+</div>
+
+<p>By default, <code>NaN</code> values are filled whether they are surrounded by
+existing valid values or outside existing valid values. The <code>limit_area</code>
+parameter restricts filling to either inside or outside values.</p>
+
+<div class="code-block">
+<pre class="code-out"><code># fill one consecutive inside value in both directions</code></pre>
+<pre class="code-in"><code>ser.interpolate(limit_direction="both", limit_area="inside", limit=1)</code></pre>
+<pre class="code-out"><code>0     NaN
+1     NaN
+2     5.0
+3     7.0
+4     NaN
+5    11.0
+6    13.0
+7     NaN
+8     NaN
+dtype: float64
+
+# fill all consecutive outside values backward</code></pre>
+<pre class="code-in"><code>ser.interpolate(limit_direction="backward", limit_area="outside")</code></pre>
+<pre class="code-out"><code>0     5.0
+1     5.0
+2     5.0
+3     NaN
+4     NaN
+5     NaN
+6    13.0
+7     NaN
+8     NaN
+dtype: float64
+
+# fill all consecutive outside values in both directions</code></pre>
+<pre class="code-in"><code>ser.interpolate(limit_direction="both", limit_area="outside")</code></pre>
+<pre class="code-out"><code>0     5.0
+1     5.0
+2     5.0
+3     NaN
+4     NaN
+5     NaN
+6    13.0
+7    13.0
+8    13.0
+dtype: float64</code></pre>
+</div>
+
+<h3>Replacing values</h3>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.replace.html#pandas.Series.replace" target="_blank" rel="noopener"><code>Series.replace()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.replace.html#pandas.DataFrame.replace" target="_blank" rel="noopener"><code>DataFrame.replace()</code></a> can be used similar to
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.fillna.html#pandas.Series.fillna" target="_blank" rel="noopener"><code>Series.fillna()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.fillna.html#pandas.DataFrame.fillna" target="_blank" rel="noopener"><code>DataFrame.fillna()</code></a> to replace or insert missing values.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(np.eye(3))</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>     0    1    2
+0  1.0  0.0  0.0
+1  0.0  1.0  0.0
+2  0.0  0.0  1.0</code></pre>
+<pre class="code-in"><code>df_missing = df.replace(0, np.nan)</code></pre>
+<pre class="code-in"><code>df_missing</code></pre>
+<pre class="code-out"><code>     0    1    2
+0  1.0  NaN  NaN
+1  NaN  1.0  NaN
+2  NaN  NaN  1.0</code></pre>
+<pre class="code-in"><code>df_filled = df_missing.replace(np.nan, 2)</code></pre>
+<pre class="code-in"><code>df_filled</code></pre>
+<pre class="code-out"><code>     0    1    2
+0  1.0  2.0  2.0
+1  2.0  1.0  2.0
+2  2.0  2.0  1.0</code></pre>
+</div>
+
+<p>Replacing more than one value is possible by passing a list.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df_filled.replace([1, 44], [2, 28])</code></pre>
+<pre class="code-out"><code>     0    1    2
+0  2.0  2.0  2.0
+1  2.0  2.0  2.0
+2  2.0  2.0  2.0</code></pre>
+</div>
+
+<p>Replacing using a mapping dict.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df_filled.replace({1: 44, 2: 28})</code></pre>
+<pre class="code-out"><code>      0     1     2
+0  44.0  28.0  28.0
+1  28.0  44.0  28.0
+2  28.0  28.0  44.0</code></pre>
+</div>
+
+<h4>Regular expression replacement</h4>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Python strings prefixed with the <code>r</code> character such as <code>r'hello world'</code>
+are <a href="https://docs.python.org/3/reference/lexical_analysis.html#string-and-bytes-literals" target="_blank" rel="noopener">“raw” strings</a>.
+They have different semantics regarding backslashes than strings without this prefix.
+Backslashes in raw strings  will be interpreted as an escaped backslash, e.g., <code>r'\' == '\\'</code>.</p>
+
+</div>
+
+<p>Replace the ‘.’ with <code>NaN</code></p>
+
+<div class="code-block">
+<pre class="code-in"><code>d = {"a": list(range(4)), "b": list("ab.."), "c": ["a", "b", np.nan, "d"]}</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(d)</code></pre>
+<pre class="code-in"><code>df.replace(".", np.nan)</code></pre>
+<pre class="code-out"><code>   a    b    c
+0  0    a    a
+1  1    b    b
+2  2  NaN  NaN
+3  3  NaN    d</code></pre>
+</div>
+
+<p>Replace the ‘.’ with <code>NaN</code> with regular expression that removes surrounding whitespace</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.replace(r"\s*\.\s*", np.nan, regex=True)</code></pre>
+<pre class="code-out"><code>   a    b    c
+0  0    a    a
+1  1    b    b
+2  2  NaN  NaN
+3  3  NaN    d</code></pre>
+</div>
+
+<p>Replace with a list of regexes.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.replace([r"\.", r"(a)"], ["dot", r"\1stuff"], regex=True)</code></pre>
+<pre class="code-out"><code>   a       b       c
+0  0  astuff  astuff
+1  1       b       b
+2  2     dot     NaN
+3  3     dot       d</code></pre>
+</div>
+
+<p>Replace with a regex in a mapping dict.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.replace({"b": r"\s*\.\s*"}, {"b": np.nan}, regex=True)</code></pre>
+<pre class="code-out"><code>   a    b    c
+0  0    a    a
+1  1    b    b
+2  2  NaN  NaN
+3  3  NaN    d</code></pre>
+</div>
+
+<p>Pass nested dictionaries of regular expressions that use the <code>regex</code> keyword.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.replace({"b": {"b": r""}}, regex=True)</code></pre>
+<pre class="code-out"><code>   a  b    c
+0  0  a    a
+1  1       b
+2  2  .  NaN
+3  3  .    d</code></pre>
+<pre class="code-in"><code>df.replace(regex={"b": {r"\s*\.\s*": np.nan}})</code></pre>
+<pre class="code-out"><code>   a    b    c
+0  0    a    a
+1  1    b    b
+2  2  NaN  NaN
+3  3  NaN    d</code></pre>
+<pre class="code-in"><code>df.replace({"b": r"\s*(\.)\s*"}, {"b": r"\1ty"}, regex=True)</code></pre>
+<pre class="code-out"><code>   a    b    c
+0  0    a    a
+1  1    b    b
+2  2  .ty  NaN
+3  3  .ty    d</code></pre>
+</div>
+
+<p>Pass a list of regular expressions that will replace matches with a scalar.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.replace([r"\s*\.\s*", r"a|b"], "placeholder", regex=True)</code></pre>
+<pre class="code-out"><code>   a            b            c
+0  0  placeholder  placeholder
+1  1  placeholder  placeholder
+2  2  placeholder          NaN
+3  3  placeholder            d</code></pre>
+</div>
+
+<p>All of the regular expression examples can also be passed with the
+<code>to_replace</code> argument as the <code>regex</code> argument. In this case the <code>value</code>
+argument must be passed explicitly by name or <code>regex</code> must be a nested
+dictionary.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.replace(regex=[r"\s*\.\s*", r"a|b"], value="placeholder")</code></pre>
+<pre class="code-out"><code>   a            b            c
+0  0  placeholder  placeholder
+1  1  placeholder  placeholder
+2  2  placeholder          NaN
+3  3  placeholder            d</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>A regular expression object from <code>re.compile</code> is a valid input as well.</p>
+
+</div>
+
+</section>

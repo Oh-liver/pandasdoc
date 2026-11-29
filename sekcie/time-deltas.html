@@ -1,0 +1,723 @@
+<!-- ===== Time deltas ===== -->
+<section id="time-deltas" class="sekcia" hidden>
+
+<p>Timedeltas are differences in times, expressed in difference units, e.g. days, hours, minutes,
+seconds. They can be both positive and negative.</p>
+
+<p><code>Timedelta</code> is a subclass of <code>datetime.timedelta</code>, and behaves in a similar manner,
+but allows compatibility with <code>np.timedelta64</code> types as well as a host of custom representation,
+parsing, and attributes.</p>
+
+<h2>Parsing</h2>
+
+<p>You can construct a <code>Timedelta</code> scalar through various arguments, including <a href="https://en.wikipedia.org/wiki/ISO_8601#Durations" target="_blank" rel="noopener">ISO 8601 Duration</a> strings.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import datetime</code></pre>
+<pre class="code-out"><code># strings</code></pre>
+<pre class="code-in"><code>pd.Timedelta("1 days")</code></pre>
+<pre class="code-out"><code>Timedelta('1 days 00:00:00')</code></pre>
+<pre class="code-in"><code>pd.Timedelta("1 days 00:00:00")</code></pre>
+<pre class="code-out"><code>Timedelta('1 days 00:00:00')</code></pre>
+<pre class="code-in"><code>pd.Timedelta("1 days 2 hours")</code></pre>
+<pre class="code-out"><code>Timedelta('1 days 02:00:00')</code></pre>
+<pre class="code-in"><code>pd.Timedelta("-1 days 2 min 3us")</code></pre>
+<pre class="code-out"><code>Timedelta('-2 days +23:57:59.999997')
+
+# like datetime.timedelta
+# note: these MUST be specified as keyword arguments</code></pre>
+<pre class="code-in"><code>pd.Timedelta(days=1, seconds=1)</code></pre>
+<pre class="code-out"><code>Timedelta('1 days 00:00:01')
+
+# integers with a unit</code></pre>
+<pre class="code-in"><code>pd.Timedelta(1, unit="D")</code></pre>
+<pre class="code-out"><code>Timedelta('1 days 00:00:00')
+
+# from a datetime.timedelta/np.timedelta64</code></pre>
+<pre class="code-in"><code>pd.Timedelta(datetime.timedelta(days=1, seconds=1))</code></pre>
+<pre class="code-out"><code>Timedelta('1 days 00:00:01')</code></pre>
+<pre class="code-in"><code>pd.Timedelta(np.timedelta64(1, "ms"))</code></pre>
+<pre class="code-out"><code>Timedelta('0 days 00:00:00.001000')
+
+# negative Timedeltas have this string repr
+# to be more consistent with datetime.timedelta conventions</code></pre>
+<pre class="code-in"><code>pd.Timedelta("-1us")</code></pre>
+<pre class="code-out"><code>Timedelta('-1 days +23:59:59.999999')
+
+# a NaT</code></pre>
+<pre class="code-in"><code>pd.Timedelta("nan")</code></pre>
+<pre class="code-out"><code>NaT</code></pre>
+<pre class="code-in"><code>pd.Timedelta("nat")</code></pre>
+<pre class="code-out"><code>NaT
+
+# ISO 8601 Duration strings</code></pre>
+<pre class="code-in"><code>pd.Timedelta("P0DT0H1M0S")</code></pre>
+<pre class="code-out"><code>Timedelta('0 days 00:01:00')</code></pre>
+<pre class="code-in"><code>pd.Timedelta("P0DT0H0M0.000000123S")</code></pre>
+<pre class="code-out"><code>Timedelta('0 days 00:00:00.000000123')</code></pre>
+</div>
+
+<p><a href="#time-series-date-functionality">DateOffsets</a> (<code>Hour, Minute, Second, Milli, Micro, Nano</code>) can also be used in construction.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Timedelta(pd.offsets.Second(2))</code></pre>
+<pre class="code-out"><code>Timedelta('0 days 00:00:02')</code></pre>
+</div>
+
+<p>Further, operations among the scalars yield another scalar <code>Timedelta</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Timedelta(pd.offsets.Hour(48)) + pd.Timedelta(pd.offsets.Second(2)) + pd.Timedelta(
+    "00:00:00.000123"
+)</code></pre>
+<pre class="code-out"><code>Timedelta('2 days 00:00:02.000123')</code></pre>
+</div>
+
+<h3>to_timedelta</h3>
+
+<p>Using the top-level <code>pd.to_timedelta</code>, you can convert a scalar, array, list,
+or Series from a recognized timedelta format / value into a <code>Timedelta</code> type.
+It will construct Series if the input is a Series, a scalar if the input is
+scalar-like, otherwise it will output a <code>TimedeltaIndex</code>.</p>
+
+<p>You can parse a single string to a Timedelta:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.to_timedelta("1 days 06:05:01.00003")</code></pre>
+<pre class="code-out"><code>Timedelta('1 days 06:05:01.000030')</code></pre>
+<pre class="code-in"><code>pd.to_timedelta("15.5us")</code></pre>
+<pre class="code-out"><code>Timedelta('0 days 00:00:00.000015500')</code></pre>
+</div>
+
+<p>or a list/array of strings:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.to_timedelta(["1 days 06:05:01.00003", "15.5us", "nan"])</code></pre>
+<pre class="code-out"><code>TimedeltaIndex(['1 days 06:05:01.000030', '0 days 00:00:00.000015500', NaT], dtype='timedelta64[ns]', freq=None)</code></pre>
+</div>
+
+<p>The <code>unit</code> keyword argument specifies the unit of the Timedelta if the input
+is numeric:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.to_timedelta(np.arange(5), unit="s")</code></pre>
+<pre class="code-out"><code>TimedeltaIndex(['0 days 00:00:00', '0 days 00:00:01', '0 days 00:00:02',
+                '0 days 00:00:03', '0 days 00:00:04'],
+               dtype='timedelta64[s]', freq=None)</code></pre>
+<pre class="code-in"><code>pd.to_timedelta(np.arange(5), unit="D")</code></pre>
+<pre class="code-out"><code>TimedeltaIndex(['0 days', '1 days', '2 days', '3 days', '4 days'], dtype='timedelta64[s]', freq=None)</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Warning</p>
+
+<p>If a string or array of strings is passed as an input then the <code>unit</code> keyword
+argument will be ignored. If a string without units is passed then the default
+unit of nanoseconds is assumed.</p>
+
+</div>
+
+<h3>Timedelta limitations</h3>
+
+<p>pandas represents <code>Timedeltas</code> in nanosecond resolution using
+64 bit integers. As such, the 64 bit integer limits determine
+the <code>Timedelta</code> limits.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Timedelta.min</code></pre>
+<pre class="code-out"><code>Timedelta('-106752 days +00:12:43.145224193')</code></pre>
+<pre class="code-in"><code>pd.Timedelta.max</code></pre>
+<pre class="code-out"><code>Timedelta('106751 days 23:47:16.854775807')</code></pre>
+</div>
+
+<h2>Operations</h2>
+
+<p>You can operate on Series/DataFrames and construct <code>timedelta64[ns]</code> Series through
+subtraction operations on <code>datetime64[ns]</code> Series, or <code>Timestamps</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(pd.date_range("2012-1-1", periods=3, freq="D"))</code></pre>
+<pre class="code-in"><code>td = pd.Series([pd.Timedelta(days=i) for i in range(3)])</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame({"A": s, "B": td})</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>           A      B
+0 2012-01-01 0 days
+1 2012-01-02 1 days
+2 2012-01-03 2 days</code></pre>
+<pre class="code-in"><code>df["C"] = df["A"] + df["B"]</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>           A      B          C
+0 2012-01-01 0 days 2012-01-01
+1 2012-01-02 1 days 2012-01-03
+2 2012-01-03 2 days 2012-01-05</code></pre>
+<pre class="code-in"><code>df.dtypes</code></pre>
+<pre class="code-out"><code>A     datetime64[us]
+B    timedelta64[us]
+C     datetime64[us]
+dtype: object</code></pre>
+<pre class="code-in"><code>s - s.max()</code></pre>
+<pre class="code-out"><code>0   -2 days
+1   -1 days
+2    0 days
+dtype: timedelta64[us]</code></pre>
+<pre class="code-in"><code>s - datetime.datetime(2011, 1, 1, 3, 5)</code></pre>
+<pre class="code-out"><code>0   364 days 20:55:00
+1   365 days 20:55:00
+2   366 days 20:55:00
+dtype: timedelta64[us]</code></pre>
+<pre class="code-in"><code>s + datetime.timedelta(minutes=5)</code></pre>
+<pre class="code-out"><code>0   2012-01-01 00:05:00
+1   2012-01-02 00:05:00
+2   2012-01-03 00:05:00
+dtype: datetime64[us]</code></pre>
+<pre class="code-in"><code>s + pd.offsets.Minute(5)</code></pre>
+<pre class="code-out"><code>0   2012-01-01 00:05:00
+1   2012-01-02 00:05:00
+2   2012-01-03 00:05:00
+dtype: datetime64[us]</code></pre>
+<pre class="code-in"><code>s + pd.offsets.Minute(5) + pd.offsets.Milli(5)</code></pre>
+<pre class="code-out"><code>0   2012-01-01 00:05:00.005
+1   2012-01-02 00:05:00.005
+2   2012-01-03 00:05:00.005
+dtype: datetime64[us]</code></pre>
+</div>
+
+<p>Operations with scalars from a <code>timedelta64[ns]</code> series:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>y = s - s[0]</code></pre>
+<pre class="code-in"><code>y</code></pre>
+<pre class="code-out"><code>0   0 days
+1   1 days
+2   2 days
+dtype: timedelta64[us]</code></pre>
+</div>
+
+<p>Series of timedeltas with <code>NaT</code> values are supported:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>y = s - s.shift()</code></pre>
+<pre class="code-in"><code>y</code></pre>
+<pre class="code-out"><code>0      NaT
+1   1 days
+2   1 days
+dtype: timedelta64[us]</code></pre>
+</div>
+
+<p>Elements can be set to <code>NaT</code> using <code>np.nan</code> analogously to datetimes:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>y[1] = np.nan</code></pre>
+<pre class="code-in"><code>y</code></pre>
+<pre class="code-out"><code>0      NaT
+1      NaT
+2   1 days
+dtype: timedelta64[us]</code></pre>
+</div>
+
+<p>Operands can also appear in a reversed order (a singular object operated with a Series):</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.max() - s</code></pre>
+<pre class="code-out"><code>0   2 days
+1   1 days
+2   0 days
+dtype: timedelta64[us]</code></pre>
+<pre class="code-in"><code>datetime.datetime(2011, 1, 1, 3, 5) - s</code></pre>
+<pre class="code-out"><code>0   -365 days +03:05:00
+1   -366 days +03:05:00
+2   -367 days +03:05:00
+dtype: timedelta64[us]</code></pre>
+<pre class="code-in"><code>datetime.timedelta(minutes=5) + s</code></pre>
+<pre class="code-out"><code>0   2012-01-01 00:05:00
+1   2012-01-02 00:05:00
+2   2012-01-03 00:05:00
+dtype: datetime64[us]</code></pre>
+</div>
+
+<p><code>min, max</code> and the corresponding <code>idxmin, idxmax</code> operations are supported on frames:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>A = s - pd.Timestamp("20120101") - pd.Timedelta("00:05:05")</code></pre>
+<pre class="code-in"><code>B = s - pd.Series(pd.date_range("2012-1-2", periods=3, freq="D"))</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame({"A": A, "B": B})</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>                  A       B
+0 -1 days +23:54:55 -1 days
+1   0 days 23:54:55 -1 days
+2   1 days 23:54:55 -1 days</code></pre>
+<pre class="code-in"><code>df.min()</code></pre>
+<pre class="code-out"><code>A   -1 days +23:54:55
+B   -1 days +00:00:00
+dtype: timedelta64[us]</code></pre>
+<pre class="code-in"><code>df.min(axis=1)</code></pre>
+<pre class="code-out"><code>0   -1 days
+1   -1 days
+2   -1 days
+dtype: timedelta64[us]</code></pre>
+<pre class="code-in"><code>df.idxmin()</code></pre>
+<pre class="code-out"><code>A    0
+B    0
+dtype: int64</code></pre>
+<pre class="code-in"><code>df.idxmax()</code></pre>
+<pre class="code-out"><code>A    2
+B    0
+dtype: int64</code></pre>
+</div>
+
+<p><code>min, max, idxmin, idxmax</code> operations are supported on Series as well. A scalar result will be a <code>Timedelta</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.min().max()</code></pre>
+<pre class="code-out"><code>Timedelta('-1 days +23:54:55')</code></pre>
+<pre class="code-in"><code>df.min(axis=1).min()</code></pre>
+<pre class="code-out"><code>Timedelta('-1 days +00:00:00')</code></pre>
+<pre class="code-in"><code>df.min().idxmax()</code></pre>
+<pre class="code-out"><code>'A'</code></pre>
+<pre class="code-in"><code>df.min(axis=1).idxmin()</code></pre>
+<pre class="code-out"><code>0</code></pre>
+</div>
+
+<p>You can fillna on timedeltas, passing a timedelta to get a particular value.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>y.fillna(pd.Timedelta(0))</code></pre>
+<pre class="code-out"><code>0   0 days
+1   0 days
+2   1 days
+dtype: timedelta64[us]</code></pre>
+<pre class="code-in"><code>y.fillna(pd.Timedelta(10, unit="s"))</code></pre>
+<pre class="code-out"><code>0   0 days 00:00:10
+1   0 days 00:00:10
+2   1 days 00:00:00
+dtype: timedelta64[us]</code></pre>
+<pre class="code-in"><code>y.fillna(pd.Timedelta("-1 days, 00:00:05"))</code></pre>
+<pre class="code-out"><code>0   -1 days +00:00:05
+1   -1 days +00:00:05
+2     1 days 00:00:00
+dtype: timedelta64[us]</code></pre>
+</div>
+
+<p>You can also negate, multiply and use <code>abs</code> on <code>Timedeltas</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>td1 = pd.Timedelta("-1 days 2 hours 3 seconds")</code></pre>
+<pre class="code-in"><code>td1</code></pre>
+<pre class="code-out"><code>Timedelta('-2 days +21:59:57')</code></pre>
+<pre class="code-in"><code>-1 * td1</code></pre>
+<pre class="code-out"><code>Timedelta('1 days 02:00:03')</code></pre>
+<pre class="code-in"><code>-td1</code></pre>
+<pre class="code-out"><code>Timedelta('1 days 02:00:03')</code></pre>
+<pre class="code-in"><code>abs(td1)</code></pre>
+<pre class="code-out"><code>Timedelta('1 days 02:00:03')</code></pre>
+</div>
+
+<h2>Reductions</h2>
+
+<p>Numeric reduction operation for <code>timedelta64[ns]</code> will return <code>Timedelta</code> objects. As usual
+<code>NaT</code> are skipped during evaluation.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>y2 = pd.Series(
+    pd.to_timedelta(["-1 days +00:00:05", "nat", "-1 days +00:00:05", "1 days"])
+)</code></pre>
+<pre class="code-in"><code>y2</code></pre>
+<pre class="code-out"><code>0   -1 days +00:00:05
+1                 NaT
+2   -1 days +00:00:05
+3     1 days 00:00:00
+dtype: timedelta64[us]</code></pre>
+<pre class="code-in"><code>y2.mean()</code></pre>
+<pre class="code-out"><code>Timedelta('-1 days +16:00:03.333334')</code></pre>
+<pre class="code-in"><code>y2.median()</code></pre>
+<pre class="code-out"><code>Timedelta('-1 days +00:00:05')</code></pre>
+<pre class="code-in"><code>y2.quantile(0.1)</code></pre>
+<pre class="code-out"><code>Timedelta('-1 days +00:00:05')</code></pre>
+<pre class="code-in"><code>y2.sum()</code></pre>
+<pre class="code-out"><code>Timedelta('-1 days +00:00:10')</code></pre>
+</div>
+
+<h2>Frequency conversion</h2>
+
+<p>Timedelta Series and <code>TimedeltaIndex</code>, and <code>Timedelta</code> can be converted to other frequencies by astyping to a specific timedelta dtype.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>december = pd.Series(pd.date_range("20121201", periods=4))</code></pre>
+<pre class="code-in"><code>january = pd.Series(pd.date_range("20130101", periods=4))</code></pre>
+<pre class="code-in"><code>td = january - december</code></pre>
+<pre class="code-in"><code>td[2] += datetime.timedelta(minutes=5, seconds=3)</code></pre>
+<pre class="code-in"><code>td[3] = np.nan</code></pre>
+<pre class="code-in"><code>td</code></pre>
+<pre class="code-out"><code>0   31 days 00:00:00
+1   31 days 00:00:00
+2   31 days 00:05:03
+3                NaT
+dtype: timedelta64[us]
+
+# to seconds</code></pre>
+<pre class="code-in"><code>td.astype("timedelta64[s]")</code></pre>
+<pre class="code-out"><code>0   31 days 00:00:00
+1   31 days 00:00:00
+2   31 days 00:05:03
+3                NaT
+dtype: timedelta64[s]</code></pre>
+</div>
+
+<p>For timedelta64 resolutions other than the supported “s”, “ms”, “us”, “ns”,
+an alternative is to divide by another timedelta object. Note that division by the NumPy scalar is true division, while astyping is equivalent of floor division.</p>
+
+<div class="code-block">
+<pre class="code-out"><code># to days</code></pre>
+<pre class="code-in"><code>td / np.timedelta64(1, "D")</code></pre>
+<pre class="code-out"><code>0    31.000000
+1    31.000000
+2    31.003507
+3          NaN
+dtype: float64</code></pre>
+</div>
+
+<p>Dividing or multiplying a <code>timedelta64[ns]</code> Series by an integer or integer Series
+yields another <code>timedelta64[ns]</code> dtypes Series.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>td * -1</code></pre>
+<pre class="code-out"><code>0   -31 days +00:00:00
+1   -31 days +00:00:00
+2   -32 days +23:54:57
+3                  NaT
+dtype: timedelta64[us]</code></pre>
+<pre class="code-in"><code>td * pd.Series([1, 2, 3, 4])</code></pre>
+<pre class="code-out"><code>0   31 days 00:00:00
+1   62 days 00:00:00
+2   93 days 00:15:09
+3                NaT
+dtype: timedelta64[us]</code></pre>
+</div>
+
+<p>Rounded division (floor-division) of a <code>timedelta64[ns]</code> Series by a scalar
+<code>Timedelta</code> gives a series of integers.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>td // pd.Timedelta(days=3, hours=4)</code></pre>
+<pre class="code-out"><code>0    9.0
+1    9.0
+2    9.0
+3    NaN
+dtype: float64</code></pre>
+<pre class="code-in"><code>pd.Timedelta(days=3, hours=4) // td</code></pre>
+<pre class="code-out"><code>0    0.0
+1    0.0
+2    0.0
+3    NaN
+dtype: float64</code></pre>
+</div>
+
+<p>The mod (%) and divmod operations are defined for <code>Timedelta</code> when operating with another timedelta-like or with a numeric argument.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Timedelta(hours=37) % datetime.timedelta(hours=2)</code></pre>
+<pre class="code-out"><code>Timedelta('0 days 01:00:00')
+
+# divmod against a timedelta-like returns a pair (int, Timedelta)</code></pre>
+<pre class="code-in"><code>divmod(datetime.timedelta(hours=2), pd.Timedelta(minutes=11))</code></pre>
+<pre class="code-out"><code>(10, Timedelta('0 days 00:10:00'))
+
+# divmod against a numeric returns a pair (Timedelta, Timedelta)</code></pre>
+<pre class="code-in"><code>divmod(pd.Timedelta(hours=25), 86400000000000)</code></pre>
+<pre class="code-out"><code>(Timedelta('0 days 00:00:00'), Timedelta('1 days 01:00:00'))</code></pre>
+</div>
+
+<h2>Attributes</h2>
+
+<p>You can access various components of the <code>Timedelta</code> or <code>TimedeltaIndex</code> directly using the attributes <code>days,seconds,microseconds,nanoseconds</code>. These are identical to the values returned by <code>datetime.timedelta</code>, in that, for example, the <code>.seconds</code> attribute represents the number of seconds &gt;= 0 and &lt; 1 day. These are signed according to whether the <code>Timedelta</code> is signed.</p>
+
+<p>These operations can also be directly accessed via the <code>.dt</code> property of the <code>Series</code> as well.</p>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>Note that the attributes are NOT the displayed values of the <code>Timedelta</code>. Use <code>.components</code> to retrieve the displayed values.</p>
+
+</div>
+
+<p>For a <code>Series</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>td.dt.days</code></pre>
+<pre class="code-out"><code>0    31.0
+1    31.0
+2    31.0
+3     NaN
+dtype: float64</code></pre>
+<pre class="code-in"><code>td.dt.seconds</code></pre>
+<pre class="code-out"><code>0      0.0
+1      0.0
+2    303.0
+3      NaN
+dtype: float64</code></pre>
+</div>
+
+<p>You can access the value of the fields for a scalar <code>Timedelta</code> directly.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>tds = pd.Timedelta("31 days 5 min 3 sec")</code></pre>
+<pre class="code-in"><code>tds.days</code></pre>
+<pre class="code-out"><code>31</code></pre>
+<pre class="code-in"><code>tds.seconds</code></pre>
+<pre class="code-out"><code>303</code></pre>
+<pre class="code-in"><code>(-tds).seconds</code></pre>
+<pre class="code-out"><code>86097</code></pre>
+</div>
+
+<p>You can use the <code>.components</code> property to access a reduced form of the timedelta. This returns a <code>DataFrame</code> indexed
+similarly to the <code>Series</code>. These are the <em>displayed</em> values of the <code>Timedelta</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>td.dt.components</code></pre>
+<pre class="code-out"><code>   days  hours  minutes  seconds  milliseconds  microseconds  nanoseconds
+0  31.0    0.0      0.0      0.0           0.0           0.0          0.0
+1  31.0    0.0      0.0      0.0           0.0           0.0          0.0
+2  31.0    0.0      5.0      3.0           0.0           0.0          0.0
+3   NaN    NaN      NaN      NaN           NaN           NaN          NaN</code></pre>
+<pre class="code-in"><code>td.dt.components.seconds</code></pre>
+<pre class="code-out"><code>0    0.0
+1    0.0
+2    3.0
+3    NaN
+Name: seconds, dtype: float64</code></pre>
+</div>
+
+<p>You can convert a <code>Timedelta</code> to an <a href="https://en.wikipedia.org/wiki/ISO_8601#Durations" target="_blank" rel="noopener">ISO 8601 Duration</a> string with the
+<code>.isoformat</code> method</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Timedelta(
+    days=6, minutes=50, seconds=3, milliseconds=10, microseconds=10, nanoseconds=12
+).isoformat()</code></pre>
+<pre class="code-out"><code>'P6DT0H50M3.010010012S'</code></pre>
+</div>
+
+<h2>TimedeltaIndex</h2>
+
+<p>To generate an index with time delta, you can use either the <a href="https://pandas.pydata.org/docs/reference/api/pandas.TimedeltaIndex.html#pandas.TimedeltaIndex" target="_blank" rel="noopener"><code>TimedeltaIndex</code></a> or
+the <a href="https://pandas.pydata.org/docs/reference/api/pandas.timedelta_range.html#pandas.timedelta_range" target="_blank" rel="noopener"><code>timedelta_range()</code></a> constructor.</p>
+
+<p>Using <code>TimedeltaIndex</code> you can pass string-like, <code>Timedelta</code>, <code>timedelta</code>,
+or <code>np.timedelta64</code> objects. Passing <code>np.nan/pd.NaT/nat</code> will represent missing values.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.TimedeltaIndex(
+    [
+        "1 days",
+        "1 days, 00:00:05",
+        np.timedelta64(2, "D"),
+        datetime.timedelta(days=2, seconds=2),
+    ]
+)</code></pre>
+<pre class="code-out"><code>TimedeltaIndex(['1 days 00:00:00', '1 days 00:00:05', '2 days 00:00:00',
+                '2 days 00:00:02'],
+               dtype='timedelta64[us]', freq=None)</code></pre>
+</div>
+
+<p>The string ‘infer’ can be passed in order to set the frequency of the index as the
+inferred frequency upon creation:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.TimedeltaIndex(["0 days", "10 days", "20 days"], freq="infer")</code></pre>
+<pre class="code-out"><code>TimedeltaIndex(['0 days', '10 days', '20 days'], dtype='timedelta64[us]', freq='10D')</code></pre>
+</div>
+
+<h3>Generating ranges of time deltas</h3>
+
+<p>Similar to <a href="https://pandas.pydata.org/docs/reference/api/pandas.date_range.html#pandas.date_range" target="_blank" rel="noopener"><code>date_range()</code></a>, you can construct regular ranges of a <code>TimedeltaIndex</code>
+using <a href="https://pandas.pydata.org/docs/reference/api/pandas.timedelta_range.html#pandas.timedelta_range" target="_blank" rel="noopener"><code>timedelta_range()</code></a>.  The default frequency for <code>timedelta_range</code> is
+calendar day:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.timedelta_range(start="1 days", periods=5)</code></pre>
+<pre class="code-out"><code>TimedeltaIndex(['1 days', '2 days', '3 days', '4 days', '5 days'], dtype='timedelta64[us]', freq='D')</code></pre>
+</div>
+
+<p>Various combinations of <code>start</code>, <code>end</code>, and <code>periods</code> can be used with
+<code>timedelta_range</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.timedelta_range(start="1 days", end="5 days")</code></pre>
+<pre class="code-out"><code>TimedeltaIndex(['1 days', '2 days', '3 days', '4 days', '5 days'], dtype='timedelta64[us]', freq='D')</code></pre>
+<pre class="code-in"><code>pd.timedelta_range(end="10 days", periods=4)</code></pre>
+<pre class="code-out"><code>TimedeltaIndex(['7 days', '8 days', '9 days', '10 days'], dtype='timedelta64[us]', freq='D')</code></pre>
+</div>
+
+<p>The <code>freq</code> parameter can passed a variety of <a href="#time-series-date-functionality">frequency aliases</a>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.timedelta_range(start="1 days", end="2 days", freq="30min")</code></pre>
+<pre class="code-out"><code>TimedeltaIndex(['1 days 00:00:00', '1 days 00:30:00', '1 days 01:00:00',
+                '1 days 01:30:00', '1 days 02:00:00', '1 days 02:30:00',
+                '1 days 03:00:00', '1 days 03:30:00', '1 days 04:00:00',
+                '1 days 04:30:00', '1 days 05:00:00', '1 days 05:30:00',
+                '1 days 06:00:00', '1 days 06:30:00', '1 days 07:00:00',
+                '1 days 07:30:00', '1 days 08:00:00', '1 days 08:30:00',
+                '1 days 09:00:00', '1 days 09:30:00', '1 days 10:00:00',
+                '1 days 10:30:00', '1 days 11:00:00', '1 days 11:30:00',
+                '1 days 12:00:00', '1 days 12:30:00', '1 days 13:00:00',
+                '1 days 13:30:00', '1 days 14:00:00', '1 days 14:30:00',
+                '1 days 15:00:00', '1 days 15:30:00', '1 days 16:00:00',
+                '1 days 16:30:00', '1 days 17:00:00', '1 days 17:30:00',
+                '1 days 18:00:00', '1 days 18:30:00', '1 days 19:00:00',
+                '1 days 19:30:00', '1 days 20:00:00', '1 days 20:30:00',
+                '1 days 21:00:00', '1 days 21:30:00', '1 days 22:00:00',
+                '1 days 22:30:00', '1 days 23:00:00', '1 days 23:30:00',
+                '2 days 00:00:00'],
+               dtype='timedelta64[us]', freq='30min')</code></pre>
+<pre class="code-in"><code>pd.timedelta_range(start="1 days", periods=5, freq="2D5h")</code></pre>
+<pre class="code-out"><code>TimedeltaIndex(['1 days 00:00:00', '3 days 05:00:00', '5 days 10:00:00',
+                '7 days 15:00:00', '9 days 20:00:00'],
+               dtype='timedelta64[us]', freq='53h')</code></pre>
+</div>
+
+<p>Specifying <code>start</code>, <code>end</code>, and <code>periods</code> will generate a range of evenly spaced
+timedeltas from <code>start</code> to <code>end</code> inclusively, with <code>periods</code> number of elements
+in the resulting <code>TimedeltaIndex</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.timedelta_range("0 days", "4 days", periods=5)</code></pre>
+<pre class="code-out"><code>TimedeltaIndex(['0 days', '1 days', '2 days', '3 days', '4 days'], dtype='timedelta64[us]', freq=None)</code></pre>
+<pre class="code-in"><code>pd.timedelta_range("0 days", "4 days", periods=10)</code></pre>
+<pre class="code-out"><code>TimedeltaIndex(['0 days 00:00:00', '0 days 10:40:00', '0 days 21:20:00',
+                '1 days 08:00:00', '1 days 18:40:00', '2 days 05:20:00',
+                '2 days 16:00:00', '3 days 02:40:00', '3 days 13:20:00',
+                '4 days 00:00:00'],
+               dtype='timedelta64[us]', freq=None)</code></pre>
+</div>
+
+<h3>Using the TimedeltaIndex</h3>
+
+<p>Similarly to other of the datetime-like indices, <code>DatetimeIndex</code> and <code>PeriodIndex</code>, you can use
+<code>TimedeltaIndex</code> as the index of pandas objects.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(
+    np.arange(100),
+    index=pd.timedelta_range("1 days", periods=100, freq="h"),
+)</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>1 days 00:00:00     0
+1 days 01:00:00     1
+1 days 02:00:00     2
+1 days 03:00:00     3
+1 days 04:00:00     4
+                   ..
+4 days 23:00:00    95
+5 days 00:00:00    96
+5 days 01:00:00    97
+5 days 02:00:00    98
+5 days 03:00:00    99
+Freq: h, Length: 100, dtype: int64</code></pre>
+</div>
+
+<p>Selections work similarly, with coercion on string-likes and slices:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s["1 day":"2 day"]</code></pre>
+<pre class="code-out"><code>1 days 00:00:00     0
+1 days 01:00:00     1
+1 days 02:00:00     2
+1 days 03:00:00     3
+1 days 04:00:00     4
+                   ..
+2 days 19:00:00    43
+2 days 20:00:00    44
+2 days 21:00:00    45
+2 days 22:00:00    46
+2 days 23:00:00    47
+Freq: h, Length: 48, dtype: int64</code></pre>
+<pre class="code-in"><code>s["1 day 01:00:00"]</code></pre>
+<pre class="code-out"><code>np.int64(1)</code></pre>
+<pre class="code-in"><code>s[pd.Timedelta("1 day 1h")]</code></pre>
+<pre class="code-out"><code>np.int64(1)</code></pre>
+</div>
+
+<p>Furthermore you can use partial string selection and the range will be inferred:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s["1 day":"1 day 5 hours"]</code></pre>
+<pre class="code-out"><code>1 days 00:00:00    0
+1 days 01:00:00    1
+1 days 02:00:00    2
+1 days 03:00:00    3
+1 days 04:00:00    4
+1 days 05:00:00    5
+Freq: h, dtype: int64</code></pre>
+</div>
+
+<h3>Operations</h3>
+
+<p>Finally, the combination of <code>TimedeltaIndex</code> with <code>DatetimeIndex</code> allow certain combination operations that are NaT preserving:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>tdi = pd.TimedeltaIndex(["1 days", pd.NaT, "2 days"])</code></pre>
+<pre class="code-in"><code>tdi.to_list()</code></pre>
+<pre class="code-out"><code>[Timedelta('1 days 00:00:00'), NaT, Timedelta('2 days 00:00:00')]</code></pre>
+<pre class="code-in"><code>dti = pd.date_range("20130101", periods=3)</code></pre>
+<pre class="code-in"><code>dti.to_list()</code></pre>
+<pre class="code-out"><code>[Timestamp('2013-01-01 00:00:00'),
+ Timestamp('2013-01-02 00:00:00'),
+ Timestamp('2013-01-03 00:00:00')]</code></pre>
+<pre class="code-in"><code>(dti + tdi).to_list()</code></pre>
+<pre class="code-out"><code>[Timestamp('2013-01-02 00:00:00'), NaT, Timestamp('2013-01-05 00:00:00')]</code></pre>
+<pre class="code-in"><code>(dti - tdi).to_list()</code></pre>
+<pre class="code-out"><code>[Timestamp('2012-12-31 00:00:00'), NaT, Timestamp('2013-01-01 00:00:00')]</code></pre>
+</div>
+
+<h3>Conversions</h3>
+
+<p>Similarly to frequency conversion on a <code>Series</code> above, you can convert these indices to yield another Index.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>tdi / np.timedelta64(1, "s")</code></pre>
+<pre class="code-out"><code>Index([86400.0, nan, 172800.0], dtype='float64')</code></pre>
+<pre class="code-in"><code>tdi.astype("timedelta64[s]")</code></pre>
+<pre class="code-out"><code>TimedeltaIndex(['1 days', NaT, '2 days'], dtype='timedelta64[s]', freq=None)</code></pre>
+</div>
+
+<p>Scalars type ops work as well. These can potentially return a <em>different</em> type of index.</p>
+
+<div class="code-block">
+<pre class="code-out"><code># adding or timedelta and date -&gt; datelike</code></pre>
+<pre class="code-in"><code>tdi + pd.Timestamp("20130101")</code></pre>
+<pre class="code-out"><code>DatetimeIndex(['2013-01-02', 'NaT', '2013-01-03'], dtype='datetime64[us]', freq=None)
+
+# subtraction of a date and a timedelta -&gt; datelike
+# note that trying to subtract a date from a Timedelta will raise an exception</code></pre>
+<pre class="code-in"><code>(pd.Timestamp("20130101") - tdi).to_list()</code></pre>
+<pre class="code-out"><code>[Timestamp('2012-12-31 00:00:00'), NaT, Timestamp('2012-12-30 00:00:00')]
+
+# timedelta + timedelta -&gt; timedelta</code></pre>
+<pre class="code-in"><code>tdi + pd.Timedelta("10 days")</code></pre>
+<pre class="code-out"><code>TimedeltaIndex(['11 days', NaT, '12 days'], dtype='timedelta64[us]', freq=None)
+
+# division can result in a Timedelta if the divisor is an integer</code></pre>
+<pre class="code-in"><code>tdi / 2</code></pre>
+<pre class="code-out"><code>TimedeltaIndex(['0 days 12:00:00', NaT, '1 days 00:00:00'], dtype='timedelta64[us]', freq=None)
+
+# or a float64 Index if the divisor is a Timedelta</code></pre>
+<pre class="code-in"><code>tdi / tdi[0]</code></pre>
+<pre class="code-out"><code>Index([1.0, nan, 2.0], dtype='float64')</code></pre>
+</div>
+
+<h2>Resampling</h2>
+
+<p>Similar to <a href="#time-series-date-functionality">timeseries resampling</a>, we can resample with a <code>TimedeltaIndex</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.resample("D").mean()</code></pre>
+<pre class="code-out"><code>1 days    11.5
+2 days    35.5
+3 days    59.5
+4 days    83.5
+5 days    97.5
+Freq: D, dtype: float64</code></pre>
+</div>
+
+</section>

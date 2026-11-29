@@ -1,0 +1,318 @@
+<!-- ===== PyArrow Functionality ===== -->
+<section id="pyarrow-functionality" class="sekcia" hidden>
+
+<p>pandas can utilize <a href="https://arrow.apache.org/docs/python/index.html" target="_blank" rel="noopener">PyArrow</a> to extend functionality and improve the performance
+of various APIs. This includes:</p>
+
+<ul>
+<li><p>More extensive <a href="https://arrow.apache.org/docs/python/api/datatypes.html" target="_blank" rel="noopener">data types</a> compared to NumPy</p>
+
+</li>
+<li><p>Missing data support (NA) for all data types</p>
+
+</li>
+<li><p>Performant IO reader integration</p>
+
+</li>
+<li><p>Facilitate interoperability with other dataframe libraries based on the Apache Arrow specification (e.g. polars, cuDF)</p>
+
+</li>
+</ul>
+
+<p>To use this functionality, please ensure you have installed the minimum supported PyArrow version.</p>
+
+<h2>Data Structure Integration</h2>
+
+<p>A <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a>, <a href="https://pandas.pydata.org/docs/reference/api/pandas.Index.html#pandas.Index" target="_blank" rel="noopener"><code>Index</code></a>, or the columns of a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> can be directly backed by a <a href="https://arrow.apache.org/docs/python/generated/pyarrow.ChunkedArray.html#pyarrow.ChunkedArray" target="_blank" rel="noopener"><code>pyarrow.ChunkedArray</code></a>
+which is similar to a NumPy array. To construct these from the main pandas data structures, you can pass in a string of the type followed by
+<code>[pyarrow]</code>, e.g. <code>"int64[pyarrow]"</code> into the <code>dtype</code> parameter</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ser = pd.Series([-1.5, 0.2, None], dtype="float32[pyarrow]")</code></pre>
+<pre class="code-in"><code>ser</code></pre>
+<pre class="code-out"><code>0    -1.5
+1     0.2
+2    &lt;NA&gt;
+dtype: float[pyarrow]</code></pre>
+<pre class="code-in"><code>idx = pd.Index([True, None], dtype="bool[pyarrow]")</code></pre>
+<pre class="code-in"><code>idx</code></pre>
+<pre class="code-out"><code>Index([True, &lt;NA&gt;], dtype='bool[pyarrow]')</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame([[1, 2], [3, 4]], dtype="uint64[pyarrow]")</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   0  1
+0  1  2
+1  3  4</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>The string alias <code>"string[pyarrow]"</code> maps to <code>pd.StringDtype("pyarrow")</code> which is not equivalent to
+specifying <code>dtype=pd.ArrowDtype(pa.string())</code>. Generally, operations on the data will behave similarly
+except <code>pd.StringDtype("pyarrow")</code> can return NumPy-backed nullable types while <code>pd.ArrowDtype(pa.string())</code>
+will return <a href="https://pandas.pydata.org/docs/reference/api/pandas.ArrowDtype.html#pandas.ArrowDtype" target="_blank" rel="noopener"><code>ArrowDtype</code></a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import pyarrow as pa</code></pre>
+<pre class="code-in"><code>data = list("abc")</code></pre>
+<pre class="code-in"><code>ser_sd = pd.Series(data, dtype="string[pyarrow]")</code></pre>
+<pre class="code-in"><code>ser_ad = pd.Series(data, dtype=pd.ArrowDtype(pa.string()))</code></pre>
+<pre class="code-in"><code>ser_ad.dtype == ser_sd.dtype</code></pre>
+<pre class="code-out"><code>False</code></pre>
+<pre class="code-in"><code>ser_sd.str.contains("a")</code></pre>
+<pre class="code-out"><code>0     True
+1    False
+2    False
+dtype: boolean</code></pre>
+<pre class="code-in"><code>ser_ad.str.contains("a")</code></pre>
+<pre class="code-out"><code>0     True
+1    False
+2    False
+dtype: bool[pyarrow]</code></pre>
+</div>
+
+</div>
+
+<p>For PyArrow types that accept parameters, you can pass in a PyArrow type with those parameters
+into <a href="https://pandas.pydata.org/docs/reference/api/pandas.ArrowDtype.html#pandas.ArrowDtype" target="_blank" rel="noopener"><code>ArrowDtype</code></a> to use in the <code>dtype</code> parameter.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import pyarrow as pa</code></pre>
+<pre class="code-in"><code>list_str_type = pa.list_(pa.string())</code></pre>
+<pre class="code-in"><code>ser = pd.Series([["hello"], ["there"]], dtype=pd.ArrowDtype(list_str_type))</code></pre>
+<pre class="code-in"><code>ser</code></pre>
+<pre class="code-out"><code>0    ['hello']
+1    ['there']
+dtype: list&lt;item: string&gt;[pyarrow]</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>from datetime import time</code></pre>
+<pre class="code-in"><code>idx = pd.Index([time(12, 30), None], dtype=pd.ArrowDtype(pa.time64("us")))</code></pre>
+<pre class="code-in"><code>idx</code></pre>
+<pre class="code-out"><code>Index([12:30:00, &lt;NA&gt;], dtype='time64[us][pyarrow]')</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>from decimal import Decimal</code></pre>
+<pre class="code-in"><code>decimal_type = pd.ArrowDtype(pa.decimal128(3, scale=2))</code></pre>
+<pre class="code-in"><code>data = [[Decimal("3.19"), None], [None, Decimal("-1.23")]]</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(data, dtype=decimal_type)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>      0      1
+0  3.19   &lt;NA&gt;
+1  &lt;NA&gt;  -1.23</code></pre>
+</div>
+
+<p>If you already have an <a href="https://arrow.apache.org/docs/python/generated/pyarrow.Array.html#pyarrow.Array" target="_blank" rel="noopener"><code>pyarrow.Array</code></a> or <a href="https://arrow.apache.org/docs/python/generated/pyarrow.ChunkedArray.html#pyarrow.ChunkedArray" target="_blank" rel="noopener"><code>pyarrow.ChunkedArray</code></a>,
+you can pass it into <a href="https://pandas.pydata.org/docs/reference/api/pandas.arrays.ArrowExtensionArray.html#pandas.arrays.ArrowExtensionArray" target="_blank" rel="noopener"><code>arrays.ArrowExtensionArray</code></a> to construct the associated <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a>, <a href="https://pandas.pydata.org/docs/reference/api/pandas.Index.html#pandas.Index" target="_blank" rel="noopener"><code>Index</code></a>
+or <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> object.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pa_array = pa.array(
+    [{"1": "2"}, {"10": "20"}, None],
+    type=pa.map_(pa.string(), pa.string()),
+)</code></pre>
+<pre class="code-in"><code>ser = pd.Series(pd.arrays.ArrowExtensionArray(pa_array))</code></pre>
+<pre class="code-in"><code>ser</code></pre>
+<pre class="code-out"><code>0      [('1', '2')]
+1    [('10', '20')]
+2              &lt;NA&gt;
+dtype: map&lt;string, string&gt;[pyarrow]</code></pre>
+</div>
+
+<p>To retrieve a pyarrow <a href="https://arrow.apache.org/docs/python/generated/pyarrow.ChunkedArray.html#pyarrow.ChunkedArray" target="_blank" rel="noopener"><code>pyarrow.ChunkedArray</code></a> from a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.Index.html#pandas.Index" target="_blank" rel="noopener"><code>Index</code></a>, you can call
+the pyarrow array constructor on the <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> or <a href="https://pandas.pydata.org/docs/reference/api/pandas.Index.html#pandas.Index" target="_blank" rel="noopener"><code>Index</code></a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ser = pd.Series([1, 2, None], dtype="uint8[pyarrow]")</code></pre>
+<pre class="code-in"><code>pa.array(ser)</code></pre>
+<pre class="code-out"><code>&lt;pyarrow.lib.UInt8Array object at 0x7ff5f4145ea0&gt;
+[
+  1,
+  2,
+  null
+]</code></pre>
+<pre class="code-in"><code>idx = pd.Index(ser)</code></pre>
+<pre class="code-in"><code>pa.array(idx)</code></pre>
+<pre class="code-out"><code>&lt;pyarrow.lib.UInt8Array object at 0x7ff5f41462c0&gt;
+[
+  1,
+  2,
+  null
+]</code></pre>
+</div>
+
+<p>To convert a <a href="https://arrow.apache.org/docs/python/generated/pyarrow.Table.html#pyarrow.Table" target="_blank" rel="noopener"><code>pyarrow.Table</code></a> to a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a>, you can call the
+<a href="https://arrow.apache.org/docs/python/generated/pyarrow.Table.html#pyarrow.Table.to_pandas" target="_blank" rel="noopener"><code>pyarrow.Table.to_pandas()</code></a> method with <code>types_mapper=pd.ArrowDtype</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>table = pa.table([pa.array([1, 2, 3], type=pa.int64())], names=["a"])</code></pre>
+<pre class="code-in"><code>df = table.to_pandas(types_mapper=pd.ArrowDtype)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   a
+0  1
+1  2
+2  3</code></pre>
+<pre class="code-in"><code>df.dtypes</code></pre>
+<pre class="code-out"><code>a    int64[pyarrow]
+dtype: object</code></pre>
+</div>
+
+<h2>Operations</h2>
+
+<p>PyArrow data structure integration is implemented through pandas’ <a href="https://pandas.pydata.org/docs/reference/api/pandas.api.extensions.ExtensionArray.html#pandas.api.extensions.ExtensionArray" target="_blank" rel="noopener"><code>ExtensionArray</code></a> interface;
+therefore, supported functionality exists where this interface is integrated within the pandas API. Additionally, this functionality
+is accelerated with PyArrow <a href="https://arrow.apache.org/docs/python/api/compute.html" target="_blank" rel="noopener">compute functions</a> where available. This includes:</p>
+
+<ul>
+<li><p>Numeric aggregations</p>
+
+</li>
+<li><p>Numeric arithmetic</p>
+
+</li>
+<li><p>Numeric rounding</p>
+
+</li>
+<li><p>Logical and comparison functions</p>
+
+</li>
+<li><p>String functionality</p>
+
+</li>
+<li><p>Datetime functionality</p>
+
+</li>
+</ul>
+
+<p>The following are just some examples of operations that are accelerated by native PyArrow compute functions.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import pyarrow as pa</code></pre>
+<pre class="code-in"><code>ser = pd.Series([-1.545, 0.211, None], dtype="float32[pyarrow]")</code></pre>
+<pre class="code-in"><code>ser.mean()</code></pre>
+<pre class="code-out"><code>-0.6669999808073044</code></pre>
+<pre class="code-in"><code>ser + ser</code></pre>
+<pre class="code-out"><code>0    -3.09
+1    0.422
+2     &lt;NA&gt;
+dtype: float[pyarrow]</code></pre>
+<pre class="code-in"><code>ser &gt; (ser + 1)</code></pre>
+<pre class="code-out"><code>0    False
+1    False
+2     &lt;NA&gt;
+dtype: bool[pyarrow]</code></pre>
+<pre class="code-in"><code>ser.dropna()</code></pre>
+<pre class="code-out"><code>0   -1.545
+1    0.211
+dtype: float[pyarrow]</code></pre>
+<pre class="code-in"><code>ser.isna()</code></pre>
+<pre class="code-out"><code>0    False
+1    False
+2     True
+dtype: bool</code></pre>
+<pre class="code-in"><code>ser.fillna(0)</code></pre>
+<pre class="code-out"><code>0   -1.545
+1    0.211
+2      0.0
+dtype: float[pyarrow]</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>ser_str = pd.Series(["a", "b", None], dtype=pd.ArrowDtype(pa.string()))</code></pre>
+<pre class="code-in"><code>ser_str.str.startswith("a")</code></pre>
+<pre class="code-out"><code>0     True
+1    False
+2     &lt;NA&gt;
+dtype: bool[pyarrow]</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>from datetime import datetime</code></pre>
+<pre class="code-in"><code>pa_type = pd.ArrowDtype(pa.timestamp("ns"))</code></pre>
+<pre class="code-in"><code>ser_dt = pd.Series([datetime(2022, 1, 1), None], dtype=pa_type)</code></pre>
+<pre class="code-in"><code>ser_dt.dt.strftime("%Y-%m")</code></pre>
+<pre class="code-out"><code>0    2022-01
+1       &lt;NA&gt;
+dtype: string[pyarrow]</code></pre>
+</div>
+
+<h2>I/O Reading</h2>
+
+<p>PyArrow also provides IO reading functionality that has been integrated into several pandas IO readers. The following
+functions provide an <code>engine</code> keyword that can dispatch to PyArrow to accelerate reading from an IO source.</p>
+
+<ul>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.read_csv.html#pandas.read_csv" target="_blank" rel="noopener"><code>read_csv()</code></a></p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.read_feather.html#pandas.read_feather" target="_blank" rel="noopener"><code>read_feather()</code></a></p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.read_json.html#pandas.read_json" target="_blank" rel="noopener"><code>read_json()</code></a></p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.read_orc.html#pandas.read_orc" target="_blank" rel="noopener"><code>read_orc()</code></a></p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.read_parquet.html#pandas.read_parquet" target="_blank" rel="noopener"><code>read_parquet()</code></a></p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.read_table.html#pandas.read_table" target="_blank" rel="noopener"><code>read_table()</code></a> (experimental)</p>
+
+</li>
+</ul>
+
+<div class="code-block">
+<pre class="code-in"><code>import io</code></pre>
+<pre class="code-in"><code>data = io.StringIO("""a,b,c
+   1,2.5,True
+   3,4.5,False
+""")</code></pre>
+<pre class="code-in"><code>df = pd.read_csv(data, engine="pyarrow")</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   a    b      c
+0  1  2.5   True
+1  3  4.5  False</code></pre>
+</div>
+
+<p>By default, these functions and all other IO reader functions return NumPy-backed data. These readers can return
+PyArrow-backed data by specifying the parameter <code>dtype_backend="pyarrow"</code>. A reader does not need to set
+<code>engine="pyarrow"</code> to necessarily return PyArrow-backed data.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import io</code></pre>
+<pre class="code-in"><code>data = io.StringIO("""a,b,c,d,e,f,g,h,i
+    1,2.5,True,a,,,,,
+    3,4.5,False,b,6,7.5,True,a,
+""")</code></pre>
+<pre class="code-in"><code>df_pyarrow = pd.read_csv(data, dtype_backend="pyarrow")</code></pre>
+<pre class="code-in"><code>df_pyarrow.dtypes</code></pre>
+<pre class="code-out"><code>a     int64[pyarrow]
+b    double[pyarrow]
+c      bool[pyarrow]
+d    string[pyarrow]
+e     int64[pyarrow]
+f    double[pyarrow]
+g      bool[pyarrow]
+h    string[pyarrow]
+i      null[pyarrow]
+dtype: object</code></pre>
+</div>
+
+<p>Several non-IO reader functions can also use the <code>dtype_backend</code> argument to return PyArrow-backed data including:</p>
+
+<ul>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.to_numeric.html#pandas.to_numeric" target="_blank" rel="noopener"><code>to_numeric()</code></a></p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.convert_dtypes.html#pandas.DataFrame.convert_dtypes" target="_blank" rel="noopener"><code>DataFrame.convert_dtypes()</code></a></p>
+
+</li>
+<li><p><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.convert_dtypes.html#pandas.Series.convert_dtypes" target="_blank" rel="noopener"><code>Series.convert_dtypes()</code></a></p>
+
+</li>
+</ul>
+
+</section>

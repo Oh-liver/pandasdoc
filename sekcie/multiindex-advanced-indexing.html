@@ -1,0 +1,2082 @@
+<!-- ===== MultiIndex / advanced indexing ===== -->
+<section id="multiindex-advanced-indexing" class="sekcia" hidden>
+
+<p>This section covers indexing with a MultiIndex
+and other advanced indexing features.</p>
+
+<p>See the <a href="#indexing-and-selecting-data">Indexing and Selecting Data</a> for general indexing documentation.</p>
+
+<p>See the <a href="#cookbook">cookbook</a> for some advanced strategies.</p>
+
+<h2>Hierarchical indexing (MultiIndex)</h2>
+
+<p>Hierarchical / Multi-level indexing is very exciting as it opens the door to some
+quite sophisticated data analysis and manipulation, especially for working with
+higher dimensional data. In essence, it enables you to store and manipulate
+data with an arbitrary number of dimensions in lower dimensional data
+structures like <code>Series</code> (1d) and <code>DataFrame</code> (2d).</p>
+
+<p>In this section, we will show what exactly we mean by “hierarchical” indexing
+and how it integrates with all of the pandas indexing functionality
+described above and in prior sections. Later, when discussing <a href="#group-by-split-apply-combine">group by</a> and <a href="#reshaping-and-pivot-tables">pivoting and reshaping data</a>, we’ll show
+non-trivial applications to illustrate how it aids in structuring data for
+analysis.</p>
+
+<p>See the <a href="#cookbook">cookbook</a> for some advanced strategies.</p>
+
+<h3>Creating a MultiIndex (hierarchical index) object</h3>
+
+<p>The <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.html#pandas.MultiIndex" target="_blank" rel="noopener"><code>MultiIndex</code></a> object is the hierarchical analogue of the standard
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Index.html#pandas.Index" target="_blank" rel="noopener"><code>Index</code></a> object which typically stores the axis labels in pandas objects. You
+can think of <code>MultiIndex</code> as an array of tuples where each tuple is unique. A
+<code>MultiIndex</code> can be created from a list of arrays (using
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.from_arrays.html#pandas.MultiIndex.from_arrays" target="_blank" rel="noopener"><code>MultiIndex.from_arrays()</code></a>), an array of tuples (using
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.from_tuples.html#pandas.MultiIndex.from_tuples" target="_blank" rel="noopener"><code>MultiIndex.from_tuples()</code></a>), a crossed set of iterables (using
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.from_product.html#pandas.MultiIndex.from_product" target="_blank" rel="noopener"><code>MultiIndex.from_product()</code></a>), or a <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> (using
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.from_frame.html#pandas.MultiIndex.from_frame" target="_blank" rel="noopener"><code>MultiIndex.from_frame()</code></a>).  The <code>Index</code> constructor will attempt to return
+a <code>MultiIndex</code> when it is passed a list of tuples.  The following examples
+demonstrate different ways to initialize MultiIndexes.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>arrays = [
+    ["bar", "bar", "baz", "baz", "foo", "foo", "qux", "qux"],
+    ["one", "two", "one", "two", "one", "two", "one", "two"],
+]</code></pre>
+<pre class="code-in"><code>tuples = list(zip(*arrays))</code></pre>
+<pre class="code-in"><code>tuples</code></pre>
+<pre class="code-out"><code>[('bar', 'one'),
+ ('bar', 'two'),
+ ('baz', 'one'),
+ ('baz', 'two'),
+ ('foo', 'one'),
+ ('foo', 'two'),
+ ('qux', 'one'),
+ ('qux', 'two')]</code></pre>
+<pre class="code-in"><code>index = pd.MultiIndex.from_tuples(tuples, names=["first", "second"])</code></pre>
+<pre class="code-in"><code>index</code></pre>
+<pre class="code-out"><code>MultiIndex([('bar', 'one'),
+            ('bar', 'two'),
+            ('baz', 'one'),
+            ('baz', 'two'),
+            ('foo', 'one'),
+            ('foo', 'two'),
+            ('qux', 'one'),
+            ('qux', 'two')],
+           names=['first', 'second'])</code></pre>
+<pre class="code-in"><code>s = pd.Series(np.random.randn(8), index=index)</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>first  second
+bar    one       0.469112
+       two      -0.282863
+baz    one      -1.509059
+       two      -1.135632
+foo    one       1.212112
+       two      -0.173215
+qux    one       0.119209
+       two      -1.044236
+dtype: float64</code></pre>
+</div>
+
+<p>When you want every pairing of the elements in two iterables, it can be easier
+to use the <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.from_product.html#pandas.MultiIndex.from_product" target="_blank" rel="noopener"><code>MultiIndex.from_product()</code></a> method:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>iterables = [["bar", "baz", "foo", "qux"], ["one", "two"]]</code></pre>
+<pre class="code-in"><code>pd.MultiIndex.from_product(iterables, names=["first", "second"])</code></pre>
+<pre class="code-out"><code>MultiIndex([('bar', 'one'),
+            ('bar', 'two'),
+            ('baz', 'one'),
+            ('baz', 'two'),
+            ('foo', 'one'),
+            ('foo', 'two'),
+            ('qux', 'one'),
+            ('qux', 'two')],
+           names=['first', 'second'])</code></pre>
+</div>
+
+<p>You can also construct a <code>MultiIndex</code> from a <code>DataFrame</code> directly, using
+the method <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.from_frame.html#pandas.MultiIndex.from_frame" target="_blank" rel="noopener"><code>MultiIndex.from_frame()</code></a>. This is a complementary method to
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.to_frame.html#pandas.MultiIndex.to_frame" target="_blank" rel="noopener"><code>MultiIndex.to_frame()</code></a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    [["bar", "one"], ["bar", "two"], ["foo", "one"], ["foo", "two"]],
+    columns=["first", "second"],
+)</code></pre>
+<pre class="code-in"><code>pd.MultiIndex.from_frame(df)</code></pre>
+<pre class="code-out"><code>MultiIndex([('bar', 'one'),
+            ('bar', 'two'),
+            ('foo', 'one'),
+            ('foo', 'two')],
+           names=['first', 'second'])</code></pre>
+</div>
+
+<p>As a convenience, you can pass a list of arrays directly into <code>Series</code> or
+<code>DataFrame</code> to construct a <code>MultiIndex</code> automatically:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>arrays = [
+    np.array(["bar", "bar", "baz", "baz", "foo", "foo", "qux", "qux"]),
+    np.array(["one", "two", "one", "two", "one", "two", "one", "two"]),
+]</code></pre>
+<pre class="code-in"><code>s = pd.Series(np.random.randn(8), index=arrays)</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>bar  one   -0.861849
+     two   -2.104569
+baz  one   -0.494929
+     two    1.071804
+foo  one    0.721555
+     two   -0.706771
+qux  one   -1.039575
+     two    0.271860
+dtype: float64</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(8, 4), index=arrays)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>                0         1         2         3
+bar one -0.424972  0.567020  0.276232 -1.087401
+    two -0.673690  0.113648 -1.478427  0.524988
+baz one  0.404705  0.577046 -1.715002 -1.039268
+    two -0.370647 -1.157892 -1.344312  0.844885
+foo one  1.075770 -0.109050  1.643563 -1.469388
+    two  0.357021 -0.674600 -1.776904 -0.968914
+qux one -1.294524  0.413738  0.276662 -0.472035
+    two -0.013960 -0.362543 -0.006154 -0.923061</code></pre>
+</div>
+
+<p>All of the <code>MultiIndex</code> constructors accept a <code>names</code> argument which stores
+string names for the levels themselves. If no names are provided, <code>None</code> will
+be assigned:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.index.names</code></pre>
+<pre class="code-out"><code>FrozenList([None, None])</code></pre>
+</div>
+
+<p>This index can back any axis of a pandas object, and the number of <strong>levels</strong>
+of the index is up to you:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(3, 8), index=["A", "B", "C"], columns=index)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>first        bar                 baz  ...       foo       qux
+second       one       two       one  ...       two       one       two
+A       0.895717  0.805244 -1.206412  ...  1.340309 -1.170299 -0.226169
+B       0.410835  0.813850  0.132003  ... -1.187678  1.130127 -1.436737
+C      -1.413681  1.607920  1.024180  ... -2.211372  0.974466 -2.006747
+
+[3 rows x 8 columns]</code></pre>
+<pre class="code-in"><code>pd.DataFrame(np.random.randn(6, 6), index=index[:6], columns=index[:6])</code></pre>
+<pre class="code-out"><code>first              bar                 baz                 foo
+second             one       two       one       two       one       two
+first second
+bar   one    -0.410001 -0.078638  0.545952 -1.219217 -1.226825  0.769804
+      two    -1.281247 -0.727707 -0.121306 -0.097883  0.695775  0.341734
+baz   one     0.959726 -1.110336 -0.619976  0.149748 -0.732339  0.687738
+      two     0.176444  0.403310 -0.154951  0.301624 -2.179861 -1.369849
+foo   one    -0.954208  1.462696 -1.743161 -0.826591 -0.345352  1.314232
+      two     0.690579  0.995761  2.396780  0.014871  3.357427 -0.317441</code></pre>
+</div>
+
+<p>We’ve “sparsified” the higher levels of the indexes to make the console output a
+bit easier on the eyes. Note that how the index is displayed can be controlled using the
+<code>multi_sparse</code> option in <code>pandas.set_options()</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>with pd.option_context("display.multi_sparse", False):
+    df</code></pre>
+</div>
+
+<p>It’s worth keeping in mind that there’s nothing preventing you from using
+tuples as atomic labels on an axis:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.Series(np.random.randn(8), index=tuples)</code></pre>
+<pre class="code-out"><code>(bar, one)   -1.236269
+(bar, two)    0.896171
+(baz, one)   -0.487602
+(baz, two)   -0.082240
+(foo, one)   -2.182937
+(foo, two)    0.380396
+(qux, one)    0.084844
+(qux, two)    0.432390
+dtype: float64</code></pre>
+</div>
+
+<p>The reason that the <code>MultiIndex</code> matters is that it can allow you to do
+grouping, selection, and reshaping operations as we will describe below and in
+subsequent areas of the documentation. As you will see in later sections, you
+can find yourself working with hierarchically-indexed data without creating a
+<code>MultiIndex</code> explicitly yourself. However, when loading data from a file, you
+may wish to generate your own <code>MultiIndex</code> when preparing the data set.</p>
+
+<h3>Reconstructing the level labels</h3>
+
+<p>The method <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.get_level_values.html#pandas.MultiIndex.get_level_values" target="_blank" rel="noopener"><code>get_level_values()</code></a> will return a vector of the labels for each
+location at a particular level:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>index.get_level_values(0)</code></pre>
+<pre class="code-out"><code>Index(['bar', 'bar', 'baz', 'baz', 'foo', 'foo', 'qux', 'qux'], dtype='str', name='first')</code></pre>
+<pre class="code-in"><code>index.get_level_values("second")</code></pre>
+<pre class="code-out"><code>Index(['one', 'two', 'one', 'two', 'one', 'two', 'one', 'two'], dtype='str', name='second')</code></pre>
+</div>
+
+<h3>Basic indexing on axis with MultiIndex</h3>
+
+<p>One of the important features of hierarchical indexing is that you can select
+data by a “partial” label identifying a subgroup in the data. <strong>Partial</strong>
+selection “drops” levels of the hierarchical index in the result in a
+completely analogous way to selecting a column in a regular DataFrame:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df["bar"]</code></pre>
+<pre class="code-out"><code>second       one       two
+A       0.895717  0.805244
+B       0.410835  0.813850
+C      -1.413681  1.607920</code></pre>
+<pre class="code-in"><code>df["bar", "one"]</code></pre>
+<pre class="code-out"><code>A    0.895717
+B    0.410835
+C   -1.413681
+Name: (bar, one), dtype: float64</code></pre>
+<pre class="code-in"><code>df["bar"]["one"]</code></pre>
+<pre class="code-out"><code>A    0.895717
+B    0.410835
+C   -1.413681
+Name: one, dtype: float64</code></pre>
+<pre class="code-in"><code>s["qux"]</code></pre>
+<pre class="code-out"><code>one   -1.039575
+two    0.271860
+dtype: float64</code></pre>
+</div>
+
+<p>See Cross-section with hierarchical index for how to select
+on a deeper level.</p>
+
+<h3>Defined levels</h3>
+
+<p>The <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.html#pandas.MultiIndex" target="_blank" rel="noopener"><code>MultiIndex</code></a> keeps all the defined levels of an index, even
+if they are not actually used. When slicing an index, you may notice this.
+For example:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.columns.levels  # original MultiIndex</code></pre>
+<pre class="code-out"><code>FrozenList([['bar', 'baz', 'foo', 'qux'], ['one', 'two']])</code></pre>
+<pre class="code-in"><code>df[["foo","qux"]].columns.levels  # sliced</code></pre>
+<pre class="code-out"><code>FrozenList([['bar', 'baz', 'foo', 'qux'], ['one', 'two']])</code></pre>
+</div>
+
+<p>This is done to avoid a recomputation of the levels in order to make slicing
+highly performant. If you want to see only the used levels, you can use the
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.get_level_values.html#pandas.MultiIndex.get_level_values" target="_blank" rel="noopener"><code>get_level_values()</code></a> method.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df[["foo", "qux"]].columns.to_numpy()</code></pre>
+<pre class="code-out"><code>array([('foo', 'one'), ('foo', 'two'), ('qux', 'one'), ('qux', 'two')],
+      dtype=object)
+
+# for a specific level</code></pre>
+<pre class="code-in"><code>df[["foo", "qux"]].columns.get_level_values(0)</code></pre>
+<pre class="code-out"><code>Index(['foo', 'foo', 'qux', 'qux'], dtype='str', name='first')</code></pre>
+</div>
+
+<p>To reconstruct the <code>MultiIndex</code> with only the used levels, the
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.remove_unused_levels.html#pandas.MultiIndex.remove_unused_levels" target="_blank" rel="noopener"><code>remove_unused_levels()</code></a> method may be used.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>new_mi = df[["foo", "qux"]].columns.remove_unused_levels()</code></pre>
+<pre class="code-in"><code>new_mi.levels</code></pre>
+<pre class="code-out"><code>FrozenList([['foo', 'qux'], ['one', 'two']])</code></pre>
+</div>
+
+<h3>Data alignment and using <code>reindex</code></h3>
+
+<p>Operations between differently-indexed objects having <code>MultiIndex</code> on the
+axes will work as you expect; data alignment will work the same as an Index of
+tuples:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s + s[:-2]</code></pre>
+<pre class="code-out"><code>bar  one   -1.723698
+     two   -4.209138
+baz  one   -0.989859
+     two    2.143608
+foo  one    1.443110
+     two   -1.413542
+qux  one         NaN
+     two         NaN
+dtype: float64</code></pre>
+<pre class="code-in"><code>s + s[::2]</code></pre>
+<pre class="code-out"><code>bar  one   -1.723698
+     two         NaN
+baz  one   -0.989859
+     two         NaN
+foo  one    1.443110
+     two         NaN
+qux  one   -2.079150
+     two         NaN
+dtype: float64</code></pre>
+</div>
+
+<p>The <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.reindex.html#pandas.DataFrame.reindex" target="_blank" rel="noopener"><code>reindex()</code></a> method of <code>Series</code>/<code>DataFrames</code> can be
+called with another <code>MultiIndex</code>, or even a list or array of tuples:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.reindex(index[:3])</code></pre>
+<pre class="code-out"><code>first  second
+bar    one      -0.861849
+       two      -2.104569
+baz    one      -0.494929
+dtype: float64</code></pre>
+<pre class="code-in"><code>s.reindex([("foo", "two"), ("bar", "one"), ("qux", "one"), ("baz", "one")])</code></pre>
+<pre class="code-out"><code>foo  two   -0.706771
+bar  one   -0.861849
+qux  one   -1.039575
+baz  one   -0.494929
+dtype: float64</code></pre>
+</div>
+
+<h2>Advanced indexing with hierarchical index</h2>
+
+<p>Syntactically integrating <code>MultiIndex</code> in advanced indexing with <code>.loc</code> is a
+bit challenging, but we’ve made every effort to do so. In general, MultiIndex
+keys take the form of tuples. For example, the following works as you would expect:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = df.T</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>                     A         B         C
+first second
+bar   one     0.895717  0.410835 -1.413681
+      two     0.805244  0.813850  1.607920
+baz   one    -1.206412  0.132003  1.024180
+      two     2.565646 -0.827317  0.569605
+foo   one     1.431256 -0.076467  0.875906
+      two     1.340309 -1.187678 -2.211372
+qux   one    -1.170299  1.130127  0.974466
+      two    -0.226169 -1.436737 -2.006747</code></pre>
+<pre class="code-in"><code>df.loc[("bar", "two")]</code></pre>
+<pre class="code-out"><code>A    0.805244
+B    0.813850
+C    1.607920
+Name: (bar, two), dtype: float64</code></pre>
+</div>
+
+<p>Note that <code>df.loc['bar', 'two']</code> would also work in this example, but this shorthand
+notation can lead to ambiguity in general.</p>
+
+<p>If you also want to index a specific column with <code>.loc</code>, you must use a tuple
+like this:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc[("bar", "two"), "A"]</code></pre>
+<pre class="code-out"><code>np.float64(0.8052440253863785)</code></pre>
+</div>
+
+<p>You don’t have to specify all levels of the <code>MultiIndex</code> by passing only the
+first elements of the tuple. For example, you can use “partial” indexing to
+get all elements with <code>bar</code> in the first level as follows:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc["bar"]</code></pre>
+<pre class="code-out"><code>               A         B         C
+second
+one     0.895717  0.410835 -1.413681
+two     0.805244  0.813850  1.607920</code></pre>
+</div>
+
+<p>This is a shortcut for the slightly more verbose notation <code>df.loc[('bar',),]</code> (equivalent
+to <code>df.loc['bar',]</code> in this example).</p>
+
+<p>“Partial” slicing also works quite nicely.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc["baz":"foo"]</code></pre>
+<pre class="code-out"><code>                     A         B         C
+first second
+baz   one    -1.206412  0.132003  1.024180
+      two     2.565646 -0.827317  0.569605
+foo   one     1.431256 -0.076467  0.875906
+      two     1.340309 -1.187678 -2.211372</code></pre>
+</div>
+
+<p>You can slice with a ‘range’ of values, by providing a slice of tuples.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc[("baz", "two"):("qux", "one")]</code></pre>
+<pre class="code-out"><code>                     A         B         C
+first second
+baz   two     2.565646 -0.827317  0.569605
+foo   one     1.431256 -0.076467  0.875906
+      two     1.340309 -1.187678 -2.211372
+qux   one    -1.170299  1.130127  0.974466</code></pre>
+<pre class="code-in"><code>df.loc[("baz", "two"):"foo"]</code></pre>
+<pre class="code-out"><code>                     A         B         C
+first second
+baz   two     2.565646 -0.827317  0.569605
+foo   one     1.431256 -0.076467  0.875906
+      two     1.340309 -1.187678 -2.211372</code></pre>
+</div>
+
+<p>Passing a list of labels or tuples works similar to reindexing:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc[[("bar", "two"), ("qux", "one")]]</code></pre>
+<pre class="code-out"><code>                     A         B         C
+first second
+bar   two     0.805244  0.813850  1.607920
+qux   one    -1.170299  1.130127  0.974466</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Note</p>
+
+<p>It is important to note that tuples and lists are not treated identically
+in pandas when it comes to indexing. Whereas a tuple is interpreted as one
+multi-level key, a list is used to specify several keys. Or in other words,
+tuples go horizontally (traversing levels), lists go vertically (scanning levels).</p>
+
+</div>
+
+<p>Importantly, a list of tuples indexes several complete <code>MultiIndex</code> keys,
+whereas a tuple of lists refer to several values within a level:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(
+    [1, 2, 3, 4, 5, 6],
+    index=pd.MultiIndex.from_product([["A", "B"], ["c", "d", "e"]]),
+)</code></pre>
+<pre class="code-in"><code>s.loc[[("A", "c"), ("B", "d")]]  # list of tuples</code></pre>
+<pre class="code-out"><code>A  c    1
+B  d    5
+dtype: int64</code></pre>
+<pre class="code-in"><code>s.loc[(["A", "B"], ["c", "d"])]  # tuple of lists</code></pre>
+<pre class="code-out"><code>A  c    1
+   d    2
+B  c    4
+   d    5
+dtype: int64</code></pre>
+</div>
+
+<h3>Using slicers</h3>
+
+<p>You can slice a <code>MultiIndex</code> by providing multiple indexers.</p>
+
+<p>You can provide any of the selectors as if you are indexing by label, see <a href="#indexing-and-selecting-data">Selection by Label</a>,
+including slices, lists of labels, labels, and boolean indexers.</p>
+
+<p>You can use <code>slice(None)</code> to select all the contents of <em>that</em> level. You do not need to specify all the
+<em>deeper</em> levels, they will be implied as <code>slice(None)</code>.</p>
+
+<p>As usual, <strong>both sides</strong> of the slicers are included as this is label indexing.</p>
+
+<div class="admonition">
+<p class="admonition-title">Warning</p>
+
+<p>You should specify all axes in the <code>.loc</code> specifier, meaning the indexer for the <strong>index</strong> and
+for the <strong>columns</strong>. There are some ambiguous cases where the passed indexer could be misinterpreted
+as indexing <em>both</em> axes, rather than into say the <code>MultiIndex</code> for the rows.</p>
+
+<p>You should do this:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc[(slice("A1", "A3"), ...), :]  # noqa: E999</code></pre>
+</div>
+
+<p>You should <strong>not</strong> do this:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc[(slice("A1", "A3"), ...)]  # noqa: E999</code></pre>
+</div>
+
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>def mklbl(prefix, n):
+    return ["%s%s" % (prefix, i) for i in range(n)]</code></pre>
+<pre class="code-in"><code>miindex = pd.MultiIndex.from_product(
+    [mklbl("A", 4), mklbl("B", 2), mklbl("C", 4), mklbl("D", 2)]
+)</code></pre>
+<pre class="code-in"><code>micolumns = pd.MultiIndex.from_tuples(
+    [("a", "foo"), ("a", "bar"), ("b", "foo"), ("b", "bah")], names=["lvl0", "lvl1"]
+)</code></pre>
+<pre class="code-in"><code>dfmi = (
+    pd.DataFrame(
+        np.arange(len(miindex) * len(micolumns)).reshape(
+            (len(miindex), len(micolumns))
+        ),
+        index=miindex,
+        columns=micolumns,
+    )
+    .sort_index()
+    .sort_index(axis=1)
+)</code></pre>
+<pre class="code-in"><code>dfmi</code></pre>
+<pre class="code-out"><code>lvl0           a         b
+lvl1         bar  foo  bah  foo
+A0 B0 C0 D0    1    0    3    2
+         D1    5    4    7    6
+      C1 D0    9    8   11   10
+         D1   13   12   15   14
+      C2 D0   17   16   19   18
+...          ...  ...  ...  ...
+A3 B1 C1 D1  237  236  239  238
+      C2 D0  241  240  243  242
+         D1  245  244  247  246
+      C3 D0  249  248  251  250
+         D1  253  252  255  254
+
+[64 rows x 4 columns]</code></pre>
+</div>
+
+<p>Basic MultiIndex slicing using slices, lists, and labels.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dfmi.loc[(slice("A1", "A3"), slice(None), ["C1", "C3"]), :]</code></pre>
+<pre class="code-out"><code>lvl0           a         b
+lvl1         bar  foo  bah  foo
+A1 B0 C1 D0   73   72   75   74
+         D1   77   76   79   78
+      C3 D0   89   88   91   90
+         D1   93   92   95   94
+   B1 C1 D0  105  104  107  106
+...          ...  ...  ...  ...
+A3 B0 C3 D1  221  220  223  222
+   B1 C1 D0  233  232  235  234
+         D1  237  236  239  238
+      C3 D0  249  248  251  250
+         D1  253  252  255  254
+
+[24 rows x 4 columns]</code></pre>
+</div>
+
+<p>You can use <a href="https://pandas.pydata.org/docs/reference/api/pandas.IndexSlice.html#pandas.IndexSlice" target="_blank" rel="noopener"><code>pandas.IndexSlice</code></a> to facilitate a more natural syntax
+using <code>:</code>, rather than using <code>slice(None)</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>idx = pd.IndexSlice</code></pre>
+<pre class="code-in"><code>dfmi.loc[idx[:, :, ["C1", "C3"]], idx[:, "foo"]]</code></pre>
+<pre class="code-out"><code>lvl0           a    b
+lvl1         foo  foo
+A0 B0 C1 D0    8   10
+         D1   12   14
+      C3 D0   24   26
+         D1   28   30
+   B1 C1 D0   40   42
+...          ...  ...
+A3 B0 C3 D1  220  222
+   B1 C1 D0  232  234
+         D1  236  238
+      C3 D0  248  250
+         D1  252  254
+
+[32 rows x 2 columns]</code></pre>
+</div>
+
+<p>It is possible to perform quite complicated selections using this method on multiple
+axes at the same time.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dfmi.loc["A1", (slice(None), "foo")]</code></pre>
+<pre class="code-out"><code>lvl0        a    b
+lvl1      foo  foo
+B0 C0 D0   64   66
+      D1   68   70
+   C1 D0   72   74
+      D1   76   78
+   C2 D0   80   82
+...       ...  ...
+B1 C1 D1  108  110
+   C2 D0  112  114
+      D1  116  118
+   C3 D0  120  122
+      D1  124  126
+
+[16 rows x 2 columns]</code></pre>
+<pre class="code-in"><code>dfmi.loc[idx[:, :, ["C1", "C3"]], idx[:, "foo"]]</code></pre>
+<pre class="code-out"><code>lvl0           a    b
+lvl1         foo  foo
+A0 B0 C1 D0    8   10
+         D1   12   14
+      C3 D0   24   26
+         D1   28   30
+   B1 C1 D0   40   42
+...          ...  ...
+A3 B0 C3 D1  220  222
+   B1 C1 D0  232  234
+         D1  236  238
+      C3 D0  248  250
+         D1  252  254
+
+[32 rows x 2 columns]</code></pre>
+</div>
+
+<p>Using a boolean indexer you can provide selection related to the <em>values</em>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>mask = dfmi[("a", "foo")] &gt; 200</code></pre>
+<pre class="code-in"><code>dfmi.loc[idx[mask, :, ["C1", "C3"]], idx[:, "foo"]]</code></pre>
+<pre class="code-out"><code>lvl0           a    b
+lvl1         foo  foo
+A3 B0 C1 D1  204  206
+      C3 D0  216  218
+         D1  220  222
+   B1 C1 D0  232  234
+         D1  236  238
+      C3 D0  248  250
+         D1  252  254</code></pre>
+</div>
+
+<p>You can also specify the <code>axis</code> argument to <code>.loc</code> to interpret the passed
+slicers on a single axis.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dfmi.loc(axis=0)[:, :, ["C1", "C3"]]</code></pre>
+<pre class="code-out"><code>lvl0           a         b
+lvl1         bar  foo  bah  foo
+A0 B0 C1 D0    9    8   11   10
+         D1   13   12   15   14
+      C3 D0   25   24   27   26
+         D1   29   28   31   30
+   B1 C1 D0   41   40   43   42
+...          ...  ...  ...  ...
+A3 B0 C3 D1  221  220  223  222
+   B1 C1 D0  233  232  235  234
+         D1  237  236  239  238
+      C3 D0  249  248  251  250
+         D1  253  252  255  254
+
+[32 rows x 4 columns]</code></pre>
+</div>
+
+<p>Furthermore, you can <em>set</em> the values using the following methods.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df2 = dfmi.copy()</code></pre>
+<pre class="code-in"><code>df2.loc(axis=0)[:, :, ["C1", "C3"]] = -10</code></pre>
+<pre class="code-in"><code>df2</code></pre>
+<pre class="code-out"><code>lvl0           a         b
+lvl1         bar  foo  bah  foo
+A0 B0 C0 D0    1    0    3    2
+         D1    5    4    7    6
+      C1 D0  -10  -10  -10  -10
+         D1  -10  -10  -10  -10
+      C2 D0   17   16   19   18
+...          ...  ...  ...  ...
+A3 B1 C1 D1  -10  -10  -10  -10
+      C2 D0  241  240  243  242
+         D1  245  244  247  246
+      C3 D0  -10  -10  -10  -10
+         D1  -10  -10  -10  -10
+
+[64 rows x 4 columns]</code></pre>
+</div>
+
+<p>You can use a right-hand-side of an alignable object as well.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df2 = dfmi.copy()</code></pre>
+<pre class="code-in"><code>df2.loc[idx[:, :, ["C1", "C3"]], :] = df2 * 1000</code></pre>
+<pre class="code-in"><code>df2</code></pre>
+<pre class="code-out"><code>lvl0              a               b
+lvl1            bar     foo     bah     foo
+A0 B0 C0 D0       1       0       3       2
+         D1       5       4       7       6
+      C1 D0    9000    8000   11000   10000
+         D1   13000   12000   15000   14000
+      C2 D0      17      16      19      18
+...             ...     ...     ...     ...
+A3 B1 C1 D1  237000  236000  239000  238000
+      C2 D0     241     240     243     242
+         D1     245     244     247     246
+      C3 D0  249000  248000  251000  250000
+         D1  253000  252000  255000  254000
+
+[64 rows x 4 columns]</code></pre>
+</div>
+
+<h3>Cross-section</h3>
+
+<p>The <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.xs.html#pandas.DataFrame.xs" target="_blank" rel="noopener"><code>xs()</code></a> method of <code>DataFrame</code> additionally takes a level argument to make
+selecting data at a particular level of a <code>MultiIndex</code> easier.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>                     A         B         C
+first second
+bar   one     0.895717  0.410835 -1.413681
+      two     0.805244  0.813850  1.607920
+baz   one    -1.206412  0.132003  1.024180
+      two     2.565646 -0.827317  0.569605
+foo   one     1.431256 -0.076467  0.875906
+      two     1.340309 -1.187678 -2.211372
+qux   one    -1.170299  1.130127  0.974466
+      two    -0.226169 -1.436737 -2.006747</code></pre>
+<pre class="code-in"><code>df.xs("one", level="second")</code></pre>
+<pre class="code-out"><code>              A         B         C
+first
+bar    0.895717  0.410835 -1.413681
+baz   -1.206412  0.132003  1.024180
+foo    1.431256 -0.076467  0.875906
+qux   -1.170299  1.130127  0.974466</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-out"><code># using the slicers</code></pre>
+<pre class="code-in"><code>df.loc[(slice(None), "one"), :]</code></pre>
+<pre class="code-out"><code>                     A         B         C
+first second
+bar   one     0.895717  0.410835 -1.413681
+baz   one    -1.206412  0.132003  1.024180
+foo   one     1.431256 -0.076467  0.875906
+qux   one    -1.170299  1.130127  0.974466</code></pre>
+</div>
+
+<p>You can also select on the columns with <code>xs</code>, by
+providing the axis argument.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = df.T</code></pre>
+<pre class="code-in"><code>df.xs("one", level="second", axis=1)</code></pre>
+<pre class="code-out"><code>first       bar       baz       foo       qux
+A      0.895717 -1.206412  1.431256 -1.170299
+B      0.410835  0.132003 -0.076467  1.130127
+C     -1.413681  1.024180  0.875906  0.974466</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-out"><code># using the slicers</code></pre>
+<pre class="code-in"><code>df.loc[:, (slice(None), "one")]</code></pre>
+<pre class="code-out"><code>first        bar       baz       foo       qux
+second       one       one       one       one
+A       0.895717 -1.206412  1.431256 -1.170299
+B       0.410835  0.132003 -0.076467  1.130127
+C      -1.413681  1.024180  0.875906  0.974466</code></pre>
+</div>
+
+<p><code>xs</code> also allows selection with multiple keys.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.xs(("one", "bar"), level=("second", "first"), axis=1)</code></pre>
+<pre class="code-out"><code>first        bar
+second       one
+A       0.895717
+B       0.410835
+C      -1.413681</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-out"><code># using the slicers</code></pre>
+<pre class="code-in"><code>df.loc[:, ("bar", "one")]</code></pre>
+<pre class="code-out"><code>A    0.895717
+B    0.410835
+C   -1.413681
+Name: (bar, one), dtype: float64</code></pre>
+</div>
+
+<p>You can pass <code>drop_level=False</code> to <code>xs</code> to retain
+the level that was selected.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.xs("one", level="second", axis=1, drop_level=False)</code></pre>
+<pre class="code-out"><code>first        bar       baz       foo       qux
+second       one       one       one       one
+A       0.895717 -1.206412  1.431256 -1.170299
+B       0.410835  0.132003 -0.076467  1.130127
+C      -1.413681  1.024180  0.875906  0.974466</code></pre>
+</div>
+
+<p>Compare the above with the result using <code>drop_level=True</code> (the default value).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.xs("one", level="second", axis=1, drop_level=True)</code></pre>
+<pre class="code-out"><code>first       bar       baz       foo       qux
+A      0.895717 -1.206412  1.431256 -1.170299
+B      0.410835  0.132003 -0.076467  1.130127
+C     -1.413681  1.024180  0.875906  0.974466</code></pre>
+</div>
+
+<h3>Advanced reindexing and alignment</h3>
+
+<p>Using the parameter <code>level</code> in the <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.reindex.html#pandas.DataFrame.reindex" target="_blank" rel="noopener"><code>reindex()</code></a> and
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.align.html#pandas.DataFrame.align" target="_blank" rel="noopener"><code>align()</code></a> methods of pandas objects is useful to broadcast
+values across a level. For instance:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>midx = pd.MultiIndex(
+    levels=[["zero", "one"], ["x", "y"]], codes=[[1, 1, 0, 0], [1, 0, 1, 0]]
+)</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(4, 2), index=midx)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>               0         1
+one  y  1.519970 -0.493662
+     x  0.600178  0.274230
+zero y  0.132885 -0.023688
+     x  2.410179  1.450520</code></pre>
+<pre class="code-in"><code>df2 = df.groupby(level=0).mean()</code></pre>
+<pre class="code-in"><code>df2</code></pre>
+<pre class="code-out"><code>             0         1
+one   1.060074 -0.109716
+zero  1.271532  0.713416</code></pre>
+<pre class="code-in"><code>df2.reindex(df.index, level=0)</code></pre>
+<pre class="code-out"><code>               0         1
+one  y  1.060074 -0.109716
+     x  1.060074 -0.109716
+zero y  1.271532  0.713416
+     x  1.271532  0.713416
+
+# aligning</code></pre>
+<pre class="code-in"><code>df_aligned, df2_aligned = df.align(df2, level=0)</code></pre>
+<pre class="code-in"><code>df_aligned</code></pre>
+<pre class="code-out"><code>               0         1
+one  y  1.519970 -0.493662
+     x  0.600178  0.274230
+zero y  0.132885 -0.023688
+     x  2.410179  1.450520</code></pre>
+<pre class="code-in"><code>df2_aligned</code></pre>
+<pre class="code-out"><code>               0         1
+one  y  1.060074 -0.109716
+     x  1.060074 -0.109716
+zero y  1.271532  0.713416
+     x  1.271532  0.713416</code></pre>
+</div>
+
+<h3>Swapping levels with <code>swaplevel</code></h3>
+
+<p>The <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.swaplevel.html#pandas.MultiIndex.swaplevel" target="_blank" rel="noopener"><code>swaplevel()</code></a> method can switch the order of two levels:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df[:5]</code></pre>
+<pre class="code-out"><code>               0         1
+one  y  1.519970 -0.493662
+     x  0.600178  0.274230
+zero y  0.132885 -0.023688
+     x  2.410179  1.450520</code></pre>
+<pre class="code-in"><code>df[:5].swaplevel(0, 1, axis=0)</code></pre>
+<pre class="code-out"><code>               0         1
+y one   1.519970 -0.493662
+x one   0.600178  0.274230
+y zero  0.132885 -0.023688
+x zero  2.410179  1.450520</code></pre>
+</div>
+
+<h3>Reordering levels with <code>reorder_levels</code></h3>
+
+<p>The <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.reorder_levels.html#pandas.MultiIndex.reorder_levels" target="_blank" rel="noopener"><code>reorder_levels()</code></a> method generalizes the <code>swaplevel</code>
+method, allowing you to permute the hierarchical index levels in one step:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df[:5].reorder_levels([1, 0], axis=0)</code></pre>
+<pre class="code-out"><code>               0         1
+y one   1.519970 -0.493662
+x one   0.600178  0.274230
+y zero  0.132885 -0.023688
+x zero  2.410179  1.450520</code></pre>
+</div>
+
+<h3>Renaming names of an <code>Index</code> or <code>MultiIndex</code></h3>
+
+<p>The <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.rename.html#pandas.DataFrame.rename" target="_blank" rel="noopener"><code>rename()</code></a> method is used to rename the labels of a
+<code>MultiIndex</code>, and is typically used to rename the columns of a <code>DataFrame</code>.
+The <code>columns</code> argument of <code>rename</code> allows a dictionary to be specified
+that includes only the columns you wish to rename.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.rename(columns={0: "col0", 1: "col1"})</code></pre>
+<pre class="code-out"><code>            col0      col1
+one  y  1.519970 -0.493662
+     x  0.600178  0.274230
+zero y  0.132885 -0.023688
+     x  2.410179  1.450520</code></pre>
+</div>
+
+<p>This method can also be used to rename specific labels of the main index
+of the <code>DataFrame</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.rename(index={"one": "two", "y": "z"})</code></pre>
+<pre class="code-out"><code>               0         1
+two  z  1.519970 -0.493662
+     x  0.600178  0.274230
+zero z  0.132885 -0.023688
+     x  2.410179  1.450520</code></pre>
+</div>
+
+<p>The <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.rename_axis.html#pandas.DataFrame.rename_axis" target="_blank" rel="noopener"><code>rename_axis()</code></a> method is used to rename the name of a
+<code>Index</code> or <code>MultiIndex</code>. In particular, the names of the levels of a
+<code>MultiIndex</code> can be specified, which is useful if <code>reset_index()</code> is later
+used to move the values from the <code>MultiIndex</code> to a column.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.rename_axis(index=["abc", "def"])</code></pre>
+<pre class="code-out"><code>                 0         1
+abc  def
+one  y    1.519970 -0.493662
+     x    0.600178  0.274230
+zero y    0.132885 -0.023688
+     x    2.410179  1.450520</code></pre>
+</div>
+
+<p>Note that the columns of a <code>DataFrame</code> are an index, so that using
+<code>rename_axis</code> with the <code>columns</code> argument will change the name of that
+index.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.rename_axis(columns="Cols").columns</code></pre>
+<pre class="code-out"><code>RangeIndex(start=0, stop=2, step=1, name='Cols')</code></pre>
+</div>
+
+<p>Both <code>rename</code> and <code>rename_axis</code> support specifying a dictionary,
+<code>Series</code> or a mapping function to map labels/names to new values.</p>
+
+<p>When working with an <code>Index</code> object directly, rather than via a <code>DataFrame</code>,
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Index.set_names.html#pandas.Index.set_names" target="_blank" rel="noopener"><code>Index.set_names()</code></a> can be used to change the names.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>mi = pd.MultiIndex.from_product([[1, 2], ["a", "b"]], names=["x", "y"])</code></pre>
+<pre class="code-in"><code>mi.names</code></pre>
+<pre class="code-out"><code>FrozenList(['x', 'y'])</code></pre>
+<pre class="code-in"><code>mi2 = mi.rename("new name", level=0)</code></pre>
+<pre class="code-in"><code>mi2</code></pre>
+<pre class="code-out"><code>MultiIndex([(1, 'a'),
+            (1, 'b'),
+            (2, 'a'),
+            (2, 'b')],
+           names=['new name', 'y'])</code></pre>
+</div>
+
+<p>You cannot set the names of the MultiIndex via a level.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>mi.levels[0].name = "name via level"</code></pre>
+<pre class="code-out"><code>---------------------------------------------------------------------------
+RuntimeError                              Traceback (most recent call last)
+Cell In[100], line 1
+----&gt; 1 mi.levels[0].name = "name via level"
+
+File ~/work/pandas/pandas/pandas/core/indexes/base.py:1809, in Index.name(self, value)
+   1805 @name.setter
+   1806 def name(self, value: Hashable) -&gt; None:
+   1807     if self._no_setting_name:
+   1808         # Used in MultiIndex.levels to avoid silently ignoring name updates.
+-&gt; 1809         raise RuntimeError(
+   1810             "Cannot set name on a level of a MultiIndex. Use "
+   1811             "'MultiIndex.set_names' instead."
+   1812         )
+   1813     maybe_extract_name(value, None, type(self))
+   1814     self._name = value
+
+RuntimeError: Cannot set name on a level of a MultiIndex. Use 'MultiIndex.set_names' instead.</code></pre>
+</div>
+
+<p>Use <a href="https://pandas.pydata.org/docs/reference/api/pandas.Index.set_names.html#pandas.Index.set_names" target="_blank" rel="noopener"><code>Index.set_names()</code></a> instead.</p>
+
+<h2>Sorting a <code>MultiIndex</code></h2>
+
+<p>For <a href="https://pandas.pydata.org/docs/reference/api/pandas.MultiIndex.html#pandas.MultiIndex" target="_blank" rel="noopener"><code>MultiIndex</code></a>-ed objects to be indexed and sliced effectively,
+they need to be sorted. As with any index, you can use <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.sort_index.html#pandas.DataFrame.sort_index" target="_blank" rel="noopener"><code>sort_index()</code></a>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import random</code></pre>
+<pre class="code-in"><code>random.shuffle(tuples)</code></pre>
+<pre class="code-in"><code>s = pd.Series(np.random.randn(8), index=pd.MultiIndex.from_tuples(tuples))</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>baz  two    0.206053
+qux  one   -0.251905
+baz  one   -2.213588
+bar  one    1.063327
+     two    1.266143
+qux  two    0.299368
+foo  two   -0.863838
+     one    0.408204
+dtype: float64</code></pre>
+<pre class="code-in"><code>s.sort_index()</code></pre>
+<pre class="code-out"><code>bar  one    1.063327
+     two    1.266143
+baz  one   -2.213588
+     two    0.206053
+foo  one    0.408204
+     two   -0.863838
+qux  one   -0.251905
+     two    0.299368
+dtype: float64</code></pre>
+<pre class="code-in"><code>s.sort_index(level=0)</code></pre>
+<pre class="code-out"><code>bar  one    1.063327
+     two    1.266143
+baz  one   -2.213588
+     two    0.206053
+foo  one    0.408204
+     two   -0.863838
+qux  one   -0.251905
+     two    0.299368
+dtype: float64</code></pre>
+<pre class="code-in"><code>s.sort_index(level=1)</code></pre>
+<pre class="code-out"><code>bar  one    1.063327
+baz  one   -2.213588
+foo  one    0.408204
+qux  one   -0.251905
+bar  two    1.266143
+baz  two    0.206053
+foo  two   -0.863838
+qux  two    0.299368
+dtype: float64</code></pre>
+</div>
+
+<p>You may also pass a level name to <code>sort_index</code> if the <code>MultiIndex</code> levels
+are named.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.index = s.index.set_names(["L1", "L2"])</code></pre>
+<pre class="code-in"><code>s.sort_index(level="L1")</code></pre>
+<pre class="code-out"><code>L1   L2
+bar  one    1.063327
+     two    1.266143
+baz  one   -2.213588
+     two    0.206053
+foo  one    0.408204
+     two   -0.863838
+qux  one   -0.251905
+     two    0.299368
+dtype: float64</code></pre>
+<pre class="code-in"><code>s.sort_index(level="L2")</code></pre>
+<pre class="code-out"><code>L1   L2
+bar  one    1.063327
+baz  one   -2.213588
+foo  one    0.408204
+qux  one   -0.251905
+bar  two    1.266143
+baz  two    0.206053
+foo  two   -0.863838
+qux  two    0.299368
+dtype: float64</code></pre>
+</div>
+
+<p>On higher dimensional objects, you can sort any of the other axes by level if
+they have a <code>MultiIndex</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.T.sort_index(level=1, axis=1)</code></pre>
+<pre class="code-out"><code>        one      zero       one      zero
+          x         x         y         y
+0  0.600178  2.410179  1.519970  0.132885
+1  0.274230  1.450520 -0.493662 -0.023688</code></pre>
+</div>
+
+<p>Indexing will work even if the data are not sorted, but will be rather
+inefficient (and show a <code>PerformanceWarning</code>). It will also
+return a copy of the data rather than a view:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dfm = pd.DataFrame(
+    {"jim": [0, 0, 1, 1], "joe": ["x", "x", "z", "y"], "jolie": np.random.rand(4)}
+)</code></pre>
+<pre class="code-in"><code>dfm = dfm.set_index(["jim", "joe"])</code></pre>
+<pre class="code-in"><code>dfm</code></pre>
+<pre class="code-out"><code>            jolie
+jim joe
+0   x    0.490671
+    x    0.120248
+1   z    0.537020
+    y    0.110968</code></pre>
+<pre class="code-in"><code>dfm.loc[(1, 'z')]</code></pre>
+<pre class="code-out"><code>           jolie
+jim joe
+1   z    0.53702</code></pre>
+</div>
+
+<p>Furthermore, if you try to index something that is not fully lexsorted, this can raise:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dfm.loc[(0, 'y'):(1, 'z')]</code></pre>
+<pre class="code-out"><code>---------------------------------------------------------------------------
+UnsortedIndexError                        Traceback (most recent call last)
+Cell In[116], line 1
+----&gt; 1 dfm.loc[(0, 'y'):(1, 'z')]
+
+File ~/work/pandas/pandas/pandas/core/indexing.py:1207, in _LocationIndexer.__getitem__(self, key)
+   1205 maybe_callable = com.apply_if_callable(key, self.obj)
+   1206 maybe_callable = self._raise_callable_usage(key, maybe_callable)
+-&gt; 1207 return self._getitem_axis(maybe_callable, axis=axis)
+
+File ~/work/pandas/pandas/pandas/core/indexing.py:1429, in _LocIndexer._getitem_axis(self, key, axis)
+   1427 if isinstance(key, slice):
+   1428     self._validate_key(key, axis)
+-&gt; 1429     return self._get_slice_axis(key, axis=axis)
+   1430 elif com.is_bool_indexer(key):
+   1431     return self._getbool_axis(key, axis=axis)
+
+File ~/work/pandas/pandas/pandas/core/indexing.py:1461, in _LocIndexer._get_slice_axis(self, slice_obj, axis)
+   1458     return obj.copy(deep=False)
+   1460 labels = obj._get_axis(axis)
+-&gt; 1461 indexer = labels.slice_indexer(slice_obj.start, slice_obj.stop, slice_obj.step)
+   1463 if isinstance(indexer, slice):
+   1464     return self.obj._slice(indexer, axis=axis)
+
+File ~/work/pandas/pandas/pandas/core/indexes/base.py:6804, in Index.slice_indexer(self, start, end, step)
+   6753 def slice_indexer(
+   6754     self,
+   6755     start: Hashable | None = None,
+   6756     end: Hashable | None = None,
+   6757     step: int | None = None,
+   6758 ) -&gt; slice:
+   6759     """
+   6760     Compute the slice indexer for input labels and step.
+   6761
+   (...)   6802     slice(1, 3, None)
+   6803     """
+-&gt; 6804     start_slice, end_slice = self.slice_locs(start, end, step=step)
+   6806     # return a slice
+   6807     if not is_scalar(start_slice):
+
+File ~/work/pandas/pandas/pandas/core/indexes/multi.py:3382, in MultiIndex.slice_locs(self, start, end, step)
+   3329 """
+   3330 For an ordered MultiIndex, compute the slice locations for input
+   3331 labels.
+   (...)   3378                       sequence of such.
+   3379 """
+   3380 # This function adds nothing to its parent implementation (the magic
+   3381 # happens in get_slice_bound method), but it adds meaningful doc.
+-&gt; 3382 return super().slice_locs(start, end, step)
+
+File ~/work/pandas/pandas/pandas/core/indexes/base.py:7062, in Index.slice_locs(self, start, end, step)
+   7060 start_slice = None
+   7061 if start is not None:
+-&gt; 7062     start_slice = self.get_slice_bound(start, "left")
+   7063 if start_slice is None:
+   7064     start_slice = 0
+
+File ~/work/pandas/pandas/pandas/core/indexes/multi.py:3324, in MultiIndex.get_slice_bound(self, label, side)
+   3322 if not isinstance(label, tuple):
+   3323     label = (label,)
+-&gt; 3324 result = self._partial_tup_index(label, side=side)
+   3325 result = maybe_unbox_numpy_scalar(result)
+   3326 return result
+
+File ~/work/pandas/pandas/pandas/core/indexes/multi.py:3386, in MultiIndex._partial_tup_index(self, tup, side)
+   3384 def _partial_tup_index(self, tup: tuple, side: Literal["left", "right"] = "left"):
+   3385     if len(tup) &gt; self._lexsort_depth:
+-&gt; 3386         raise UnsortedIndexError(
+   3387             f"Key length ({len(tup)}) was greater than MultiIndex lexsort depth "
+   3388             f"({self._lexsort_depth})"
+   3389         )
+   3391     n = len(tup)
+   3392     start, end = 0, len(self)
+
+UnsortedIndexError: 'Key length (2) was greater than MultiIndex lexsort depth (1)'</code></pre>
+</div>
+
+<p>The <code>is_monotonic_increasing()</code> method on a <code>MultiIndex</code> shows if the
+index is sorted:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dfm.index.is_monotonic_increasing</code></pre>
+<pre class="code-out"><code>False</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>dfm = dfm.sort_index()</code></pre>
+<pre class="code-in"><code>dfm</code></pre>
+<pre class="code-out"><code>            jolie
+jim joe
+0   x    0.490671
+    x    0.120248
+1   y    0.110968
+    z    0.537020</code></pre>
+<pre class="code-in"><code>dfm.index.is_monotonic_increasing</code></pre>
+<pre class="code-out"><code>True</code></pre>
+</div>
+
+<p>And now selection works as expected.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dfm.loc[(0, "y"):(1, "z")]</code></pre>
+<pre class="code-out"><code>            jolie
+jim joe
+1   y    0.110968
+    z    0.537020</code></pre>
+</div>
+
+<h2>Take methods</h2>
+
+<p>Similar to NumPy ndarrays, pandas <code>Index</code>, <code>Series</code>, and <code>DataFrame</code> also provides
+the <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.take.html#pandas.DataFrame.take" target="_blank" rel="noopener"><code>take()</code></a> method that retrieves elements along a given axis at the given
+indices. The given indices must be either a list or an ndarray of integer
+index positions. <code>take</code> will also accept negative integers as relative positions to the end of the object.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>index = pd.Index(np.random.randint(0, 1000, 10))</code></pre>
+<pre class="code-in"><code>index</code></pre>
+<pre class="code-out"><code>Index([214, 502, 712, 567, 786, 175, 993, 133, 758, 329], dtype='int64')</code></pre>
+<pre class="code-in"><code>positions = [0, 9, 3]</code></pre>
+<pre class="code-in"><code>index[positions]</code></pre>
+<pre class="code-out"><code>Index([214, 329, 567], dtype='int64')</code></pre>
+<pre class="code-in"><code>index.take(positions)</code></pre>
+<pre class="code-out"><code>Index([214, 329, 567], dtype='int64')</code></pre>
+<pre class="code-in"><code>ser = pd.Series(np.random.randn(10))</code></pre>
+<pre class="code-in"><code>ser.iloc[positions]</code></pre>
+<pre class="code-out"><code>0   -0.179666
+9    1.824375
+3    0.392149
+dtype: float64</code></pre>
+<pre class="code-in"><code>ser.take(positions)</code></pre>
+<pre class="code-out"><code>0   -0.179666
+9    1.824375
+3    0.392149
+dtype: float64</code></pre>
+</div>
+
+<p>For DataFrames, the given indices should be a 1d list or ndarray that specifies
+row or column positions.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>frm = pd.DataFrame(np.random.randn(5, 3))</code></pre>
+<pre class="code-in"><code>frm.take([1, 4, 3])</code></pre>
+<pre class="code-out"><code>          0         1         2
+1 -1.237881  0.106854 -1.276829
+4  0.629675 -1.425966  1.857704
+3  0.979542 -1.633678  0.615855</code></pre>
+<pre class="code-in"><code>frm.take([0, 2], axis=1)</code></pre>
+<pre class="code-out"><code>          0         2
+0  0.595974  0.601544
+1 -1.237881 -1.276829
+2 -0.767101  1.499591
+3  0.979542  0.615855
+4  0.629675  1.857704</code></pre>
+</div>
+
+<p>It is important to note that the <code>take</code> method on pandas objects are not
+intended to work on boolean indices and may return unexpected results.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>arr = np.random.randn(10)</code></pre>
+<pre class="code-in"><code>arr.take([False, False, True, True])</code></pre>
+<pre class="code-out"><code>array([-1.1935, -1.1935,  0.6775,  0.6775])</code></pre>
+<pre class="code-in"><code>arr[[0, 1]]</code></pre>
+<pre class="code-out"><code>array([-1.1935,  0.6775])</code></pre>
+<pre class="code-in"><code>ser = pd.Series(np.random.randn(10))</code></pre>
+<pre class="code-in"><code>ser.take([False, False, True, True])</code></pre>
+<pre class="code-out"><code>0    0.233141
+0    0.233141
+1   -0.223540
+1   -0.223540
+dtype: float64</code></pre>
+<pre class="code-in"><code>ser.iloc[[0, 1]]</code></pre>
+<pre class="code-out"><code>0    0.233141
+1   -0.223540
+dtype: float64</code></pre>
+</div>
+
+<p>Finally, as a small note on performance, because the <code>take</code> method handles
+a narrower range of inputs, it can offer performance that is a good deal
+faster than fancy indexing.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>arr = np.random.randn(10000, 5)</code></pre>
+<pre class="code-in"><code>indexer = np.arange(10000)</code></pre>
+<pre class="code-in"><code>random.shuffle(indexer)</code></pre>
+<pre class="code-in"><code>%timeit arr[indexer]
+%timeit arr.take(indexer, axis=0)</code></pre>
+<pre class="code-out"><code>290 us +- 5.8 us per loop (mean +- std. dev. of 7 runs, 1,000 loops each)
+61.5 us +- 2.54 us per loop (mean +- std. dev. of 7 runs, 10,000 loops each)</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>ser = pd.Series(arr[:, 0])</code></pre>
+<pre class="code-in"><code>%timeit ser.iloc[indexer]
+%timeit ser.take(indexer)</code></pre>
+<pre class="code-out"><code>127 us +- 6.48 us per loop (mean +- std. dev. of 7 runs, 10,000 loops each)
+114 us +- 3.42 us per loop (mean +- std. dev. of 7 runs, 10,000 loops each)</code></pre>
+</div>
+
+<h2>Index types</h2>
+
+<p>We have discussed <code>MultiIndex</code> in the previous sections pretty extensively.
+Documentation about <code>DatetimeIndex</code> and <code>PeriodIndex</code> are shown <a href="#time-series-date-functionality">here</a>,
+and documentation about <code>TimedeltaIndex</code> is found <a href="#time-deltas">here</a>.</p>
+
+<p>In the following sub-sections we will highlight some other index types.</p>
+
+<h3>CategoricalIndex</h3>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.CategoricalIndex.html#pandas.CategoricalIndex" target="_blank" rel="noopener"><code>CategoricalIndex</code></a> is a type of index that is useful for supporting
+indexing with duplicates. This is a container around a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Categorical.html#pandas.Categorical" target="_blank" rel="noopener"><code>Categorical</code></a>
+and allows efficient indexing and storage of an index with a large number of duplicated elements.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from pandas.api.types import CategoricalDtype</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame({"A": np.arange(6), "B": list("aabbca")})</code></pre>
+<pre class="code-in"><code>df["B"] = df["B"].astype(CategoricalDtype(list("cab")))</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>   A  B
+0  0  a
+1  1  a
+2  2  b
+3  3  b
+4  4  c
+5  5  a</code></pre>
+<pre class="code-in"><code>df.dtypes</code></pre>
+<pre class="code-out"><code>A       int64
+B    category
+dtype: object</code></pre>
+<pre class="code-in"><code>df["B"].cat.categories</code></pre>
+<pre class="code-out"><code>Index(['c', 'a', 'b'], dtype='str')</code></pre>
+</div>
+
+<p>Setting the index will create a <code>CategoricalIndex</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df2 = df.set_index("B")</code></pre>
+<pre class="code-in"><code>df2.index</code></pre>
+<pre class="code-out"><code>CategoricalIndex(['a', 'a', 'b', 'b', 'c', 'a'], categories=['c', 'a', 'b'], ordered=False, dtype='category', name='B')</code></pre>
+</div>
+
+<p>Indexing with <code>__getitem__/.iloc/.loc</code> works similarly to an <code>Index</code> with duplicates.
+The indexers <strong>must</strong> be in the category or the operation will raise a <code>KeyError</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df2.loc["a"]</code></pre>
+<pre class="code-out"><code>   A
+B
+a  0
+a  1
+a  5</code></pre>
+</div>
+
+<p>The <code>CategoricalIndex</code> is <strong>preserved</strong> after indexing:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df2.loc["a"].index</code></pre>
+<pre class="code-out"><code>CategoricalIndex(['a', 'a', 'a'], categories=['c', 'a', 'b'], ordered=False, dtype='category', name='B')</code></pre>
+</div>
+
+<p>Sorting the index will sort by the order of the categories (recall that we
+created the index with <code>CategoricalDtype(list('cab'))</code>, so the sorted
+order is <code>cab</code>).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df2.sort_index()</code></pre>
+<pre class="code-out"><code>   A
+B
+c  4
+a  0
+a  1
+a  5
+b  2
+b  3</code></pre>
+</div>
+
+<p>Groupby operations on the index will preserve the index nature as well.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df2.groupby(level=0, observed=True).sum()</code></pre>
+<pre class="code-out"><code>   A
+B
+c  4
+a  6
+b  5</code></pre>
+<pre class="code-in"><code>df2.groupby(level=0, observed=True).sum().index</code></pre>
+<pre class="code-out"><code>CategoricalIndex(['c', 'a', 'b'], categories=['c', 'a', 'b'], ordered=False, dtype='category', name='B')</code></pre>
+</div>
+
+<p>Reindexing operations will return a resulting index based on the type of the passed
+indexer. Passing a list will return a plain-old <code>Index</code>; indexing with
+a <code>Categorical</code> will return a <code>CategoricalIndex</code>, indexed according to the categories
+of the <strong>passed</strong> <code>Categorical</code> dtype. This allows one to arbitrarily index these even with
+values <strong>not</strong> in the categories, similarly to how you can reindex <strong>any</strong> pandas index.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df3 = pd.DataFrame(
+    {"A": np.arange(3), "B": pd.Series(list("abc")).astype("category")}
+)</code></pre>
+<pre class="code-in"><code>df3 = df3.set_index("B")</code></pre>
+<pre class="code-in"><code>df3</code></pre>
+<pre class="code-out"><code>   A
+B
+a  0
+b  1
+c  2</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>df3.reindex(["a", "e"])</code></pre>
+<pre class="code-out"><code>     A
+B
+a  0.0
+e  NaN</code></pre>
+<pre class="code-in"><code>df3.reindex(["a", "e"]).index</code></pre>
+<pre class="code-out"><code>Index(['a', 'e'], dtype='str', name='B')</code></pre>
+<pre class="code-in"><code>df3.reindex(pd.Categorical(["a", "e"], categories=list("abe")))</code></pre>
+<pre class="code-out"><code>     A
+B
+a  0.0
+e  NaN</code></pre>
+<pre class="code-in"><code>df3.reindex(pd.Categorical(["a", "e"], categories=list("abe"))).index</code></pre>
+<pre class="code-out"><code>CategoricalIndex(['a', 'e'], categories=['a', 'b', 'e'], ordered=False, dtype='category', name='B')</code></pre>
+</div>
+
+<div class="admonition">
+<p class="admonition-title">Warning</p>
+
+<p>Reshaping and Comparison operations on a <code>CategoricalIndex</code> must have the same categories
+or a <code>TypeError</code> will be raised.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df4 = pd.DataFrame({"A": np.arange(2), "B": list("ba")})</code></pre>
+<pre class="code-in"><code>df4["B"] = df4["B"].astype(CategoricalDtype(list("ab")))</code></pre>
+<pre class="code-in"><code>df4 = df4.set_index("B")</code></pre>
+<pre class="code-in"><code>df4.index</code></pre>
+<pre class="code-out"><code>CategoricalIndex(['b', 'a'], categories=['a', 'b'], ordered=False, dtype='category', name='B')</code></pre>
+<pre class="code-in"><code>df5 = pd.DataFrame({"A": np.arange(2), "B": list("bc")})</code></pre>
+<pre class="code-in"><code>df5["B"] = df5["B"].astype(CategoricalDtype(list("bc")))</code></pre>
+<pre class="code-in"><code>df5 = df5.set_index("B")</code></pre>
+<pre class="code-in"><code>df5.index</code></pre>
+<pre class="code-out"><code>CategoricalIndex(['b', 'c'], categories=['b', 'c'], ordered=False, dtype='category', name='B')</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.concat([df4, df5])</code></pre>
+<pre class="code-out"><code>   A
+B
+b  0
+a  1
+b  0
+c  1</code></pre>
+</div>
+
+</div>
+
+<h3>RangeIndex</h3>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.RangeIndex.html#pandas.RangeIndex" target="_blank" rel="noopener"><code>RangeIndex</code></a> is a sub-class of <a href="https://pandas.pydata.org/docs/reference/api/pandas.Index.html#pandas.Index" target="_blank" rel="noopener"><code>Index</code></a>  that provides the default index for all <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> objects.
+<code>RangeIndex</code> is an optimized version of <code>Index</code> that can represent a monotonic ordered set. These are analogous to Python <a href="https://docs.python.org/3/library/stdtypes.html#typesseq-range" target="_blank" rel="noopener">range types</a>.
+A <code>RangeIndex</code> will always have an <code>int64</code> dtype.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>idx = pd.RangeIndex(5)</code></pre>
+<pre class="code-in"><code>idx</code></pre>
+<pre class="code-out"><code>RangeIndex(start=0, stop=5, step=1)</code></pre>
+</div>
+
+<p><code>RangeIndex</code> is the default index for all <a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" target="_blank" rel="noopener"><code>DataFrame</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.html#pandas.Series" target="_blank" rel="noopener"><code>Series</code></a> objects:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>ser = pd.Series([1, 2, 3])</code></pre>
+<pre class="code-in"><code>ser.index</code></pre>
+<pre class="code-out"><code>RangeIndex(start=0, stop=3, step=1)</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame([[1, 2], [3, 4]])</code></pre>
+<pre class="code-in"><code>df.index</code></pre>
+<pre class="code-out"><code>RangeIndex(start=0, stop=2, step=1)</code></pre>
+<pre class="code-in"><code>df.columns</code></pre>
+<pre class="code-out"><code>RangeIndex(start=0, stop=2, step=1)</code></pre>
+</div>
+
+<p>A <code>RangeIndex</code> will behave similarly to a <a href="https://pandas.pydata.org/docs/reference/api/pandas.Index.html#pandas.Index" target="_blank" rel="noopener"><code>Index</code></a> with an <code>int64</code> dtype and operations on a <code>RangeIndex</code>,
+whose result cannot be represented by a <code>RangeIndex</code>, but should have an integer dtype, will be converted to an <code>Index</code> with <code>int64</code>.
+For example:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>idx[[0, 2]]</code></pre>
+<pre class="code-out"><code>RangeIndex(start=0, stop=4, step=2)</code></pre>
+</div>
+
+<h3>IntervalIndex</h3>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.IntervalIndex.html#pandas.IntervalIndex" target="_blank" rel="noopener"><code>IntervalIndex</code></a> together with its own dtype, <code>IntervalDtype</code>
+as well as the <a href="https://pandas.pydata.org/docs/reference/api/pandas.Interval.html#pandas.Interval" target="_blank" rel="noopener"><code>Interval</code></a> scalar type,  allow first-class support in pandas
+for interval notation.</p>
+
+<p>The <code>IntervalIndex</code> allows some unique indexing and is also used as a
+return type for the categories in <a href="https://pandas.pydata.org/docs/reference/api/pandas.cut.html#pandas.cut" target="_blank" rel="noopener"><code>cut()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.qcut.html#pandas.qcut" target="_blank" rel="noopener"><code>qcut()</code></a>.</p>
+
+<h4>Indexing with an <code>IntervalIndex</code></h4>
+
+<p>An <code>IntervalIndex</code> can be used in <code>Series</code> and in <code>DataFrame</code> as the index.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(
+    {"A": [1, 2, 3, 4]}, index=pd.IntervalIndex.from_breaks([0, 1, 2, 3, 4])
+)</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>        A
+(0, 1]  1
+(1, 2]  2
+(2, 3]  3
+(3, 4]  4</code></pre>
+</div>
+
+<p>Label based indexing via <code>.loc</code> along the edges of an interval works as you would expect,
+selecting that particular interval.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc[2]</code></pre>
+<pre class="code-out"><code>A    2
+Name: (1, 2], dtype: int64</code></pre>
+<pre class="code-in"><code>df.loc[[2, 3]]</code></pre>
+<pre class="code-out"><code>        A
+(1, 2]  2
+(2, 3]  3</code></pre>
+</div>
+
+<p>If you select a label <em>contained</em> within an interval, this will also select the interval.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc[2.5]</code></pre>
+<pre class="code-out"><code>A    3
+Name: (2, 3], dtype: int64</code></pre>
+<pre class="code-in"><code>df.loc[[2.5, 3.5]]</code></pre>
+<pre class="code-out"><code>        A
+(2, 3]  3
+(3, 4]  4</code></pre>
+</div>
+
+<p>Selecting using an <code>Interval</code> will only return exact matches.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc[pd.Interval(1, 2)]</code></pre>
+<pre class="code-out"><code>A    2
+Name: (1, 2], dtype: int64</code></pre>
+</div>
+
+<p>Trying to select an <code>Interval</code> that is not exactly contained in the <code>IntervalIndex</code> will raise a <code>KeyError</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df.loc[pd.Interval(0.5, 2.5)]</code></pre>
+<pre class="code-out"><code>---------------------------------------------------------------------------
+KeyError                                  Traceback (most recent call last)
+Cell In[189], line 1
+----&gt; 1 df.loc[pd.Interval(0.5, 2.5)]
+
+File ~/work/pandas/pandas/pandas/core/indexing.py:1207, in _LocationIndexer.__getitem__(self, key)
+   1205 maybe_callable = com.apply_if_callable(key, self.obj)
+   1206 maybe_callable = self._raise_callable_usage(key, maybe_callable)
+-&gt; 1207 return self._getitem_axis(maybe_callable, axis=axis)
+
+File ~/work/pandas/pandas/pandas/core/indexing.py:1449, in _LocIndexer._getitem_axis(self, key, axis)
+   1447 # fall thru to straight lookup
+   1448 self._validate_key(key, axis)
+-&gt; 1449 return self._get_label(key, axis=axis)
+
+File ~/work/pandas/pandas/pandas/core/indexing.py:1399, in _LocIndexer._get_label(self, label, axis)
+   1397 def _get_label(self, label, axis: AxisInt):
+   1398     # GH#5567 this will fail if the label is not present in the axis.
+-&gt; 1399     return self.obj.xs(label, axis=axis)
+
+File ~/work/pandas/pandas/pandas/core/generic.py:4241, in NDFrame.xs(self, key, axis, level, drop_level)
+   4237                     new_index = index[loc : loc + 1]
+   4238                 else:
+   4239                     new_index = index[loc]
+   4240         else:
+-&gt; 4241             loc = index.get_loc(key)
+   4242
+   4243             if isinstance(loc, np.ndarray):
+   4244                 if loc.dtype == np.bool_:
+
+File ~/work/pandas/pandas/pandas/core/indexes/interval.py:814, in IntervalIndex.get_loc(self, key)
+    812 matches = mask.sum()
+    813 if matches == 0:
+--&gt; 814     raise KeyError(key)
+    815 if matches == 1:
+    816     return maybe_unbox_numpy_scalar(mask.argmax())
+
+KeyError: Interval(0.5, 2.5, closed='right')</code></pre>
+</div>
+
+<p>Selecting all <code>Intervals</code> that overlap a given <code>Interval</code> can be performed using the
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.IntervalIndex.overlaps.html#pandas.IntervalIndex.overlaps" target="_blank" rel="noopener"><code>overlaps()</code></a> method to create a boolean indexer.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>idxr = df.index.overlaps(pd.Interval(0.5, 2.5))</code></pre>
+<pre class="code-in"><code>idxr</code></pre>
+<pre class="code-out"><code>array([ True,  True,  True, False])</code></pre>
+<pre class="code-in"><code>df[idxr]</code></pre>
+<pre class="code-out"><code>        A
+(0, 1]  1
+(1, 2]  2
+(2, 3]  3</code></pre>
+</div>
+
+<h4>Binning data with <code>cut</code> and <code>qcut</code></h4>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.cut.html#pandas.cut" target="_blank" rel="noopener"><code>cut()</code></a> and <a href="https://pandas.pydata.org/docs/reference/api/pandas.qcut.html#pandas.qcut" target="_blank" rel="noopener"><code>qcut()</code></a> both return a <code>Categorical</code> object, and the bins they
+create are stored as an <code>IntervalIndex</code> in its <code>.categories</code> attribute.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>c = pd.cut(range(4), bins=2)</code></pre>
+<pre class="code-in"><code>c</code></pre>
+<pre class="code-out"><code>[(-0.003, 1.5], (-0.003, 1.5], (1.5, 3.0], (1.5, 3.0]]
+Categories (2, interval[float64, right]): [(-0.003, 1.5] &lt; (1.5, 3.0]]</code></pre>
+<pre class="code-in"><code>c.categories</code></pre>
+<pre class="code-out"><code>IntervalIndex([(-0.003, 1.5], (1.5, 3.0]], dtype='interval[float64, right]')</code></pre>
+</div>
+
+<p><a href="https://pandas.pydata.org/docs/reference/api/pandas.cut.html#pandas.cut" target="_blank" rel="noopener"><code>cut()</code></a> also accepts an <code>IntervalIndex</code> for its <code>bins</code> argument, which enables
+a useful pandas idiom. First, We call <a href="https://pandas.pydata.org/docs/reference/api/pandas.cut.html#pandas.cut" target="_blank" rel="noopener"><code>cut()</code></a> with some data and <code>bins</code> set to a
+fixed number, to generate the bins. Then, we pass the values of <code>.categories</code> as the
+<code>bins</code> argument in subsequent calls to <a href="https://pandas.pydata.org/docs/reference/api/pandas.cut.html#pandas.cut" target="_blank" rel="noopener"><code>cut()</code></a>, supplying new data which will be
+binned into the same bins.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.cut([0, 3, 5, 1], bins=c.categories)</code></pre>
+<pre class="code-out"><code>[(-0.003, 1.5], (1.5, 3.0], NaN, (-0.003, 1.5]]
+Categories (2, interval[float64, right]): [(-0.003, 1.5] &lt; (1.5, 3.0]]</code></pre>
+</div>
+
+<p>Any value which falls outside all bins will be assigned a <code>NaN</code> value.</p>
+
+<h4>Generating ranges of intervals</h4>
+
+<p>If we need intervals on a regular frequency, we can use the <a href="https://pandas.pydata.org/docs/reference/api/pandas.interval_range.html#pandas.interval_range" target="_blank" rel="noopener"><code>interval_range()</code></a> function
+to create an <code>IntervalIndex</code> using various combinations of <code>start</code>, <code>end</code>, and <code>periods</code>.
+The default frequency for <code>interval_range</code> is a 1 for numeric intervals, and calendar day for
+datetime-like intervals:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.interval_range(start=0, end=5)</code></pre>
+<pre class="code-out"><code>IntervalIndex([(0, 1], (1, 2], (2, 3], (3, 4], (4, 5]], dtype='interval[int64, right]')</code></pre>
+<pre class="code-in"><code>pd.interval_range(start=pd.Timestamp("2017-01-01"), periods=4)</code></pre>
+<pre class="code-out"><code>IntervalIndex([(2017-01-01 00:00:00, 2017-01-02 00:00:00],
+               (2017-01-02 00:00:00, 2017-01-03 00:00:00],
+               (2017-01-03 00:00:00, 2017-01-04 00:00:00],
+               (2017-01-04 00:00:00, 2017-01-05 00:00:00]],
+              dtype='interval[datetime64[us], right]')</code></pre>
+<pre class="code-in"><code>pd.interval_range(end=pd.Timedelta("3 days"), periods=3)</code></pre>
+<pre class="code-out"><code>IntervalIndex([(0 days 00:00:00, 1 days 00:00:00],
+               (1 days 00:00:00, 2 days 00:00:00],
+               (2 days 00:00:00, 3 days 00:00:00]],
+              dtype='interval[timedelta64[us], right]')</code></pre>
+</div>
+
+<p>The <code>freq</code> parameter can used to specify non-default frequencies, and can utilize a variety
+of <a href="#time-series-date-functionality">frequency aliases</a> with datetime-like intervals:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.interval_range(start=0, periods=5, freq=1.5)</code></pre>
+<pre class="code-out"><code>IntervalIndex([(0.0, 1.5], (1.5, 3.0], (3.0, 4.5], (4.5, 6.0], (6.0, 7.5]], dtype='interval[float64, right]')</code></pre>
+<pre class="code-in"><code>pd.interval_range(start=pd.Timestamp("2017-01-01"), periods=4, freq="W")</code></pre>
+<pre class="code-out"><code>IntervalIndex([(2017-01-01 00:00:00, 2017-01-08 00:00:00],
+               (2017-01-08 00:00:00, 2017-01-15 00:00:00],
+               (2017-01-15 00:00:00, 2017-01-22 00:00:00],
+               (2017-01-22 00:00:00, 2017-01-29 00:00:00]],
+              dtype='interval[datetime64[us], right]')</code></pre>
+<pre class="code-in"><code>pd.interval_range(start=pd.Timedelta("0 days"), periods=3, freq="9h")</code></pre>
+<pre class="code-out"><code>IntervalIndex([(0 days 00:00:00, 0 days 09:00:00],
+               (0 days 09:00:00, 0 days 18:00:00],
+               (0 days 18:00:00, 1 days 03:00:00]],
+              dtype='interval[timedelta64[us], right]')</code></pre>
+</div>
+
+<p>Additionally, the <code>closed</code> parameter can be used to specify which side(s) the intervals
+are closed on.  Intervals are closed on the right side by default.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.interval_range(start=0, end=4, closed="both")</code></pre>
+<pre class="code-out"><code>IntervalIndex([[0, 1], [1, 2], [2, 3], [3, 4]], dtype='interval[int64, both]')</code></pre>
+<pre class="code-in"><code>pd.interval_range(start=0, end=4, closed="neither")</code></pre>
+<pre class="code-out"><code>IntervalIndex([(0, 1), (1, 2), (2, 3), (3, 4)], dtype='interval[int64, neither]')</code></pre>
+</div>
+
+<p>Specifying <code>start</code>, <code>end</code>, and <code>periods</code> will generate a range of evenly spaced
+intervals from <code>start</code> to <code>end</code> inclusively, with <code>periods</code> number of elements
+in the resulting <code>IntervalIndex</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>pd.interval_range(start=0, end=6, periods=4)</code></pre>
+<pre class="code-out"><code>IntervalIndex([(0.0, 1.5], (1.5, 3.0], (3.0, 4.5], (4.5, 6.0]], dtype='interval[float64, right]')</code></pre>
+<pre class="code-in"><code>pd.interval_range(pd.Timestamp("2018-01-01"), pd.Timestamp("2018-02-28"), periods=3)</code></pre>
+<pre class="code-out"><code>IntervalIndex([(2018-01-01 00:00:00, 2018-01-20 08:00:00],
+               (2018-01-20 08:00:00, 2018-02-08 16:00:00],
+               (2018-02-08 16:00:00, 2018-02-28 00:00:00]],
+              dtype='interval[datetime64[us], right]')</code></pre>
+</div>
+
+<h2>Miscellaneous indexing FAQ</h2>
+
+<h3>Integer indexing</h3>
+
+<p>Label-based indexing with integer axis labels is a thorny topic. It has been
+discussed heavily on mailing lists and among various members of the scientific
+Python community. In pandas, our general viewpoint is that labels matter more
+than integer locations. Therefore, with an integer axis index <em>only</em>
+label-based indexing is possible with the standard tools like <code>.loc</code>. The
+following code will generate exceptions:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(range(5))</code></pre>
+<pre class="code-in"><code>s[-1]</code></pre>
+<pre class="code-out"><code>---------------------------------------------------------------------------
+ValueError                                Traceback (most recent call last)
+File ~/work/pandas/pandas/pandas/core/indexes/range.py:531, in RangeIndex.get_loc(self, key)
+    530 try:
+--&gt; 531     return self._range.index(new_key)
+    532 except ValueError as err:
+
+ValueError: -1 is not in range
+
+The above exception was the direct cause of the following exception:
+
+KeyError                                  Traceback (most recent call last)
+Cell In[208], line 1
+----&gt; 1 s[-1]
+
+File ~/work/pandas/pandas/pandas/core/series.py:959, in Series.__getitem__(self, key)
+    954     key = unpack_1tuple(key)
+    956 elif key_is_scalar:
+    957     # Note: GH#50617 in 3.0 we changed int key to always be treated as
+    958     #  a label, matching DataFrame behavior.
+--&gt; 959     return self._get_value(key)
+    961 # Convert generator to list before going through hashable part
+    962 # (We will iterate through the generator there to check for slices)
+    963 if is_iterator(key):
+
+File ~/work/pandas/pandas/pandas/core/series.py:1046, in Series._get_value(self, label, takeable)
+   1043     return self._values[label]
+   1045 # Similar to Index.get_value, but we do not fall back to positional
+-&gt; 1046 loc = self.index.get_loc(label)
+   1048 if is_integer(loc):
+   1049     return self._values[loc]
+
+File ~/work/pandas/pandas/pandas/core/indexes/range.py:533, in RangeIndex.get_loc(self, key)
+    531         return self._range.index(new_key)
+    532     except ValueError as err:
+--&gt; 533         raise KeyError(key) from err
+    534 if isinstance(key, Hashable):
+    535     raise KeyError(key)
+
+KeyError: -1</code></pre>
+<pre class="code-in"><code>df = pd.DataFrame(np.random.randn(5, 4))</code></pre>
+<pre class="code-in"><code>df</code></pre>
+<pre class="code-out"><code>          0         1         2         3
+0 -0.435772 -1.188928 -0.808286 -0.284634
+1 -1.815703  1.347213 -0.243487  0.514704
+2  1.162969 -0.287725 -0.179734  0.993962
+3 -0.212673  0.909872 -0.733333 -0.349893
+4  0.456434 -0.306735  0.553396  0.166221</code></pre>
+<pre class="code-in"><code>df.loc[-2:]</code></pre>
+<pre class="code-out"><code>          0         1         2         3
+0 -0.435772 -1.188928 -0.808286 -0.284634
+1 -1.815703  1.347213 -0.243487  0.514704
+2  1.162969 -0.287725 -0.179734  0.993962
+3 -0.212673  0.909872 -0.733333 -0.349893
+4  0.456434 -0.306735  0.553396  0.166221</code></pre>
+</div>
+
+<p>This deliberate decision was made to prevent ambiguities and subtle bugs (many
+users reported finding bugs when the API change was made to stop “falling back”
+on position-based indexing).</p>
+
+<h3>Non-monotonic indexes require exact matches</h3>
+
+<p>If the index of a <code>Series</code> or <code>DataFrame</code> is monotonically increasing or decreasing, then the bounds
+of a label-based slice can be outside the range of the index, much like slice indexing a
+normal Python <code>list</code>. Monotonicity of an index can be tested with the <a href="https://pandas.pydata.org/docs/reference/api/pandas.Index.is_monotonic_increasing.html#pandas.Index.is_monotonic_increasing" target="_blank" rel="noopener"><code>is_monotonic_increasing()</code></a> and
+<a href="https://pandas.pydata.org/docs/reference/api/pandas.Index.is_monotonic_decreasing.html#pandas.Index.is_monotonic_decreasing" target="_blank" rel="noopener"><code>is_monotonic_decreasing()</code></a> attributes.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(index=[2, 3, 3, 4, 5], columns=["data"], data=list(range(5)))</code></pre>
+<pre class="code-in"><code>df.index.is_monotonic_increasing</code></pre>
+<pre class="code-out"><code>True
+
+# no rows 0 or 1, but still returns rows 2, 3 (both of them), and 4:</code></pre>
+<pre class="code-in"><code>df.loc[0:4, :]</code></pre>
+<pre class="code-out"><code>   data
+2     0
+3     1
+3     2
+4     3
+
+# slice is are outside the index, so empty DataFrame is returned</code></pre>
+<pre class="code-in"><code>df.loc[13:15, :]</code></pre>
+<pre class="code-out"><code>Empty DataFrame
+Columns: [data]
+Index: []</code></pre>
+</div>
+
+<p>On the other hand, if the index is not monotonic, then both slice bounds must be
+<em>unique</em> members of the index.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame(index=[2, 3, 1, 4, 3, 5], columns=["data"], data=list(range(6)))</code></pre>
+<pre class="code-in"><code>df.index.is_monotonic_increasing</code></pre>
+<pre class="code-out"><code>False
+
+# OK because 2 and 4 are in the index</code></pre>
+<pre class="code-in"><code>df.loc[2:4, :]</code></pre>
+<pre class="code-out"><code>   data
+2     0
+3     1
+1     2
+4     3</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-out"><code> # 0 is not in the index</code></pre>
+<pre class="code-in"><code>df.loc[0:4, :]</code></pre>
+<pre class="code-out"><code>---------------------------------------------------------------------------
+KeyError                                  Traceback (most recent call last)
+Cell In[219], line 1
+----&gt; 1 df.loc[0:4, :]
+
+File ~/work/pandas/pandas/pandas/core/indexing.py:1200, in _LocationIndexer.__getitem__(self, key)
+   1198     if self._is_scalar_access(key):
+   1199         return self.obj._get_value(*key, takeable=self._takeable)
+-&gt; 1200     return self._getitem_tuple(key)
+   1201 else:
+   1202     # we by definition only have the 0th axis
+   1203     axis = self.axis or 0
+
+File ~/work/pandas/pandas/pandas/core/indexing.py:1395, in _LocIndexer._getitem_tuple(self, tup)
+   1392 if self._multi_take_opportunity(tup):
+   1393     return self._multi_take(tup)
+-&gt; 1395 return self._getitem_tuple_same_dim(tup)
+
+File ~/work/pandas/pandas/pandas/core/indexing.py:1046, in _LocationIndexer._getitem_tuple_same_dim(self, tup)
+   1043 if com.is_null_slice(key):
+   1044     continue
+-&gt; 1046 retval = getattr(retval, self.name)._getitem_axis(key, axis=i)
+   1047 # We should never have retval.ndim &lt; self.ndim, as that should
+   1048 #  be handled by the _getitem_lowerdim call above.
+   1049 assert retval.ndim == self.ndim
+
+File ~/work/pandas/pandas/pandas/core/indexing.py:1429, in _LocIndexer._getitem_axis(self, key, axis)
+   1427 if isinstance(key, slice):
+   1428     self._validate_key(key, axis)
+-&gt; 1429     return self._get_slice_axis(key, axis=axis)
+   1430 elif com.is_bool_indexer(key):
+   1431     return self._getbool_axis(key, axis=axis)
+
+File ~/work/pandas/pandas/pandas/core/indexing.py:1461, in _LocIndexer._get_slice_axis(self, slice_obj, axis)
+   1458     return obj.copy(deep=False)
+   1460 labels = obj._get_axis(axis)
+-&gt; 1461 indexer = labels.slice_indexer(slice_obj.start, slice_obj.stop, slice_obj.step)
+   1463 if isinstance(indexer, slice):
+   1464     return self.obj._slice(indexer, axis=axis)
+
+File ~/work/pandas/pandas/pandas/core/indexes/base.py:6804, in Index.slice_indexer(self, start, end, step)
+   6753 def slice_indexer(
+   6754     self,
+   6755     start: Hashable | None = None,
+   6756     end: Hashable | None = None,
+   6757     step: int | None = None,
+   6758 ) -&gt; slice:
+   6759     """
+   6760     Compute the slice indexer for input labels and step.
+   6761
+   (...)   6802     slice(1, 3, None)
+   6803     """
+-&gt; 6804     start_slice, end_slice = self.slice_locs(start, end, step=step)
+   6806     # return a slice
+   6807     if not is_scalar(start_slice):
+
+File ~/work/pandas/pandas/pandas/core/indexes/base.py:7062, in Index.slice_locs(self, start, end, step)
+   7060 start_slice = None
+   7061 if start is not None:
+-&gt; 7062     start_slice = self.get_slice_bound(start, "left")
+   7063 if start_slice is None:
+   7064     start_slice = 0
+
+File ~/work/pandas/pandas/pandas/core/indexes/base.py:6973, in Index.get_slice_bound(self, label, side)
+   6971         return self._searchsorted_monotonic(label, side)
+   6972     except ValueError:
+-&gt; 6973         raise KeyError(
+   6974             f"Cannot get {side} slice bound for non-monotonic index "
+   6975             f"with a missing label {original_label!r}. "
+   6976             "Either sort the index or specify an existing label."
+   6977         ) from None
+   6979 if isinstance(slc, np.ndarray):
+   6980     # get_loc may return a boolean array, which
+   6981     # is OK as long as they are representable by a slice.
+   6982     assert is_bool_dtype(slc.dtype)
+
+KeyError: 'Cannot get left slice bound for non-monotonic index with a missing label 0. Either sort the index or specify an existing label.'
+
+ # 3 is not a unique label</code></pre>
+<pre class="code-in"><code>df.loc[2:3, :]</code></pre>
+<pre class="code-out"><code>---------------------------------------------------------------------------
+KeyError                                  Traceback (most recent call last)
+Cell In[220], line 1
+----&gt; 1 df.loc[2:3, :]
+
+File ~/work/pandas/pandas/pandas/core/indexing.py:1200, in _LocationIndexer.__getitem__(self, key)
+   1198     if self._is_scalar_access(key):
+   1199         return self.obj._get_value(*key, takeable=self._takeable)
+-&gt; 1200     return self._getitem_tuple(key)
+   1201 else:
+   1202     # we by definition only have the 0th axis
+   1203     axis = self.axis or 0
+
+File ~/work/pandas/pandas/pandas/core/indexing.py:1395, in _LocIndexer._getitem_tuple(self, tup)
+   1392 if self._multi_take_opportunity(tup):
+   1393     return self._multi_take(tup)
+-&gt; 1395 return self._getitem_tuple_same_dim(tup)
+
+File ~/work/pandas/pandas/pandas/core/indexing.py:1046, in _LocationIndexer._getitem_tuple_same_dim(self, tup)
+   1043 if com.is_null_slice(key):
+   1044     continue
+-&gt; 1046 retval = getattr(retval, self.name)._getitem_axis(key, axis=i)
+   1047 # We should never have retval.ndim &lt; self.ndim, as that should
+   1048 #  be handled by the _getitem_lowerdim call above.
+   1049 assert retval.ndim == self.ndim
+
+File ~/work/pandas/pandas/pandas/core/indexing.py:1429, in _LocIndexer._getitem_axis(self, key, axis)
+   1427 if isinstance(key, slice):
+   1428     self._validate_key(key, axis)
+-&gt; 1429     return self._get_slice_axis(key, axis=axis)
+   1430 elif com.is_bool_indexer(key):
+   1431     return self._getbool_axis(key, axis=axis)
+
+File ~/work/pandas/pandas/pandas/core/indexing.py:1461, in _LocIndexer._get_slice_axis(self, slice_obj, axis)
+   1458     return obj.copy(deep=False)
+   1460 labels = obj._get_axis(axis)
+-&gt; 1461 indexer = labels.slice_indexer(slice_obj.start, slice_obj.stop, slice_obj.step)
+   1463 if isinstance(indexer, slice):
+   1464     return self.obj._slice(indexer, axis=axis)
+
+File ~/work/pandas/pandas/pandas/core/indexes/base.py:6804, in Index.slice_indexer(self, start, end, step)
+   6753 def slice_indexer(
+   6754     self,
+   6755     start: Hashable | None = None,
+   6756     end: Hashable | None = None,
+   6757     step: int | None = None,
+   6758 ) -&gt; slice:
+   6759     """
+   6760     Compute the slice indexer for input labels and step.
+   6761
+   (...)   6802     slice(1, 3, None)
+   6803     """
+-&gt; 6804     start_slice, end_slice = self.slice_locs(start, end, step=step)
+   6806     # return a slice
+   6807     if not is_scalar(start_slice):
+
+File ~/work/pandas/pandas/pandas/core/indexes/base.py:7068, in Index.slice_locs(self, start, end, step)
+   7066 end_slice = None
+   7067 if end is not None:
+-&gt; 7068     end_slice = self.get_slice_bound(end, "right")
+   7069 if end_slice is None:
+   7070     end_slice = len(self)
+
+File ~/work/pandas/pandas/pandas/core/indexes/base.py:6985, in Index.get_slice_bound(self, label, side)
+   6983     slc = lib.maybe_booleans_to_slice(slc.view("u1"))
+   6984     if isinstance(slc, np.ndarray):
+-&gt; 6985         raise KeyError(
+   6986             f"Cannot get {side} slice bound for non-unique "
+   6987             f"label: {original_label!r}"
+   6988         )
+   6990 if isinstance(slc, slice):
+   6991     if side == "left":
+
+KeyError: 'Cannot get right slice bound for non-unique label: 3'</code></pre>
+</div>
+
+<p><code>Index.is_monotonic_increasing</code> and <code>Index.is_monotonic_decreasing</code> only check that
+an index is weakly monotonic. To check for strict monotonicity, you can combine one of those with
+the <a href="https://pandas.pydata.org/docs/reference/api/pandas.Index.is_unique.html#pandas.Index.is_unique" target="_blank" rel="noopener"><code>is_unique()</code></a> attribute.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>weakly_monotonic = pd.Index(["a", "b", "c", "c"])</code></pre>
+<pre class="code-in"><code>weakly_monotonic</code></pre>
+<pre class="code-out"><code>Index(['a', 'b', 'c', 'c'], dtype='str')</code></pre>
+<pre class="code-in"><code>weakly_monotonic.is_monotonic_increasing</code></pre>
+<pre class="code-out"><code>True</code></pre>
+<pre class="code-in"><code>weakly_monotonic.is_monotonic_increasing &amp; weakly_monotonic.is_unique</code></pre>
+<pre class="code-out"><code>False</code></pre>
+</div>
+
+<h3>Endpoints are inclusive</h3>
+
+<p>Compared with standard Python sequence slicing in which the slice endpoint is
+not inclusive, label-based slicing in pandas <strong>is inclusive</strong>. The primary
+reason for this is that it is often not possible to easily determine the
+“successor” or next element after a particular label in an index. For example,
+consider the following <code>Series</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series(np.random.randn(6), index=list("abcdef"))</code></pre>
+<pre class="code-in"><code>s</code></pre>
+<pre class="code-out"><code>a   -0.101684
+b   -0.734907
+c   -0.130121
+d   -0.476046
+e    0.759104
+f    0.213379
+dtype: float64</code></pre>
+</div>
+
+<p>Suppose we wished to slice from <code>c</code> to <code>e</code>, using integers this would be
+accomplished as such:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s[2:5]</code></pre>
+<pre class="code-out"><code>c   -0.130121
+d   -0.476046
+e    0.759104
+dtype: float64</code></pre>
+</div>
+
+<p>However, if you only had <code>c</code> and <code>e</code>, determining the next element in the
+index can be somewhat complicated. For example, the following does not work:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.loc['c':'e' + 1]</code></pre>
+<pre class="code-out"><code>---------------------------------------------------------------------------
+TypeError                                 Traceback (most recent call last)
+Cell In[228], line 1
+----&gt; 1 s.loc['c':'e' + 1]
+
+TypeError: can only concatenate str (not "int") to str</code></pre>
+</div>
+
+<p>A very common use case is to limit a time series to start and end at two
+specific dates. To enable this, we made the design choice to make label-based
+slicing include both endpoints:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s.loc["c":"e"]</code></pre>
+<pre class="code-out"><code>c   -0.130121
+d   -0.476046
+e    0.759104
+dtype: float64</code></pre>
+</div>
+
+<p>This is most definitely a “practicality beats purity” sort of thing, but it is
+something to watch out for if you expect label-based slicing to behave exactly
+in the way that standard Python integer slicing works.</p>
+
+<h3>Indexing potentially changes underlying Series dtype</h3>
+
+<p>The different indexing operation can potentially change the dtype of a <code>Series</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>series1 = pd.Series([1, 2, 3])</code></pre>
+<pre class="code-in"><code>series1.dtype</code></pre>
+<pre class="code-out"><code>dtype('int64')</code></pre>
+<pre class="code-in"><code>res = series1.reindex([0, 4])</code></pre>
+<pre class="code-in"><code>res.dtype</code></pre>
+<pre class="code-out"><code>dtype('float64')</code></pre>
+<pre class="code-in"><code>res</code></pre>
+<pre class="code-out"><code>0    1.0
+4    NaN
+dtype: float64</code></pre>
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>series2 = pd.Series([True])</code></pre>
+<pre class="code-in"><code>series2.dtype</code></pre>
+<pre class="code-out"><code>dtype('bool')</code></pre>
+<pre class="code-in"><code>res = series2.reindex_like(series1)</code></pre>
+<pre class="code-in"><code>res.dtype</code></pre>
+<pre class="code-out"><code>dtype('O')</code></pre>
+<pre class="code-in"><code>res</code></pre>
+<pre class="code-out"><code>0    True
+1     NaN
+2     NaN
+dtype: object</code></pre>
+</div>
+
+<p>This is because the (re)indexing operations above silently inserts <code>NaNs</code> and the <code>dtype</code>
+changes accordingly.  This can cause some issues when using <code>numpy</code> <code>ufuncs</code>
+such as <code>numpy.logical_and</code>.</p>
+
+<p>See the <a href="https://github.com/pandas-dev/pandas/issues/2388" target="_blank" rel="noopener">GH 2388</a> for a more
+detailed discussion.</p>
+
+</section>
