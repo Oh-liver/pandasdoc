@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pandas Dokumentácia - Klon</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=2">
+</head>
+<body>
+
+    <!-- HLAVIČKA -->
+    <header class="header">
+
+        <!-- ĽAVÁ ČASŤ: Logo a Navigácia -->
+        <div class="header-left">
+            <a href="#" class="logo">
+                <img src="pandas_white.svg" alt="pandas">
+            </a>
+
+            <nav class="header-nav">
+                <a href="#">Getting started</a>
+                <a href="#" class="active">User Guide</a>
+                <a href="#">API reference</a>
+                <a href="#">Development</a>
+                <a href="#">Release notes</a>
+            </nav>
+        </div>
+
+        <!-- PRAVÁ ČASŤ: Hľadanie, Verzia a Ikony -->
+        <div class="header-right">
+
+            <!-- Vyhľadávanie -->
+            <div class="search-container">
+                <svg viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"></path></svg>
+                <span class="search-text">Search</span>
+                <span class="search-shortcut">
+                    <kbd>⌘</kbd> + <kbd>K</kbd>
+                </span>
+            </div>
+
+            <!-- Výber verzie -->
+            <div class="version-dropdown">
+                3.0 (stable)
+                <svg width="12" height="12" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z" fill="currentColor"/></svg>
+            </div>
+
+            <!-- Ikony -->
+            <div class="icon-group">
+                <!-- Tmavý režim (Mesiac) -->
+                <button title="Toggle Theme">
+                    <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                </button>
+                <!-- GitHub -->
+                <a href="#" title="GitHub">
+                    <svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg>
+                </a>
+                <!-- X (Twitter) -->
+                <a href="#" title="X (Twitter)">
+                    <svg viewBox="0 0 1200 1227"><path d="M714.163 519.284L1160.89 0H1055.03L667.137 450.887L357.328 0H0L468.492 681.821L0 1226.37H105.866L515.491 750.218L842.672 1226.37H1200L714.137 519.284H714.163ZM569.165 687.828L521.697 619.934L144.011 79.6944H306.615L611.412 515.685L658.88 583.579L1055.08 1150.3H892.476L569.165 687.854V687.828Z"></path></svg>
+                </a>
+                <!-- Mastodon -->
+                <a href="#" title="Mastodon">
+                    <svg viewBox="0 0 24 24"><path d="M23.268 5.313c-.35-2.583-2.617-3.91-5.188-4.5-1.44-.33-3.238-.45-5.625-.45h-1.22c-2.387 0-4.185.12-5.625.45-2.571.59-4.838 1.917-5.188 4.5-.472 3.493-.314 7.625-.314 7.625 0 2.256.326 4.773 1.83 6.786 2.378 3.167 6.47 3.328 9.3 2.923 2.45-.35 4.312-1.346 4.312-1.346l-.16-2.502s-1.897.64-4.148.74c-2.48.11-5.068-.39-5.418-2.69h12.59c.75 0 1.96-.2 3.1-.7 1.54-.66 2.55-2.09 2.55-5.04 0-1.86-.16-4.22-.68-5.83M18.84 12.39h-2.18V8.62c0-1.35-.55-2.03-1.64-2.03-1.24 0-1.86.76-1.86 2.28v2.79h-2.32V8.87c0-1.52-.62-2.28-1.86-2.28-1.09 0-1.64.68-1.64 2.03v3.77H5.16V8.14c0-1.59.45-2.83 1.34-3.72.9-.89 2.06-1.33 3.47-1.33 1.63 0 2.87.64 3.52 1.92h.09c.65-1.28 1.89-1.92 3.52-1.92 1.41 0 2.57.44 3.47 1.33.9.89 1.34 2.13 1.34 3.72v4.25z"></path></svg>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- ROZLOŽENIE: SIDEBAR + OBSAH -->
+    <div class="layout">
+        <aside class="sidebar">
+            <nav>
+                <ul class="sidebar-nav" id="sidebar-nav">
+                    <!-- Položky sa vygenerujú cez script.js -->
+                </ul>
+            </nav>
+        </aside>
+
+        <main class="content">
+            <!-- Drobčeková navigácia: Domov > User Guide > aktuálna sekcia -->
+            <ol class="breadcrumbs">
+                <li>
+                    <a href="#" title="Domov">
+                        <svg viewBox="0 0 16 16"><path d="M8.36 1.37a.5.5 0 0 0-.72 0l-6.5 6.5a.5.5 0 0 0 .36.85H3v5.78c0 .28.22.5.5.5h3.25V11h2.5v4h3.25a.5.5 0 0 0 .5-.5V8.72h1.5a.5.5 0 0 0 .36-.85Z"/></svg>
+                    </a>
+                </li>
+                <li><a href="#">User Guide</a></li>
+                <li class="current" id="breadcrumb-current"></li>
+            </ol>
+
+            <h1 id="content-title"></h1>
+            <!-- Obsah sa načíta zo súboru sekcie/<nazov-sekcie>.html -->
+            <div id="content-body"></div>
+        </main>
+
+        <!-- PRAVÝ PANEL: nadpisy aktuálnej sekcie (vygeneruje script.js) -->
+        <aside class="toc" id="toc" hidden>
+            <p class="toc-title">
+                <svg viewBox="0 0 16 16"><path d="M2 3.25a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm2-.75h12V4H4Zm-2 5.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm2-.75h12v1.5H4ZM2 12.75a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm2-.75h12v1.5H4Z"/></svg>
+                On this page
+            </p>
+            <ul class="toc-nav" id="toc-nav"></ul>
+        </aside>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
