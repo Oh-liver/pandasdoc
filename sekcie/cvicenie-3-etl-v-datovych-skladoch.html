@@ -70,86 +70,121 @@
 </blockquote>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code>import zipfile
-import pandas as pd
+<pre class="code-in"><code>import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
 
-# Extract: všetky CSV súbory načítame priamo zo ZIP archívu do slovníka {mesto: DataFrame}
-pobocky = {}
-with zipfile.ZipFile(&quot;pobocky.zip&quot;) as z:
-    for nazov in z.namelist():
-        with z.open(nazov) as f:
-            # prvý (nepomenovaný) stĺpec je len poradové číslo riadku -&gt; použijeme ho ako index
-            pobocky[nazov.replace(&quot;.csv&quot;, &quot;&quot;)] = pd.read_csv(f, index_col=0)
+# Načítanie dát (súbory si najprv rozbaľ z pobocky.zip do priečinka s notebookom)
+bratf = pd.read_csv(&quot;bratislava.csv&quot;)
+brnof = pd.read_csv(&quot;brno.csv&quot;)
+kosif = pd.read_csv(&quot;kosice.csv&quot;)
+nitrf = pd.read_csv(&quot;nitra.csv&quot;)
+ostrf = pd.read_csv(&quot;ostrava.csv&quot;)
 
-for mesto, df in pobocky.items():
-    print(f&quot;===== {mesto}: {df.shape[0]} riadkov, {df.shape[1]} stĺpce&quot;)
-    print(&quot;typy:&quot;, dict(df.dtypes.astype(str)))
-    print(&quot;chýbajúce hodnoty:&quot;, df.isna().sum().sum())
-    print(&quot;obdobie:&quot;, df[&quot;cas_nakupu&quot;].min(), &quot;až&quot;, df[&quot;cas_nakupu&quot;].max())
-    print(&quot;cena podľa produktu:&quot;, df.groupby(&quot;produkt&quot;)[&quot;cena&quot;].unique().apply(list).to_dict())
-    print()</code></pre>
-<pre class="code-out stream"><code>===== bratislava: 18000 riadkov, 3 stĺpce
-typy: {&#x27;cas_nakupu&#x27;: &#x27;object&#x27;, &#x27;produkt&#x27;: &#x27;object&#x27;, &#x27;cena&#x27;: &#x27;int64&#x27;}
-chýbajúce hodnoty: 0
-obdobie: 2015-01-01 až 2016-01-01
-cena podľa produktu: {&#x27;Chlieb&#x27;: [2], &#x27;Laptop&#x27;: [540], &#x27;Mlieko&#x27;: [3], &#x27;Mobil&#x27;: [230], &#x27;Sveter&#x27;: [25], &#x27;Tablet&#x27;: [350], &#x27;Tricko&#x27;: [10]}
+# 1. Počet riadkov a stĺpcov (rozmery tabuliek)
+print(&quot;Bratislava:&quot;, bratf.shape)
+print(&quot;Košice:&quot;, kosif.shape)
+print(&quot;Nitra:&quot;, nitrf.shape)
+print(&quot;Brno:&quot;, brnof.shape)
+print(&quot;Ostrava:&quot;, ostrf.shape)
 
-===== brno: 17000 riadkov, 3 stĺpce
-typy: {&#x27;cas_nakupu&#x27;: &#x27;object&#x27;, &#x27;produkt&#x27;: &#x27;object&#x27;, &#x27;cena&#x27;: &#x27;int64&#x27;}
-chýbajúce hodnoty: 0
-obdobie: 2015-01-01 až 2016-01-01
-cena podľa produktu: {&#x27;Chleb&#x27;: [40], &#x27;Laptop&#x27;: [14500], &#x27;Mleko&#x27;: [55], &#x27;Mobil&#x27;: [6300], &#x27;Svetr&#x27;: [620], &#x27;Tablet&#x27;: [9200], &#x27;Triko&#x27;: [250]}
+# 2. Stĺpce a dátové typy (info) – stačí jedna tabuľka, ostatné majú rovnaké stĺpce
+print(&quot;\n--- BRATISLAVA ---&quot;)
+bratf.info()
 
-===== kosice: 15000 riadkov, 3 stĺpce
-typy: {&#x27;cas_nakupu&#x27;: &#x27;object&#x27;, &#x27;produkt&#x27;: &#x27;object&#x27;, &#x27;cena&#x27;: &#x27;int64&#x27;}
-chýbajúce hodnoty: 0
-obdobie: 2015-01-01 až 2016-01-01
-cena podľa produktu: {&#x27;Chlieb&#x27;: [2], &#x27;Laptop&#x27;: [540], &#x27;Mlieko&#x27;: [3], &#x27;Mobil&#x27;: [230], &#x27;Sveter&#x27;: [25], &#x27;Tablet&#x27;: [350], &#x27;Tricko&#x27;: [10]}
+# 3. Prvé riadky (kontrola formátu dátumu, mien, textov)
+print(&quot;\n--- PRVÉ RIADKY ---&quot;)
+print(&quot;Bratislava:\n&quot;, bratf.head())
+print(&quot;\nBrno:\n&quot;, brnof.head())
 
-===== nitra: 10000 riadkov, 3 stĺpce
-typy: {&#x27;cas_nakupu&#x27;: &#x27;object&#x27;, &#x27;produkt&#x27;: &#x27;object&#x27;, &#x27;cena&#x27;: &#x27;int64&#x27;}
-chýbajúce hodnoty: 0
-obdobie: 2015-01-01 až 2016-01-01
-cena podľa produktu: {&#x27;Chlieb&#x27;: [2], &#x27;Laptop&#x27;: [540], &#x27;Mlieko&#x27;: [3], &#x27;Mobil&#x27;: [230], &#x27;Sveter&#x27;: [25], &#x27;Tablet&#x27;: [350], &#x27;Tricko&#x27;: [10]}
+# 4. Chýbajúce hodnoty (NaN)
+print(&quot;\n--- CHÝBAJÚCE HODNOTY ---&quot;)
+print(&quot;Bratislava:&quot;, bratf.isna().sum().sum())
+print(&quot;Košice:&quot;, kosif.isna().sum().sum())
+print(&quot;Nitra:&quot;, nitrf.isna().sum().sum())
+print(&quot;Brno:&quot;, brnof.isna().sum().sum())
+print(&quot;Ostrava:&quot;, ostrf.isna().sum().sum())
 
-===== ostrava: 15000 riadkov, 3 stĺpce
-typy: {&#x27;cas_nakupu&#x27;: &#x27;object&#x27;, &#x27;produkt&#x27;: &#x27;object&#x27;, &#x27;cena&#x27;: &#x27;int64&#x27;}
-chýbajúce hodnoty: 0
-obdobie: 2015-01-01 až 2016-01-01
-cena podľa produktu: {&#x27;Chleb&#x27;: [40], &#x27;Laptop&#x27;: [14500], &#x27;Mleko&#x27;: [55], &#x27;Mobil&#x27;: [6300], &#x27;Svetr&#x27;: [620], &#x27;Tablet&#x27;: [9200], &#x27;Triko&#x27;: [250]}</code></pre>
-</div>
+# 5. Produkty a ich ceny v SR a v ČR
+print(&quot;\n--- PRODUKTY ---&quot;)
+print(&quot;Bratislava:\n&quot;, bratf.groupby(&quot;produkt&quot;)[&quot;cena&quot;].mean())
+print(&quot;\nBrno:\n&quot;, brnof.groupby(&quot;produkt&quot;)[&quot;cena&quot;].mean())</code></pre>
+<pre class="code-out stream"><code>Bratislava: (18000, 4)
+Košice: (15000, 4)
+Nitra: (10000, 4)
+Brno: (17000, 4)
+Ostrava: (15000, 4)
 
-<div class="code-block riesenie">
-<pre class="code-in"><code>pobocky[&quot;bratislava&quot;].info()
-pobocky[&quot;bratislava&quot;].head()</code></pre>
-<pre class="code-out stream"><code>&lt;class &#x27;pandas.core.frame.DataFrame&#x27;&gt;
-Index: 18000 entries, 1 to 18000
-Data columns (total 3 columns):
+--- BRATISLAVA ---
+&lt;class &#x27;pandas.core.frame.DataFrame&#x27;&gt;
+RangeIndex: 18000 entries, 0 to 17999
+Data columns (total 4 columns):
  #   Column      Non-Null Count  Dtype 
 ---  ------      --------------  ----- 
- 0   cas_nakupu  18000 non-null  object
- 1   produkt     18000 non-null  object
- 2   cena        18000 non-null  int64 
-dtypes: int64(1), object(2)
-memory usage: 562.5+ KB</code></pre>
-<pre class="code-out"><code>   cas_nakupu produkt  cena
-1  2015-01-01  Mlieko     3
-2  2015-01-01  Tricko    10
-3  2015-01-01  Sveter    25
-4  2015-01-01  Chlieb     2
-5  2015-01-01  Mlieko     3</code></pre>
+ 0   Unnamed: 0  18000 non-null  int64 
+ 1   cas_nakupu  18000 non-null  object
+ 2   produkt     18000 non-null  object
+ 3   cena        18000 non-null  int64 
+dtypes: int64(2), object(2)
+memory usage: 562.6+ KB
+
+--- PRVÉ RIADKY ---
+Bratislava:
+    Unnamed: 0  cas_nakupu produkt  cena
+0           1  2015-01-01  Mlieko     3
+1           2  2015-01-01  Tricko    10
+2           3  2015-01-01  Sveter    25
+3           4  2015-01-01  Chlieb     2
+4           5  2015-01-01  Mlieko     3
+
+Brno:
+    Unnamed: 0  cas_nakupu produkt  cena
+0           1  2015-01-01   Mleko    55
+1           2  2015-01-01   Mleko    55
+2           3  2015-01-01   Chleb    40
+3           4  2015-01-01   Triko   250
+4           5  2015-01-01   Mleko    55
+
+--- CHÝBAJÚCE HODNOTY ---
+Bratislava: 0
+Košice: 0
+Nitra: 0
+Brno: 0
+Ostrava: 0
+
+--- PRODUKTY ---
+Bratislava:
+ produkt
+Chlieb      2.0
+Laptop    540.0
+Mlieko      3.0
+Mobil     230.0
+Sveter     25.0
+Tablet    350.0
+Tricko     10.0
+Name: cena, dtype: float64
+
+Brno:
+ produkt
+Chleb        40.0
+Laptop    14500.0
+Mleko        55.0
+Mobil      6300.0
+Svetr       620.0
+Tablet     9200.0
+Triko       250.0
+Name: cena, dtype: float64</code></pre>
 </div>
 
 <div class="riesenie-text">
-<p><strong>Zistené problémy:</strong></p>
-<ul>
-<li>Všetky tabuľky majú rovnaké stĺpce (<code>cas_nakupu</code>, <code>produkt</code>, <code>cena</code>), chýba však informácia o <strong>meste a krajine</strong> – tá je len v názve súboru.</li>
-<li><strong>Názvy produktov</strong> sú v ČR po česky: <code>Mleko</code>, <code>Chleb</code>, <code>Triko</code>, <code>Svetr</code> vs. <code>Mlieko</code>, <code>Chlieb</code>, <code>Tricko</code>, <code>Sveter</code> v SR.</li>
-<li><strong>Meny</strong> – ceny v Brne a Ostrave sú v <strong>CZK</strong> (napr. Laptop 14 500), v SR v <strong>EUR</strong> (Laptop 540).</li>
-<li><code>cas_nakupu</code> je načítaný ako text (<code>object</code>) – treba ho previesť na dátum.</li>
-<li>Chýbajúce hodnoty sa v dátach nenachádzajú.</li>
-<li>Každý produkt má v rámci krajiny jednu pevnú cenu, jeden riadok = jeden predaný kus.</li>
-</ul>
+<p><strong>Zistené problémy:</strong>
+- Všetky tabuľky majú rovnaké stĺpce (<code>Unnamed: 0</code>, <code>cas_nakupu</code>, <code>produkt</code>, <code>cena</code>). <code>Unnamed: 0</code> je len poradové číslo riadku.
+- Chýba informácia o <strong>meste a krajine</strong> – je len v názve súboru.
+- <strong>Názvy produktov</strong> sú v ČR po česky: <code>Mleko</code>, <code>Chleb</code>, <code>Triko</code>, <code>Svetr</code> (v SR <code>Mlieko</code>, <code>Chlieb</code>, <code>Tricko</code>, <code>Sveter</code>).
+- <strong>Meny</strong> – ceny v ČR sú v <strong>CZK</strong> (Laptop 14 500), v SR v <strong>EUR</strong> (Laptop 540).
+- <code>cas_nakupu</code> je text (<code>object</code>) – treba ho previesť na dátum.
+- Chýbajúce hodnoty v dátach nie sú.</p>
 </div>
 
 <h3>1️⃣ Geografická dimenzia</h3>
@@ -170,23 +205,39 @@ memory usage: 562.5+ KB</code></pre>
 </blockquote>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># Geografická dimenzia – mesto a krajinu prezradí názov súboru
-mesta = {&quot;bratislava&quot;: &quot;Bratislava&quot;, &quot;kosice&quot;: &quot;Košice&quot;, &quot;nitra&quot;: &quot;Nitra&quot;,
-         &quot;brno&quot;: &quot;Brno&quot;, &quot;ostrava&quot;: &quot;Ostrava&quot;}
-krajiny = {&quot;bratislava&quot;: &quot;SR&quot;, &quot;kosice&quot;: &quot;SR&quot;, &quot;nitra&quot;: &quot;SR&quot;,
-           &quot;brno&quot;: &quot;ČR&quot;, &quot;ostrava&quot;: &quot;ČR&quot;}
+<pre class="code-in"><code>bratf[&quot;krajina&quot;] = &quot;SR&quot;
+kosif[&quot;krajina&quot;] = &quot;SR&quot;
+nitrf[&quot;krajina&quot;] = &quot;SR&quot;
 
-for subor, df in pobocky.items():
-    df[&quot;Krajina&quot;] = krajiny[subor]
-    df[&quot;Mesto&quot;] = mesta[subor]
+brnof[&quot;krajina&quot;] = &quot;ČR&quot;
+ostrf[&quot;krajina&quot;] = &quot;ČR&quot;
 
-pobocky[&quot;brno&quot;].head()</code></pre>
-<pre class="code-out"><code>   cas_nakupu produkt  cena Krajina Mesto
-1  2015-01-01   Mleko    55      ČR  Brno
-2  2015-01-01   Mleko    55      ČR  Brno
-3  2015-01-01   Chleb    40      ČR  Brno
-4  2015-01-01   Triko   250      ČR  Brno
-5  2015-01-01   Mleko    55      ČR  Brno</code></pre>
+bratf[&quot;mesto&quot;] = &quot;Bratislava&quot;
+brnof[&quot;mesto&quot;] = &quot;Brno&quot;
+kosif[&quot;mesto&quot;] = &quot;Kosice&quot;
+nitrf[&quot;mesto&quot;] = &quot;Nitra&quot;
+ostrf[&quot;mesto&quot;] = &quot;Ostrava&quot;
+
+# spojenie všetkých tabuliek do jednej
+vsetko = pd.concat([bratf, brnof, kosif, nitrf, ostrf], ignore_index=True)
+
+# formát dátumu – text &quot;2015-01-01&quot; na dátum
+vsetko[&quot;cas_nakupu&quot;] = pd.to_datetime(vsetko[&quot;cas_nakupu&quot;])
+
+print(vsetko.head())
+vsetko.tail()</code></pre>
+<pre class="code-out stream"><code>   Unnamed: 0 cas_nakupu produkt  cena krajina       mesto
+0           1 2015-01-01  Mlieko     3      SR  Bratislava
+1           2 2015-01-01  Tricko    10      SR  Bratislava
+2           3 2015-01-01  Sveter    25      SR  Bratislava
+3           4 2015-01-01  Chlieb     2      SR  Bratislava
+4           5 2015-01-01  Mlieko     3      SR  Bratislava</code></pre>
+<pre class="code-out"><code>       Unnamed: 0 cas_nakupu produkt  cena krajina    mesto
+74995       14996 2016-01-01   Chleb    40      ČR  Ostrava
+74996       14997 2016-01-01   Mleko    55      ČR  Ostrava
+74997       14998 2016-01-01   Chleb    40      ČR  Ostrava
+74998       14999 2016-01-01   Chleb    40      ČR  Ostrava
+74999       15000 2016-01-01   Chleb    40      ČR  Ostrava</code></pre>
 </div>
 
 <h2>Úloha 2: Transformácia dát (Transform)</h2>
@@ -204,56 +255,45 @@ V tomto kroku už môžeš jednotlivé súbory údajov kľudne spojiť do jedné
 </blockquote>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># Spojenie všetkých pobočiek do jednej tabuľky
-predaje = pd.concat(pobocky.values(), ignore_index=True)
+<pre class="code-in"><code># 1. zjednotenie názvov produktov (české -&gt; slovenské)
+vsetko[&quot;produkt&quot;] = vsetko[&quot;produkt&quot;].replace(&quot;Mleko&quot;, &quot;Mlieko&quot;)
+vsetko[&quot;produkt&quot;] = vsetko[&quot;produkt&quot;].replace(&quot;Chleb&quot;, &quot;Chlieb&quot;)
+vsetko[&quot;produkt&quot;] = vsetko[&quot;produkt&quot;].replace(&quot;Triko&quot;, &quot;Tricko&quot;)
+vsetko[&quot;produkt&quot;] = vsetko[&quot;produkt&quot;].replace(&quot;Svetr&quot;, &quot;Sveter&quot;)
 
-# 1. Zjednotenie názvov produktov (CZ -&gt; SK)
-predaje[&quot;produkt&quot;] = predaje[&quot;produkt&quot;].replace(
-    {&quot;Mleko&quot;: &quot;Mlieko&quot;, &quot;Chleb&quot;: &quot;Chlieb&quot;, &quot;Triko&quot;: &quot;Tricko&quot;, &quot;Svetr&quot;: &quot;Sveter&quot;})
+# 2. meny – ceny v ČR sú v korunách, prepočítame ich na eurá
+#    (priemerný kurz za rok 2015: 1 EUR = 27,28 CZK)
+vsetko[&quot;cena_eur&quot;] = np.where(vsetko[&quot;krajina&quot;] == &quot;ČR&quot;, vsetko[&quot;cena&quot;] / 27.28, vsetko[&quot;cena&quot;])
+vsetko[&quot;cena_eur&quot;] = vsetko[&quot;cena_eur&quot;].round(2)
 
-# 2. Meny – ceny z ČR prepočítame z CZK na EUR
-#    (priemerný kurz ECB za rok 2015: 1 EUR = 27,28 CZK)
-KURZ_EUR_CZK = 27.28
-v_cr = predaje[&quot;Krajina&quot;] == &quot;ČR&quot;
-predaje[&quot;Cena (EUR)&quot;] = predaje[&quot;cena&quot;].where(~v_cr, predaje[&quot;cena&quot;] / KURZ_EUR_CZK).round(2)
-predaje = predaje.drop(columns=&quot;cena&quot;)
+# 3. zmazanie nepotrebných stĺpcov (poradové číslo a pôvodná cena)
+vsetko = vsetko.drop(columns=[&quot;Unnamed: 0&quot;, &quot;cena&quot;])
 
-# 3. Chýbajúce hodnoty – kontrola (riadky bez produktu alebo ceny by sme odstránili)
-print(&quot;Chýbajúce hodnoty:\n&quot;, predaje.isna().sum(), sep=&quot;&quot;)
-predaje = predaje.dropna(subset=[&quot;produkt&quot;, &quot;Cena (EUR)&quot;])
+# 4. chýbajúce hodnoty – ak by nejaké boli, riadky by sme zmazali
+print(vsetko.isna().sum())
+vsetko = vsetko.dropna()
 
-# 4. Formát dátumu – text YYYY-MM-DD -&gt; datetime
-predaje[&quot;cas_nakupu&quot;] = pd.to_datetime(predaje[&quot;cas_nakupu&quot;], format=&quot;%Y-%m-%d&quot;)
-
-print(&quot;\nProdukty po zjednotení:&quot;, sorted(predaje[&quot;produkt&quot;].unique()))
-predaje.info()</code></pre>
-<pre class="code-out stream"><code>Chýbajúce hodnoty:
-cas_nakupu    0
+print(vsetko[&quot;produkt&quot;].unique())
+vsetko.head()</code></pre>
+<pre class="code-out stream"><code>cas_nakupu    0
 produkt       0
-Krajina       0
-Mesto         0
-Cena (EUR)    0
+krajina       0
+mesto         0
+cena_eur      0
 dtype: int64
-
-Produkty po zjednotení: [&#x27;Chlieb&#x27;, &#x27;Laptop&#x27;, &#x27;Mlieko&#x27;, &#x27;Mobil&#x27;, &#x27;Sveter&#x27;, &#x27;Tablet&#x27;, &#x27;Tricko&#x27;]
-&lt;class &#x27;pandas.core.frame.DataFrame&#x27;&gt;
-RangeIndex: 75000 entries, 0 to 74999
-Data columns (total 5 columns):
- #   Column      Non-Null Count  Dtype         
----  ------      --------------  -----         
- 0   cas_nakupu  75000 non-null  datetime64[ns]
- 1   produkt     75000 non-null  object        
- 2   Krajina     75000 non-null  object        
- 3   Mesto       75000 non-null  object        
- 4   Cena (EUR)  75000 non-null  float64       
-dtypes: datetime64[ns](1), float64(1), object(3)
-memory usage: 2.9+ MB</code></pre>
+[&#x27;Mlieko&#x27; &#x27;Tricko&#x27; &#x27;Sveter&#x27; &#x27;Chlieb&#x27; &#x27;Mobil&#x27; &#x27;Tablet&#x27; &#x27;Laptop&#x27;]</code></pre>
+<pre class="code-out"><code>  cas_nakupu produkt krajina       mesto  cena_eur
+0 2015-01-01  Mlieko      SR  Bratislava       3.0
+1 2015-01-01  Tricko      SR  Bratislava      10.0
+2 2015-01-01  Sveter      SR  Bratislava      25.0
+3 2015-01-01  Chlieb      SR  Bratislava       2.0
+4 2015-01-01  Mlieko      SR  Bratislava       3.0</code></pre>
 </div>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># Kontrola – priemerná cena produktu v krajinách po prepočte na EUR
-predaje.pivot_table(index=&quot;produkt&quot;, columns=&quot;Krajina&quot;, values=&quot;Cena (EUR)&quot;, aggfunc=&quot;mean&quot;).round(2)</code></pre>
-<pre class="code-out"><code>Krajina     SR      ČR
+<pre class="code-in"><code># kontrola – priemerná cena produktu v SR a ČR po prepočte na eurá
+pd.pivot_table(vsetko, index=&quot;produkt&quot;, columns=&quot;krajina&quot;, values=&quot;cena_eur&quot;, aggfunc=&quot;mean&quot;).round(2)</code></pre>
+<pre class="code-out"><code>krajina     SR      ČR
 produkt               
 Chlieb     2.0    1.47
 Laptop   540.0  531.52
@@ -303,30 +343,21 @@ Tricko    10.0    9.16</code></pre>
 </blockquote>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># Časová dimenzia
-predaje[&quot;Kvartál&quot;] = predaje[&quot;cas_nakupu&quot;].dt.quarter
-predaje[&quot;Mesiac&quot;] = predaje[&quot;cas_nakupu&quot;].dt.month
-# vlastný doplnok: dáta obsahujú aj 1. 1. 2016, preto si ponecháme aj rok,
-# aby sa január 2016 nezlúčil s januárom 2015
-predaje[&quot;Rok&quot;] = predaje[&quot;cas_nakupu&quot;].dt.year
+<pre class="code-in"><code>vsetko[&quot;kvartal&quot;] = vsetko[&quot;cas_nakupu&quot;].dt.quarter
+vsetko[&quot;mesiac&quot;] = vsetko[&quot;cas_nakupu&quot;].dt.month
+# v dátach je aj 1. 1. 2016, preto si necháme aj rok
+vsetko[&quot;rok&quot;] = vsetko[&quot;cas_nakupu&quot;].dt.year
 
-predaje = predaje.drop(columns=&quot;cas_nakupu&quot;)
+# pôvodný stĺpec s dátumom už nepotrebujeme
+vsetko = vsetko.drop(columns=[&quot;cas_nakupu&quot;])
 
-print(predaje.groupby([&quot;Rok&quot;, &quot;Kvartál&quot;])[&quot;Cena (EUR)&quot;].sum().round(0))
-predaje.head()</code></pre>
-<pre class="code-out stream"><code>Rok   Kvartál
-2015  1          458702.0
-      2          447772.0
-      3          481501.0
-      4          457779.0
-2016  1            7025.0
-Name: Cena (EUR), dtype: float64</code></pre>
-<pre class="code-out"><code>  produkt Krajina       Mesto  Cena (EUR)  Kvartál  Mesiac   Rok
-0  Mlieko      SR  Bratislava         3.0        1       1  2015
-1  Tricko      SR  Bratislava        10.0        1       1  2015
-2  Sveter      SR  Bratislava        25.0        1       1  2015
-3  Chlieb      SR  Bratislava         2.0        1       1  2015
-4  Mlieko      SR  Bratislava         3.0        1       1  2015</code></pre>
+vsetko.head()</code></pre>
+<pre class="code-out"><code>  produkt krajina       mesto  cena_eur  kvartal  mesiac   rok
+0  Mlieko      SR  Bratislava       3.0        1       1  2015
+1  Tricko      SR  Bratislava      10.0        1       1  2015
+2  Sveter      SR  Bratislava      25.0        1       1  2015
+3  Chlieb      SR  Bratislava       2.0        1       1  2015
+4  Mlieko      SR  Bratislava       3.0        1       1  2015</code></pre>
 </div>
 
 <h3>3️⃣ Produktová dimenzia</h3>
@@ -346,47 +377,46 @@ Name: Cena (EUR), dtype: float64</code></pre>
 </blockquote>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># Produktová dimenzia
-print(&quot;Unikátne produkty:&quot;, predaje[&quot;produkt&quot;].unique())
+<pre class="code-in"><code>print(vsetko[&quot;produkt&quot;].unique())
 
 kategorie = {
-    &quot;Mlieko&quot;: &quot;Potraviny&quot;, &quot;Chlieb&quot;: &quot;Potraviny&quot;,
-    &quot;Tricko&quot;: &quot;Oblečenie&quot;, &quot;Sveter&quot;: &quot;Oblečenie&quot;,
-    &quot;Mobil&quot;: &quot;Elektronika&quot;, &quot;Tablet&quot;: &quot;Elektronika&quot;, &quot;Laptop&quot;: &quot;Elektronika&quot;,
+    &quot;Mlieko&quot;: &quot;Potraviny&quot;,
+    &quot;Chlieb&quot;: &quot;Potraviny&quot;,
+    &quot;Tricko&quot;: &quot;Oblečenie&quot;,
+    &quot;Sveter&quot;: &quot;Oblečenie&quot;,
+    &quot;Mobil&quot;: &quot;Elektronika&quot;,
+    &quot;Tablet&quot;: &quot;Elektronika&quot;,
+    &quot;Laptop&quot;: &quot;Elektronika&quot;,
 }
-predaje[&quot;Kategória produktu&quot;] = predaje[&quot;produkt&quot;].map(kategorie)
-predaje = predaje.rename(columns={&quot;produkt&quot;: &quot;Produkt&quot;})
+vsetko[&quot;kategoria&quot;] = vsetko[&quot;produkt&quot;].map(kategorie)
 
-# finálne poradie stĺpcov integrovanej tabuľky
-predaje = predaje[[&quot;Krajina&quot;, &quot;Mesto&quot;, &quot;Rok&quot;, &quot;Kvartál&quot;, &quot;Mesiac&quot;,
-                   &quot;Kategória produktu&quot;, &quot;Produkt&quot;, &quot;Cena (EUR)&quot;]]
+# výsledná integrovaná tabuľka
+predaje = vsetko
 predaje.head()</code></pre>
-<pre class="code-out stream"><code>Unikátne produkty: [&#x27;Mlieko&#x27; &#x27;Tricko&#x27; &#x27;Sveter&#x27; &#x27;Chlieb&#x27; &#x27;Mobil&#x27; &#x27;Tablet&#x27; &#x27;Laptop&#x27;]</code></pre>
-<pre class="code-out"><code>  Krajina       Mesto   Rok  Kvartál  Mesiac Kategória produktu Produkt  Cena (EUR)
-0      SR  Bratislava  2015        1       1          Potraviny  Mlieko         3.0
-1      SR  Bratislava  2015        1       1          Oblečenie  Tricko        10.0
-2      SR  Bratislava  2015        1       1          Oblečenie  Sveter        25.0
-3      SR  Bratislava  2015        1       1          Potraviny  Chlieb         2.0
-4      SR  Bratislava  2015        1       1          Potraviny  Mlieko         3.0</code></pre>
+<pre class="code-out stream"><code>[&#x27;Mlieko&#x27; &#x27;Tricko&#x27; &#x27;Sveter&#x27; &#x27;Chlieb&#x27; &#x27;Mobil&#x27; &#x27;Tablet&#x27; &#x27;Laptop&#x27;]</code></pre>
+<pre class="code-out"><code>  produkt krajina       mesto  cena_eur  kvartal  mesiac   rok  kategoria
+0  Mlieko      SR  Bratislava       3.0        1       1  2015  Potraviny
+1  Tricko      SR  Bratislava      10.0        1       1  2015  Oblečenie
+2  Sveter      SR  Bratislava      25.0        1       1  2015  Oblečenie
+3  Chlieb      SR  Bratislava       2.0        1       1  2015  Potraviny
+4  Mlieko      SR  Bratislava       3.0        1       1  2015  Potraviny</code></pre>
 </div>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># Ukážka využitia dimenzií – tržby (EUR) podľa mesta a kategórie produktu
-predaje.pivot_table(index=[&quot;Krajina&quot;, &quot;Mesto&quot;], columns=&quot;Kategória produktu&quot;,
-                    values=&quot;Cena (EUR)&quot;, aggfunc=&quot;sum&quot;, margins=True, margins_name=&quot;Spolu&quot;).round(0)</code></pre>
-<pre class="code-out"><code>Kategória produktu  Elektronika  Oblečenie  Potraviny      Spolu
-Krajina Mesto                                                   
-SR      Bratislava     376510.0    44235.0    35946.0   456691.0
-        Košice         589150.0    35275.0    24954.0   649379.0
-        Nitra          103360.0    18890.0    20833.0   143083.0
-ČR      Brno           160340.0    28712.0    24952.0   214003.0
-        Ostrava        335317.0    33494.0    20812.0   389623.0
-Spolu                 1564677.0   160606.0   127497.0  1852780.0</code></pre>
+<pre class="code-in"><code># ukážka využitia dimenzií – tržby (EUR) podľa mesta a kategórie
+pd.pivot_table(predaje, index=&quot;mesto&quot;, columns=&quot;kategoria&quot;, values=&quot;cena_eur&quot;, aggfunc=&quot;sum&quot;).round(0)</code></pre>
+<pre class="code-out"><code>kategoria   Elektronika  Oblečenie  Potraviny
+mesto                                        
+Bratislava     376510.0    44235.0    35946.0
+Brno           160340.0    28712.0    24952.0
+Kosice         589150.0    35275.0    24954.0
+Nitra          103360.0    18890.0    20833.0
+Ostrava        335317.0    33494.0    20812.0</code></pre>
 </div>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># Load: integrovanú tabuľku by sme uložili do dátového skladu, napr. ako CSV:
-# predaje.to_csv(&quot;predaje.csv&quot;, index=False)
+<pre class="code-in"><code># Load – uloženie výslednej tabuľky (napr. pre dátový sklad)
+predaje.to_csv(&quot;predaje.csv&quot;, index=False)
 predaje.shape</code></pre>
 <pre class="code-out"><code>(75000, 8)</code></pre>
 </div>

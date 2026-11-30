@@ -34,7 +34,7 @@ const sekcie = [
     "Cvičenie 6: Pochopenie a príprava dát",
     "Cvičenie 7: Prediktívne metódy DM",
     "Cvičenie 8: Deskriptívne metódy DM",
-    "Súhrnný príklad: Analýza tučniakov"
+    "Prehľad: základné funkcie pandas"
 ];
 
 // "IO tools (text, CSV, HDF5, …)" -> "io-tools-text-csv-hdf5"

@@ -32,7 +32,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-# ZIP obsahuje jediný súbor elnino.csv – pandas ho vie načítať priamo
+# v ZIP-e je jediný súbor elnino.csv – pandas ho načíta priamo zo zipu
 elnino = pd.read_csv(&quot;elnino.zip&quot;)
 elnino.head()</code></pre>
 <pre class="code-out"><code>   Observation   Year   Month   Day    Date   Latitude   Longitude  Zonal Winds  Meridional Winds  Humidity  Air Temp  \
@@ -47,7 +47,7 @@ elnino.head()</code></pre>
 1             25.97  
 2             25.28  
 3             24.31  
-4             23.19</code></pre>
+4             23.19  </code></pre>
 </div>
 
 <hr />
@@ -67,17 +67,17 @@ elnino.head()</code></pre>
 </blockquote>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># Názvy stĺpcov – odstránenie medzery na začiatku
-print(&quot;Pôvodné názvy:&quot;, list(elnino.columns))
+<pre class="code-in"><code># názvy stĺpcov majú na začiatku medzeru -&gt; odstránime ju
 elnino.columns = elnino.columns.str.strip()
-print(&quot;Nové názvy:  &quot;, list(elnino.columns))
+print(elnino.columns)
 
-# isna() nič nenájde, chýbajúce hodnoty sú v dátach zapísané ako &quot;.&quot;
-print(&quot;\nPočet bodiek v stĺpcoch:\n&quot;, (elnino == &quot;.&quot;).sum(), sep=&quot;&quot;)</code></pre>
-<pre class="code-out stream"><code>Pôvodné názvy: [&#x27;Observation&#x27;, &#x27; Year&#x27;, &#x27; Month&#x27;, &#x27; Day&#x27;, &#x27; Date&#x27;, &#x27; Latitude&#x27;, &#x27; Longitude&#x27;, &#x27; Zonal Winds&#x27;, &#x27; Meridional Winds&#x27;, &#x27; Humidity&#x27;, &#x27; Air Temp&#x27;, &#x27; Sea Surface Temp&#x27;]
-Nové názvy:   [&#x27;Observation&#x27;, &#x27;Year&#x27;, &#x27;Month&#x27;, &#x27;Day&#x27;, &#x27;Date&#x27;, &#x27;Latitude&#x27;, &#x27;Longitude&#x27;, &#x27;Zonal Winds&#x27;, &#x27;Meridional Winds&#x27;, &#x27;Humidity&#x27;, &#x27;Air Temp&#x27;, &#x27;Sea Surface Temp&#x27;]
-
-Počet bodiek v stĺpcoch:
+# isna() ukáže samé nuly, chýbajúce hodnoty sú totiž zapísané ako &quot;.&quot;
+print(elnino.isna().sum().sum())
+print((elnino == &quot;.&quot;).sum())</code></pre>
+<pre class="code-out stream"><code>Index([&#x27;Observation&#x27;, &#x27;Year&#x27;, &#x27;Month&#x27;, &#x27;Day&#x27;, &#x27;Date&#x27;, &#x27;Latitude&#x27;, &#x27;Longitude&#x27;, &#x27;Zonal Winds&#x27;, &#x27;Meridional Winds&#x27;,
+       &#x27;Humidity&#x27;, &#x27;Air Temp&#x27;, &#x27;Sea Surface Temp&#x27;],
+      dtype=&#x27;object&#x27;)
+0
 Observation             0
 Year                    0
 Month                   0
@@ -94,17 +94,21 @@ dtype: int64</code></pre>
 </div>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># Nahradenie &quot;.&quot; za skutočné chýbajúce hodnoty a úprava dátových typov
+<pre class="code-in"><code># &quot;.&quot; nahradíme skutočnými chýbajúcimi hodnotami
 elnino = elnino.replace(&quot;.&quot;, np.nan)
 
-ciselne = [&quot;Zonal Winds&quot;, &quot;Meridional Winds&quot;, &quot;Humidity&quot;, &quot;Air Temp&quot;, &quot;Sea Surface Temp&quot;]
-elnino[ciselne] = elnino[ciselne].astype(float)
+# číselné stĺpce prevedieme z textu na čísla
+elnino[&quot;Zonal Winds&quot;] = elnino[&quot;Zonal Winds&quot;].astype(float)
+elnino[&quot;Meridional Winds&quot;] = elnino[&quot;Meridional Winds&quot;].astype(float)
+elnino[&quot;Humidity&quot;] = elnino[&quot;Humidity&quot;].astype(float)
+elnino[&quot;Air Temp&quot;] = elnino[&quot;Air Temp&quot;].astype(float)
+elnino[&quot;Sea Surface Temp&quot;] = elnino[&quot;Sea Surface Temp&quot;].astype(float)
 
-# Date je vo formáte RRMMDD (napr. 800307 = 7. 3. 1980)
+# dátum je v tvare RRMMDD (napr. 800307 = 7. 3. 1980)
 elnino[&quot;Date&quot;] = pd.to_datetime(elnino[&quot;Date&quot;].astype(str), format=&quot;%y%m%d&quot;)
 
 elnino.info()
-print(&quot;\nReálny počet chýbajúcich hodnôt:\n&quot;, elnino.isna().sum(), sep=&quot;&quot;)</code></pre>
+elnino.isna().sum()</code></pre>
 <pre class="code-out stream"><code>&lt;class &#x27;pandas.core.frame.DataFrame&#x27;&gt;
 RangeIndex: 178080 entries, 0 to 178079
 Data columns (total 12 columns):
@@ -123,10 +127,8 @@ Data columns (total 12 columns):
  10  Air Temp          159843 non-null  float64       
  11  Sea Surface Temp  161073 non-null  float64       
 dtypes: datetime64[ns](1), float64(7), int64(4)
-memory usage: 16.3 MB
-
-Reálny počet chýbajúcich hodnôt:
-Observation             0
+memory usage: 16.3 MB</code></pre>
+<pre class="code-out"><code>Observation             0
 Year                    0
 Month                   0
 Day                     0
@@ -160,14 +162,13 @@ dtype: int64</code></pre>
 </blockquote>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code>pocetnost = elnino[&quot;Month&quot;].value_counts().sort_index()
-print(pocetnost)
+<pre class="code-in"><code>pocty = elnino[&quot;Month&quot;].value_counts().sort_index()
+print(pocty)
 
-pocetnost.plot(kind=&quot;bar&quot;, color=&quot;steelblue&quot;, figsize=(8, 4))
+pocty.plot(kind=&quot;bar&quot;)
 plt.title(&quot;Počet záznamov podľa mesiaca&quot;)
 plt.xlabel(&quot;Month&quot;)
 plt.ylabel(&quot;Počet záznamov&quot;)
-plt.xticks(rotation=0)
 plt.show()</code></pre>
 <pre class="code-out stream"><code>Month
 1     15169
@@ -183,7 +184,7 @@ plt.show()</code></pre>
 11    14660
 12    15439
 Name: count, dtype: int64</code></pre>
-<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-1.png" alt="graf 1">
+<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-riesenie-1.png" alt="graf 1">
 </div>
 
 <h3>Boxplot</h3>
@@ -208,29 +209,17 @@ Name: count, dtype: int64</code></pre>
 </blockquote>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code>air = elnino[&quot;Air Temp&quot;].dropna()
-
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 5))
-ax1.boxplot(air, showfliers=False)
-ax1.set_title(&quot;Air Temp – bez odľahlých hodnôt&quot;)
-ax2.boxplot(air, showfliers=True)
-ax2.set_title(&quot;Air Temp – s odľahlými hodnotami&quot;)
-for ax in (ax1, ax2):
-    ax.set_ylabel(&quot;°C&quot;)
-    ax.set_xticks([])
+<pre class="code-in"><code># bez odľahlých hodnôt
+plt.boxplot(elnino[&quot;Air Temp&quot;].dropna(), showfliers=False)
+plt.title(&quot;Air Temp – bez odľahlých hodnôt&quot;)
 plt.show()
 
-print(air.describe())</code></pre>
-<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-2.png" alt="graf 2">
-<pre class="code-out stream"><code>count    159843.000000
-mean         26.887567
-std           1.816429
-min          17.050000
-25%          26.060000
-50%          27.340000
-75%          28.180000
-max          31.660000
-Name: Air Temp, dtype: float64</code></pre>
+# s odľahlými hodnotami
+plt.boxplot(elnino[&quot;Air Temp&quot;].dropna())
+plt.title(&quot;Air Temp – s odľahlými hodnotami&quot;)
+plt.show()</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-riesenie-2.png" alt="graf 2">
+<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-riesenie-3.png" alt="graf 3">
 </div>
 
 <h3>Histogram</h3>
@@ -254,13 +243,12 @@ Name: Air Temp, dtype: float64</code></pre>
 </blockquote>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code>plt.figure(figsize=(8, 4))
-plt.hist(elnino[&quot;Sea Surface Temp&quot;].dropna(), bins=30, color=&quot;teal&quot;, edgecolor=&quot;white&quot;)
+<pre class="code-in"><code>plt.hist(elnino[&quot;Sea Surface Temp&quot;].dropna(), bins=30)
 plt.title(&quot;Rozdelenie hodnôt Sea Surface Temp&quot;)
 plt.xlabel(&quot;°C&quot;)
 plt.ylabel(&quot;Počet záznamov&quot;)
 plt.show()</code></pre>
-<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-3.png" alt="graf 3">
+<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-riesenie-4.png" alt="graf 4">
 </div>
 
 <hr />
@@ -295,14 +283,15 @@ plt.show()</code></pre>
 <pre class="code-in"><code>elnino_2 = elnino.copy()
 
 # vetry -&gt; priemer
-for stlpec in [&quot;Zonal Winds&quot;, &quot;Meridional Winds&quot;]:
-    elnino_2[stlpec] = elnino_2[stlpec].fillna(elnino_2[stlpec].mean())
+elnino_2[&quot;Zonal Winds&quot;] = elnino_2[&quot;Zonal Winds&quot;].fillna(elnino_2[&quot;Zonal Winds&quot;].mean())
+elnino_2[&quot;Meridional Winds&quot;] = elnino_2[&quot;Meridional Winds&quot;].fillna(elnino_2[&quot;Meridional Winds&quot;].mean())
 
 # vlhkosť a teplota vzduchu -&gt; medián
-for stlpec in [&quot;Humidity&quot;, &quot;Air Temp&quot;]:
-    elnino_2[stlpec] = elnino_2[stlpec].fillna(elnino_2[stlpec].median())
+elnino_2[&quot;Humidity&quot;] = elnino_2[&quot;Humidity&quot;].fillna(elnino_2[&quot;Humidity&quot;].median())
+elnino_2[&quot;Air Temp&quot;] = elnino_2[&quot;Air Temp&quot;].fillna(elnino_2[&quot;Air Temp&quot;].median())
 
-elnino_2 = elnino_2.drop(columns=&quot;Sea Surface Temp&quot;)
+# zmazanie stĺpca Sea Surface Temp
+elnino_2 = elnino_2.drop(columns=[&quot;Sea Surface Temp&quot;])
 
 elnino_2.info()</code></pre>
 <pre class="code-out stream"><code>&lt;class &#x27;pandas.core.frame.DataFrame&#x27;&gt;
@@ -346,14 +335,13 @@ memory usage: 14.9 MB</code></pre>
 
 <div class="code-block riesenie">
 <pre class="code-in"><code>elnino_1 = elnino.dropna().copy()
-print(f&quot;elnino: {len(elnino)} riadkov, elnino_1: {len(elnino_1)} riadkov&quot;)
+print(&quot;elnino:&quot;, elnino.shape, &quot; elnino_1:&quot;, elnino_1.shape)
 
 vybrane = [&quot;Zonal Winds&quot;, &quot;Meridional Winds&quot;, &quot;Sea Surface Temp&quot;, &quot;Air Temp&quot;]
-pd.plotting.scatter_matrix(elnino_1[vybrane], figsize=(10, 10), alpha=0.2, s=2, diagonal=&quot;hist&quot;)
-plt.suptitle(&quot;Scatterplot matrix – elnino_1&quot;)
+pd.plotting.scatter_matrix(elnino_1[vybrane], figsize=(10, 10), s=2, alpha=0.2)
 plt.show()</code></pre>
-<pre class="code-out stream"><code>elnino: 178080 riadkov, elnino_1: 93935 riadkov</code></pre>
-<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-4.png" alt="graf 4">
+<pre class="code-out stream"><code>elnino: (178080, 12)  elnino_1: (93935, 12)</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-riesenie-5.png" alt="graf 5">
 </div>
 
 <hr />
@@ -377,10 +365,10 @@ plt.show()</code></pre>
 </blockquote>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># numerické atribúty s meranými hodnotami (bez identifikátorov a dátumových zložiek)
-numericke = [&quot;Latitude&quot;, &quot;Longitude&quot;, &quot;Zonal Winds&quot;, &quot;Meridional Winds&quot;,
-             &quot;Humidity&quot;, &quot;Air Temp&quot;, &quot;Sea Surface Temp&quot;]
-korelacie = elnino_1[numericke].corr()
+<pre class="code-in"><code># len stĺpce s nameranými hodnotami (bez Observation, Year, Month, Day)
+stlpce = [&quot;Latitude&quot;, &quot;Longitude&quot;, &quot;Zonal Winds&quot;, &quot;Meridional Winds&quot;,
+          &quot;Humidity&quot;, &quot;Air Temp&quot;, &quot;Sea Surface Temp&quot;]
+korelacie = elnino_1[stlpce].corr()
 korelacie.round(2)</code></pre>
 <pre class="code-out"><code>                  Latitude  Longitude  Zonal Winds  Meridional Winds  Humidity  Air Temp  Sea Surface Temp
 Latitude              1.00       0.10         0.12             -0.09      0.16      0.08              0.13
@@ -393,11 +381,10 @@ Sea Surface Temp      0.13       0.30         0.38             -0.28     -0.32  
 </div>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code>plt.figure(figsize=(8, 6))
-sns.heatmap(korelacie, annot=True, fmt=&quot;.2f&quot;, cmap=&quot;coolwarm&quot;, vmin=-1, vmax=1, square=True)
+<pre class="code-in"><code>sns.heatmap(korelacie, annot=True, fmt=&quot;.2f&quot;, cmap=&quot;coolwarm&quot;, vmin=-1, vmax=1)
 plt.title(&quot;Korelogram – elnino_1&quot;)
 plt.show()</code></pre>
-<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-5.png" alt="graf 5">
+<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-riesenie-6.png" alt="graf 6">
 </div>
 
 <hr />
@@ -440,26 +427,20 @@ plt.show()</code></pre>
 </ul>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># podľa popisu datasetu: Zonal Winds (west &lt; 0, east &gt; 0), Meridional Winds (south &lt; 0, north &gt; 0)
-# nulová hodnota = bezvetrie v danom smere -&gt; chýbajúca hodnota
-def smer(hodnota, zaporna, kladna):
-    if hodnota &lt; 0:
-        return zaporna
-    if hodnota &gt; 0:
-        return kladna
-    return np.nan
+<pre class="code-in"><code># záporná hodnota -&gt; West / South, inak East / North
+elnino_1[&quot;zon_winds_1&quot;] = np.where(elnino_1[&quot;Zonal Winds&quot;] &lt; 0, &quot;West&quot;, &quot;East&quot;)
+elnino_1[&quot;mer_winds_1&quot;] = np.where(elnino_1[&quot;Meridional Winds&quot;] &lt; 0, &quot;South&quot;, &quot;North&quot;)
 
-elnino_1[&quot;zon_winds_1&quot;] = elnino_1[&quot;Zonal Winds&quot;].apply(smer, args=(&quot;West&quot;, &quot;East&quot;)).astype(&quot;category&quot;)
-elnino_1[&quot;mer_winds_1&quot;] = elnino_1[&quot;Meridional Winds&quot;].apply(smer, args=(&quot;South&quot;, &quot;North&quot;)).astype(&quot;category&quot;)
+# dátový typ category
+elnino_1[&quot;zon_winds_1&quot;] = elnino_1[&quot;zon_winds_1&quot;].astype(&quot;category&quot;)
+elnino_1[&quot;mer_winds_1&quot;] = elnino_1[&quot;mer_winds_1&quot;].astype(&quot;category&quot;)
 
-# presunutie nových stĺpcov pred pôvodné
-stlpce = [c for c in elnino_1.columns if c not in (&quot;zon_winds_1&quot;, &quot;mer_winds_1&quot;)]
-stlpce.insert(stlpce.index(&quot;Zonal Winds&quot;), &quot;zon_winds_1&quot;)
-stlpce.insert(stlpce.index(&quot;Meridional Winds&quot;), &quot;mer_winds_1&quot;)
-elnino_1 = elnino_1[stlpce]
+# nové stĺpce presunieme pred pôvodné – stačí vypísať stĺpce v novom poradí
+elnino_1 = elnino_1[[&quot;Observation&quot;, &quot;Year&quot;, &quot;Month&quot;, &quot;Day&quot;, &quot;Date&quot;, &quot;Latitude&quot;, &quot;Longitude&quot;,
+                     &quot;zon_winds_1&quot;, &quot;Zonal Winds&quot;, &quot;mer_winds_1&quot;, &quot;Meridional Winds&quot;,
+                     &quot;Humidity&quot;, &quot;Air Temp&quot;, &quot;Sea Surface Temp&quot;]]
 
-elnino_1.info()
-print(elnino_1[&quot;zon_winds_1&quot;].value_counts(), elnino_1[&quot;mer_winds_1&quot;].value_counts(), sep=&quot;\n\n&quot;)</code></pre>
+elnino_1.info()</code></pre>
 <pre class="code-out stream"><code>&lt;class &#x27;pandas.core.frame.DataFrame&#x27;&gt;
 Index: 93935 entries, 4059 to 178078
 Data columns (total 14 columns):
@@ -472,24 +453,15 @@ Data columns (total 14 columns):
  4   Date              93935 non-null  datetime64[ns]
  5   Latitude          93935 non-null  float64       
  6   Longitude         93935 non-null  float64       
- 7   zon_winds_1       93565 non-null  category      
+ 7   zon_winds_1       93935 non-null  category      
  8   Zonal Winds       93935 non-null  float64       
- 9   mer_winds_1       92879 non-null  category      
+ 9   mer_winds_1       93935 non-null  category      
  10  Meridional Winds  93935 non-null  float64       
  11  Humidity          93935 non-null  float64       
  12  Air Temp          93935 non-null  float64       
  13  Sea Surface Temp  93935 non-null  float64       
 dtypes: category(2), datetime64[ns](1), float64(7), int64(4)
-memory usage: 9.5 MB
-zon_winds_1
-West    78171
-East    15394
-Name: count, dtype: int64
-
-mer_winds_1
-South    47312
-North    45567
-Name: count, dtype: int64</code></pre>
+memory usage: 9.5 MB</code></pre>
 </div>
 
 <hr />
@@ -541,19 +513,22 @@ Name: count, dtype: int64</code></pre>
 <div class="code-block riesenie">
 <pre class="code-in"><code>from sklearn.preprocessing import scale, minmax_scale
 
+# štandardizácia (priemer 0, smerodajná odchýlka 1)
 elnino_1[&quot;humidity_std&quot;] = scale(elnino_1[&quot;Humidity&quot;])
+
+# min-max normalizácia na rozsah &lt;-1, 1&gt;
 elnino_1[&quot;air_temp_minmax&quot;] = minmax_scale(elnino_1[&quot;Air Temp&quot;], feature_range=(-1, 1))
 
-elnino_1[[&quot;Humidity&quot;, &quot;humidity_std&quot;, &quot;Air Temp&quot;, &quot;air_temp_minmax&quot;]].describe().round(3)</code></pre>
-<pre class="code-out"><code>        Humidity  humidity_std   Air Temp  air_temp_minmax
-count  93935.000     93935.000  93935.000        93935.000
-mean      81.326         0.000     27.062            0.366
-std        5.275         1.000      1.674            0.240
-min       52.100        -5.540     17.540           -1.000
-25%       77.700        -0.687     26.350            0.264
-50%       81.300        -0.005     27.460            0.423
-75%       84.800         0.659     28.210            0.531
-max       99.900         3.521     31.480            1.000</code></pre>
+elnino_1[[&quot;Humidity&quot;, &quot;humidity_std&quot;, &quot;Air Temp&quot;, &quot;air_temp_minmax&quot;]].describe().round(2)</code></pre>
+<pre class="code-out"><code>       Humidity  humidity_std  Air Temp  air_temp_minmax
+count  93935.00      93935.00  93935.00         93935.00
+mean      81.33         -0.00     27.06             0.37
+std        5.28          1.00      1.67             0.24
+min       52.10         -5.54     17.54            -1.00
+25%       77.70         -0.69     26.35             0.26
+50%       81.30         -0.00     27.46             0.42
+75%       84.80          0.66     28.21             0.53
+max       99.90          3.52     31.48             1.00</code></pre>
 </div>
 
 <hr />
@@ -564,16 +539,11 @@ max       99.900         3.521     31.480            1.000</code></pre>
 </ul>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># s_s_temp = atribút Sea Surface Temp
-s_s_temp = elnino_1[&quot;Sea Surface Temp&quot;]
-
-# ekvidištančná diskretizácia – 4 intervaly rovnakej šírky
-elnino_1[&quot;s_s_temp_1&quot;], hranice = pd.cut(s_s_temp, bins=4, retbins=True)
-
-print(&quot;Hranice intervalov:&quot;, hranice.round(3))
-print(elnino_1[&quot;s_s_temp_1&quot;].value_counts().sort_index())</code></pre>
-<pre class="code-out stream"><code>Hranice intervalov: [18.177 21.402 24.615 27.828 31.04 ]
-s_s_temp_1
+<pre class="code-in"><code># s_s_temp = stĺpec Sea Surface Temp
+# 4 rovnako široké intervaly – hranice vidno priamo v názvoch intervalov
+elnino_1[&quot;s_s_temp_1&quot;] = pd.cut(elnino_1[&quot;Sea Surface Temp&quot;], bins=4)
+elnino_1[&quot;s_s_temp_1&quot;].value_counts().sort_index()</code></pre>
+<pre class="code-out"><code>s_s_temp_1
 (18.177, 21.402]      860
 (21.402, 24.615]     5619
 (24.615, 27.828]    28582
@@ -589,18 +559,14 @@ Name: count, dtype: int64</code></pre>
 </ul>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># pevné hranice 18, 24, 28, 32 -&gt; triedy 1, 2, 3
-elnino_1[&quot;s_s_temp_2&quot;] = pd.cut(s_s_temp, bins=[18, 24, 28, 32], labels=[1, 2, 3])
-
-print(elnino_1[&quot;s_s_temp_2&quot;].value_counts().sort_index())
-print(&quot;Mimo intervalov (18, 32&gt;:&quot;, elnino_1[&quot;s_s_temp_2&quot;].isna().sum(),
-      f&quot;(min = {s_s_temp.min()}, max = {s_s_temp.max()})&quot;)</code></pre>
-<pre class="code-out stream"><code>s_s_temp_2
+<pre class="code-in"><code># hranice 18, 24, 28, 32 -&gt; triedy 1, 2, 3
+elnino_1[&quot;s_s_temp_2&quot;] = pd.cut(elnino_1[&quot;Sea Surface Temp&quot;], bins=[18, 24, 28, 32], labels=[1, 2, 3])
+elnino_1[&quot;s_s_temp_2&quot;].value_counts().sort_index()</code></pre>
+<pre class="code-out"><code>s_s_temp_2
 1     4565
 2    34150
 3    55220
-Name: count, dtype: int64
-Mimo intervalov (18, 32&gt;: 0 (min = 18.19, max = 31.04)</code></pre>
+Name: count, dtype: int64</code></pre>
 </div>
 
 <hr />
@@ -611,11 +577,10 @@ Mimo intervalov (18, 32&gt;: 0 (min = 18.19, max = 31.04)</code></pre>
 </ul>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># ekvifrekvenčná diskretizácia – 5 intervalov s rovnakou početnosťou
-elnino_1[&quot;s_s_temp_3&quot;] = pd.qcut(s_s_temp, q=5)
-
-print(elnino_1[&quot;s_s_temp_3&quot;].value_counts().sort_index())</code></pre>
-<pre class="code-out stream"><code>s_s_temp_3
+<pre class="code-in"><code># 5 intervalov s rovnakým počtom záznamov
+elnino_1[&quot;s_s_temp_3&quot;] = pd.qcut(elnino_1[&quot;Sea Surface Temp&quot;], q=5)
+elnino_1[&quot;s_s_temp_3&quot;].value_counts().sort_index()</code></pre>
+<pre class="code-out"><code>s_s_temp_3
 (18.189, 26.65]    18866
 (26.65, 27.95]     18882
 (27.95, 28.74]     18806

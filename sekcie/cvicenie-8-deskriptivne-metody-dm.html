@@ -243,60 +243,30 @@ plt.show()</code></pre>
 </blockquote>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># 1. Načítanie dát mtcars (stiahnuté z odkazu v zadaní, prvý stĺpec = model auta)
+<pre class="code-in"><code># 1. načítanie dát (prvý stĺpec = názov auta)
 mtcars = pd.read_csv(&quot;mtcars.csv&quot;, index_col=0)
 
-# 2. Výber stĺpcov hp a drat
+# 2. len stĺpce hp a drat
 mtcars1 = mtcars[[&quot;hp&quot;, &quot;drat&quot;]]
 
-# 3. K-means s 2 zhlukmi (v Pythone namiesto kmeans.results1 -&gt; kmeans_results1)
-kmeans_results1 = KMeans(n_clusters=2, random_state=42, n_init=10)
+# 3. K-means s 2 zhlukmi (v Pythone nemôže byť bodka v názve -&gt; kmeans_results1)
+kmeans_results1 = KMeans(n_clusters=2, random_state=42)
 kmeans_results1.fit(mtcars1)
 
-print(&quot;Centroidy:\n&quot;, pd.DataFrame(kmeans_results1.cluster_centers_, columns=mtcars1.columns))
-print(&quot;\nPriradenie k zhlukom:\n&quot;, pd.Series(kmeans_results1.labels_, index=mtcars1.index).to_string())</code></pre>
-<pre class="code-out stream"><code>Centroidy:
-            hp      drat
-0  215.692308  3.301538
-1   99.473684  3.798421
+print(&quot;Centroidy (hp, drat):&quot;)
+print(kmeans_results1.cluster_centers_)
+print(&quot;\nPriradenie áut k zhlukom:&quot;)
+print(kmeans_results1.labels_)</code></pre>
+<pre class="code-out stream"><code>Centroidy (hp, drat):
+[[215.69230769   3.30153846]
+ [ 99.47368421   3.79842105]]
 
-Priradenie k zhlukom:
- Mazda RX4              1
-Mazda RX4 Wag          1
-Datsun 710             1
-Hornet 4 Drive         1
-Hornet Sportabout      0
-Valiant                1
-Duster 360             0
-Merc 240D              1
-Merc 230               1
-Merc 280               1
-Merc 280C              1
-Merc 450SE             0
-Merc 450SL             0
-Merc 450SLC            0
-Cadillac Fleetwood     0
-Lincoln Continental    0
-Chrysler Imperial      0
-Fiat 128               1
-Honda Civic            1
-Toyota Corolla         1
-Toyota Corona          1
-Dodge Challenger       1
-AMC Javelin            1
-Camaro Z28             0
-Pontiac Firebird       0
-Fiat X1-9              1
-Porsche 914-2          1
-Lotus Europa           1
-Ford Pantera L         0
-Ferrari Dino           0
-Maserati Bora          0
-Volvo 142E             1</code></pre>
+Priradenie áut k zhlukom:
+[1 1 1 1 0 1 0 1 1 1 1 0 0 0 0 0 0 1 1 1 1 1 1 0 0 1 1 1 0 0 0 1]</code></pre>
 </div>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># 4. Kontingenčná tabuľka: vs vs. získané zhluky
+<pre class="code-in"><code># 4. kontingenčná tabuľka: vs z dát mtcars vs. získané zhluky
 pd.crosstab(mtcars[&quot;vs&quot;], kmeans_results1.labels_, rownames=[&quot;vs&quot;], colnames=[&quot;zhluk&quot;])</code></pre>
 <pre class="code-out"><code>zhluk   0   1
 vs           
@@ -305,20 +275,23 @@ vs
 </div>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># 5. + 6. Graf hp a drat zafarbený podľa zhlukov + centroidy
-centroidy1 = kmeans_results1.cluster_centers_
+<pre class="code-in"><code># 5. graf hp a drat, body zafarbené podľa zhlukov
 plt.scatter(mtcars1[&quot;hp&quot;], mtcars1[&quot;drat&quot;], c=kmeans_results1.labels_, s=50, alpha=0.6)
-plt.scatter(centroidy1[:, 0], centroidy1[:, 1], marker=&quot;x&quot;, c=[&quot;r&quot;, &quot;k&quot;], s=150)
+
+# 6. centroidy
+centroidy = kmeans_results1.cluster_centers_
+plt.scatter(centroidy[:, 0], centroidy[:, 1], marker=&quot;x&quot;, c=&quot;red&quot;, s=150)
+
 plt.xlabel(&quot;hp (výkon motora)&quot;)
 plt.ylabel(&quot;drat (pomer zadnej nápravy)&quot;)
 plt.title(&quot;K-Means zhlukovanie dát mtcars&quot;)
 plt.show()</code></pre>
-<img class="code-img" src="sekcie/img/cvicenie-8-deskriptivne-metody-dm-2.png" alt="graf 2">
+<img class="code-img" src="sekcie/img/cvicenie-8-deskriptivne-metody-dm-riesenie-1.png" alt="graf 1">
 </div>
 
 <div class="riesenie-text">
 <blockquote>
-<p>💬 Atribúty nie sú normalizované. <code>hp</code> má rozsah ~50–335 a <code>drat</code> iba ~2,8–4,9, takže zhluky určuje takmer výlučne výkon motora (v grafe ich delí zvislá hranica). Ak chceme, aby oba atribúty mali rovnakú váhu, treba ich pred K-means najprv štandardizovať.</p>
+<p>💬 Atribúty nie sú normalizované. <code>hp</code> má rozsah ~50–335 a <code>drat</code> iba ~2,8–4,9, takže zhluky určuje takmer len výkon motora (v grafe ich delí zvislá hranica). Ak chceme, aby oba atribúty mali rovnakú váhu, treba ich pred K-means najprv štandardizovať.</p>
 </blockquote>
 </div>
 
@@ -454,65 +427,64 @@ virginica    7   0  4</code></pre>
 </ol>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># 1. mtcars2 – všetky riadky, stĺpce mpg a qsec
+<pre class="code-in"><code># 1. všetky riadky, stĺpce mpg a qsec
 mtcars2 = mtcars[[&quot;mpg&quot;, &quot;qsec&quot;]]
 
-# 2. Aglomeratívne zhlukovanie s average linkage
+# 2. aglomeratívne zhlukovanie, average linkage, 3 zhluky
 hc2 = AgglomerativeClustering(n_clusters=3, linkage=&quot;average&quot;).fit(mtcars2)
 
-# 3. + 4. Dendrogram orezaný na úrovni troch zhlukov
-Z = shc.linkage(mtcars2, method=&quot;average&quot;)
-rez = (Z[-3, 2] + Z[-2, 2]) / 2   # výška medzi 2. a 3. posledným spojením -&gt; 3 zhluky
+# 3. + 4. dendrogram orezaný na 3 zhluky – čiara na výške 6 pretne práve 3 vetvy
 plt.figure(figsize=(14, 6))
-shc.dendrogram(Z, labels=mtcars2.index.tolist(), leaf_rotation=90, color_threshold=rez)
-plt.axhline(y=rez, c=&quot;k&quot;, linestyle=&quot;--&quot;)
-plt.title(&quot;Dendrogram – mtcars (mpg, qsec), average linkage&quot;)
+shc.dendrogram(shc.linkage(mtcars2, method=&quot;average&quot;), labels=list(mtcars2.index),
+               color_threshold=6)
+plt.axhline(y=6, c=&quot;k&quot;, linestyle=&quot;--&quot;)
+plt.title(&quot;Dendrogram – mtcars (mpg, qsec)&quot;)
 plt.show()</code></pre>
-<img class="code-img" src="sekcie/img/cvicenie-8-deskriptivne-metody-dm-4.png" alt="graf 4">
+<img class="code-img" src="sekcie/img/cvicenie-8-deskriptivne-metody-dm-riesenie-2.png" alt="graf 2">
 </div>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># 5. Nový stĺpec groups s ID zhlukov
+<pre class="code-in"><code># 5. nový stĺpec groups s ID zhlukov
 mtcars[&quot;groups&quot;] = hc2.labels_
-print(mtcars[&quot;groups&quot;].value_counts().sort_index())
+print(mtcars[&quot;groups&quot;].value_counts())
 mtcars[[&quot;mpg&quot;, &quot;qsec&quot;, &quot;groups&quot;]].sort_values(&quot;groups&quot;)</code></pre>
 <pre class="code-out stream"><code>groups
-0     6
-1    12
 2    14
+1    12
+0     6
 Name: count, dtype: int64</code></pre>
 <pre class="code-out"><code>                      mpg   qsec  groups
+Fiat X1-9            27.3  18.90       0
 Toyota Corolla       33.9  19.90       0
-Fiat 128             32.4  19.47       0
 Lotus Europa         30.4  16.90       0
 Porsche 914-2        26.0  16.70       0
-Fiat X1-9            27.3  18.90       0
 Honda Civic          30.4  18.52       0
-Chrysler Imperial    14.7  17.42       1
-Maserati Bora        15.0  14.60       1
-Cadillac Fleetwood   10.4  17.98       1
-Merc 450SLC          15.2  18.00       1
-Merc 450SL           17.3  17.60       1
-Lincoln Continental  10.4  17.82       1
-Dodge Challenger     15.5  16.87       1
-Camaro Z28           13.3  15.41       1
+Fiat 128             32.4  19.47       0
 Duster 360           14.3  15.84       1
-Ford Pantera L       15.8  14.50       1
+Merc 450SLC          15.2  18.00       1
+Chrysler Imperial    14.7  17.42       1
+Dodge Challenger     15.5  16.87       1
+Cadillac Fleetwood   10.4  17.98       1
+Lincoln Continental  10.4  17.82       1
+Merc 450SL           17.3  17.60       1
 Merc 450SE           16.4  17.40       1
+Camaro Z28           13.3  15.41       1
+Maserati Bora        15.0  14.60       1
 AMC Javelin          15.2  17.30       1
-Pontiac Firebird     19.2  17.05       2
-Ferrari Dino         19.7  15.50       2
-Mazda RX4            21.0  16.46       2
-Merc 280C            17.8  18.90       2
+Ford Pantera L       15.8  14.50       1
 Merc 280             19.2  18.30       2
 Merc 230             22.8  22.90       2
-Merc 240D            24.4  20.00       2
-Valiant              18.1  20.22       2
-Hornet Sportabout    18.7  17.02       2
 Hornet 4 Drive       21.4  19.44       2
+Hornet Sportabout    18.7  17.02       2
+Valiant              18.1  20.22       2
+Merc 240D            24.4  20.00       2
+Mazda RX4            21.0  16.46       2
 Datsun 710           22.8  18.61       2
+Merc 280C            17.8  18.90       2
 Mazda RX4 Wag        21.0  17.02       2
 Toyota Corona        21.5  20.01       2
+Pontiac Firebird     19.2  17.05       2
+Ferrari Dino         19.7  15.50       2
 Volvo 142E           21.4  18.60       2</code></pre>
 </div>
 
@@ -767,25 +739,25 @@ plt.show()</code></pre>
 </ol>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># 1. Načítanie dát
-basket = pd.read_csv(&quot;Market_Basket_OneHot.csv&quot;).astype(bool)
-print(basket.shape, &quot;(transakcie × produkty)&quot;)
-print(&quot;\nNajčastejšie produkty:\n&quot;, basket.mean().sort_values(ascending=False).head(10).round(3))
-basket.head()</code></pre>
-<pre class="code-out stream"><code>(7501, 119) (transakcie × produkty)
+<pre class="code-in"><code># 1. načítanie dát – každý riadok je jeden nákup, stĺpce sú produkty (True/False)
+basket = pd.read_csv(&quot;Market_Basket_OneHot.csv&quot;)
+print(basket.shape)
 
-Najčastejšie produkty:
- mineral water        0.238
-eggs                 0.180
-spaghetti            0.174
-french fries         0.171
-chocolate            0.164
-green tea            0.132
-milk                 0.130
-ground beef          0.098
-frozen vegetables    0.095
-pancakes             0.095
-dtype: float64</code></pre>
+# najčastejšie kupované produkty (súčet True v stĺpci)
+print(basket.sum().sort_values(ascending=False).head(10))
+basket.head()</code></pre>
+<pre class="code-out stream"><code>(7501, 119)
+mineral water        1788
+eggs                 1348
+spaghetti            1306
+french fries         1282
+chocolate            1229
+green tea             991
+milk                  972
+ground beef           737
+frozen vegetables     715
+pancakes              713
+dtype: int64</code></pre>
 <pre class="code-out"><code>   almonds  antioxydant juice  asparagus  avocado  babies food  bacon  barbecue sauce  black tea  blueberries  \
 0     True               True      False     True        False  False           False      False        False   
 1    False              False      False    False        False  False           False      False        False   
@@ -811,7 +783,7 @@ dtype: float64</code></pre>
 </div>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># 2. Časté množiny – min. support 0,01, zoradené podľa support
+<pre class="code-in"><code># 2. časté množiny, min. support 0,01, zoradené podľa support
 frequent_itemsets2 = apriori(basket, min_support=0.01, use_colnames=True)
 frequent_itemsets2 = frequent_itemsets2.sort_values(&quot;support&quot;, ascending=False)
 print(&quot;Počet častých množín:&quot;, len(frequent_itemsets2))
@@ -831,52 +803,50 @@ frequent_itemsets2.head(10)</code></pre>
 </div>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># 3. Asociačné pravidlá – metrika confidence, min. 0,1
+<pre class="code-in"><code># 3. asociačné pravidlá, metrika confidence, min. 0,1
 rules2 = association_rules(frequent_itemsets2, metric=&quot;confidence&quot;, min_threshold=0.1)
 
-# 4. + 5. Vybrané stĺpce, zoradenie podľa confidence a lift
+# 4. len vybrané stĺpce
 rules2 = rules2[[&quot;antecedents&quot;, &quot;consequents&quot;, &quot;support&quot;, &quot;confidence&quot;, &quot;lift&quot;]]
+
+# 5. zoradenie podľa confidence a lift
 rules2 = rules2.sort_values([&quot;confidence&quot;, &quot;lift&quot;], ascending=False)
 print(&quot;Počet pravidiel:&quot;, len(rules2))
-rules2.head(15)</code></pre>
+rules2.head(10)</code></pre>
 <pre class="code-out stream"><code>Počet pravidiel: 320</code></pre>
-<pre class="code-out"><code>                        antecedents      consequents   support  confidence      lift
-312             (eggs, ground beef)  (mineral water)  0.010132    0.506667  2.125563
-264             (milk, ground beef)  (mineral water)  0.011065    0.503030  2.110308
-275        (chocolate, ground beef)  (mineral water)  0.010932    0.473988  1.988472
-267       (frozen vegetables, milk)  (mineral water)  0.011065    0.468927  1.967236
-69                           (soup)  (mineral water)  0.023064    0.456464  1.914955
-244           (spaghetti, pancakes)  (mineral water)  0.011465    0.455026  1.908923
-307          (olive oil, spaghetti)  (mineral water)  0.010265    0.447674  1.878079
-157               (spaghetti, milk)  (mineral water)  0.015731    0.443609  1.861024
-194               (chocolate, milk)  (mineral water)  0.013998    0.435685  1.827780
-128        (spaghetti, ground beef)  (mineral water)  0.017064    0.435374  1.826477
-223  (frozen vegetables, spaghetti)  (mineral water)  0.011998    0.430622  1.806541
-216                    (eggs, milk)  (mineral water)  0.013065    0.424242  1.779778
-42                      (olive oil)  (mineral water)  0.027596    0.419028  1.757904
-129    (mineral water, ground beef)      (spaghetti)  0.017064    0.416938  2.394681
-9                     (ground beef)  (mineral water)  0.040928    0.416554  1.747522</code></pre>
+<pre class="code-out"><code>                   antecedents      consequents   support  confidence      lift
+313        (ground beef, eggs)  (mineral water)  0.010132    0.506667  2.125563
+268        (milk, ground beef)  (mineral water)  0.011065    0.503030  2.110308
+273   (ground beef, chocolate)  (mineral water)  0.010932    0.473988  1.988472
+262  (frozen vegetables, milk)  (mineral water)  0.011065    0.468927  1.967236
+67                      (soup)  (mineral water)  0.023064    0.456464  1.914955
+250      (pancakes, spaghetti)  (mineral water)  0.011465    0.455026  1.908923
+306     (olive oil, spaghetti)  (mineral water)  0.010265    0.447674  1.878079
+158          (milk, spaghetti)  (mineral water)  0.015731    0.443609  1.861024
+191          (milk, chocolate)  (mineral water)  0.013998    0.435685  1.827780
+126   (ground beef, spaghetti)  (mineral water)  0.017064    0.435374  1.826477</code></pre>
 </div>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># 6. Heatmapa confidence pre 10 najčastejších antecedentov a konsekventov
-rules2[&quot;antecedents_str&quot;] = rules2[&quot;antecedents&quot;].apply(lambda x: &quot;, &quot;.join(sorted(x)))
-rules2[&quot;consequents_str&quot;] = rules2[&quot;consequents&quot;].apply(lambda x: &quot;, &quot;.join(sorted(x)))
+<pre class="code-in"><code># 6. heatmapa – rovnaký postup ako v ukážke vyššie
+rules2[&quot;antecedents_str&quot;] = rules2[&quot;antecedents&quot;].apply(lambda x: &quot;, &quot;.join(list(x)))
+rules2[&quot;consequents_str&quot;] = rules2[&quot;consequents&quot;].apply(lambda x: &quot;, &quot;.join(list(x)))
 
 top_ants2 = rules2.groupby(&quot;antecedents_str&quot;)[&quot;support&quot;].sum().nlargest(10).index
 top_cons2 = rules2.groupby(&quot;consequents_str&quot;)[&quot;support&quot;].sum().nlargest(10).index
 
-filtered2 = rules2[rules2[&quot;antecedents_str&quot;].isin(top_ants2) &amp; rules2[&quot;consequents_str&quot;].isin(top_cons2)]
+filtered2 = rules2[(rules2[&quot;antecedents_str&quot;].isin(top_ants2)) &amp;
+                   (rules2[&quot;consequents_str&quot;].isin(top_cons2))]
+
 heatmap_data2 = filtered2.pivot(index=&quot;antecedents_str&quot;, columns=&quot;consequents_str&quot;, values=&quot;confidence&quot;)
 
 plt.figure(figsize=(12, 8))
-sns.heatmap(heatmap_data2, annot=True, fmt=&quot;.2f&quot;, cmap=&quot;YlGnBu&quot;,
-            linewidths=0.5, cbar_kws={&quot;label&quot;: &quot;Confidence&quot;})
+sns.heatmap(heatmap_data2, annot=True, fmt=&quot;.2f&quot;, cmap=&quot;YlGnBu&quot;, linewidths=0.5)
 plt.title(&quot;Confidence pre 10 najčastejších antecedentov a konsekventov&quot;)
 plt.xlabel(&quot;Consequents&quot;)
 plt.ylabel(&quot;Antecedents&quot;)
 plt.show()</code></pre>
-<img class="code-img" src="sekcie/img/cvicenie-8-deskriptivne-metody-dm-6.png" alt="graf 6">
+<img class="code-img" src="sekcie/img/cvicenie-8-deskriptivne-metody-dm-riesenie-3.png" alt="graf 3">
 </div>
 
 </section>

@@ -273,14 +273,25 @@ Následne rozdeľ dáta na trénovaciu a testovaciu množinu v pomere 70 : 30.</
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 
-# 1. Načítanie a prehľad dát (prvý stĺpec = názov štátu)
+# 1. načítanie dát (prvý stĺpec = názov štátu)
 state = pd.read_csv(&quot;state.csv&quot;, index_col=0)
-state.columns = state.columns.str.replace(&quot;.&quot;, &quot;_&quot;, regex=False)  # Life.Exp -&gt; Life_Exp
+
+# bodky v názvoch stĺpcov nahradíme podčiarkovníkom (Life.Exp -&gt; Life_Exp)
+state = state.rename(columns={&quot;Life.Exp&quot;: &quot;Life_Exp&quot;, &quot;HS.Grad&quot;: &quot;HS_Grad&quot;})
+
 print(state.shape)
-print(&quot;Chýbajúce hodnoty:&quot;, state.isna().sum().sum())
+print(state.isna().sum())
 state.head()</code></pre>
 <pre class="code-out stream"><code>(50, 8)
-Chýbajúce hodnoty: 0</code></pre>
+Population    0
+Income        0
+Illiteracy    0
+Life_Exp      0
+Murder        0
+HS_Grad       0
+Frost         0
+Area          0
+dtype: int64</code></pre>
 <pre class="code-out"><code>            Population  Income  Illiteracy  Life_Exp  Murder  HS_Grad  Frost    Area
 Alabama           3615    3624         2.1     69.05    15.1     41.3     20   50708
 Alaska             365    6315         1.5     69.31    11.3     66.7    152  566432
@@ -290,23 +301,25 @@ California       21198    5114         1.1     71.71    10.3     62.6     20  15
 </div>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># 2. Predikujúce a cieľový atribút, rozdelenie 70 : 30
+<pre class="code-in"><code># 2. predikujúce atribúty X, cieľový atribút y a rozdelenie 70 : 30
 X = state[[&quot;Illiteracy&quot;, &quot;Life_Exp&quot;]]
 y = state[&quot;Murder&quot;]
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
 
-# 3. Model viacnásobnej regresie
+# 3. model viacnásobnej regresie
 model2 = LinearRegression()
 model2.fit(X_train, y_train)
-print(&quot;Koeficienty:&quot;, dict(zip(X.columns, model2.coef_.round(3))))
-print(&quot;Intercept:&quot;, round(model2.intercept_, 3))
+print(&quot;Koeficienty:&quot;, model2.coef_)
+print(&quot;Intercept:&quot;, model2.intercept_)
 
-# 4. Predikcia
+# 4. predikcia na testovacej množine
 y_pred = model2.predict(X_test)
-pd.DataFrame({&quot;Skutočnosť&quot;: y_test, &quot;Predikcia&quot;: y_pred.round(2)})</code></pre>
-<pre class="code-out stream"><code>Koeficienty: {&#x27;Illiteracy&#x27;: 2.962, &#x27;Life_Exp&#x27;: -1.253}
-Intercept: 92.797</code></pre>
-<pre class="code-out"><code>                Skutočnosť  Predikcia
+
+# skutočné a predikované hodnoty vedľa seba
+pd.DataFrame({&quot;skutočnosť&quot;: y_test, &quot;predikcia&quot;: y_pred.round(2)})</code></pre>
+<pre class="code-out stream"><code>Koeficienty: [ 2.96151421 -1.2529929 ]
+Intercept: 92.79675781448647</code></pre>
+<pre class="code-out"><code>                skutočnosť  predikcia
 Nevada                11.5       7.78
 Oklahoma               6.4       6.57
 South Dakota           1.7       3.96
@@ -325,27 +338,25 @@ Maryland               8.5       7.48</code></pre>
 </div>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># 5. Porovnanie skutočných a predikovaných hodnôt
-plt.scatter(y_test, y_pred, color=&quot;green&quot;, label=&quot;Testovacie dáta&quot;)
-hranice = [y_test.min(), y_test.max()]
-plt.plot(hranice, hranice, &quot;--&quot;, color=&quot;orange&quot;, label=&quot;Ideálna predikcia&quot;)
+<pre class="code-in"><code># 5. graf: skutočnosť vs. predikcia (body by mali byť blízko čiary)
+plt.scatter(y_test, y_pred, color=&quot;green&quot;)
+plt.plot([0, 16], [0, 16], color=&quot;orange&quot;, linestyle=&quot;--&quot;)
 plt.xlabel(&quot;Skutočná hodnota Murder&quot;)
 plt.ylabel(&quot;Predikovaná hodnota Murder&quot;)
-plt.title(&quot;Viacnásobná regresia – skutočnosť vs. predikcia&quot;)
-plt.legend()
+plt.title(&quot;Viacnásobná regresia&quot;)
 plt.show()
 
-# 6. Metriky
+# 6. metriky
 mae = mean_absolute_error(y_test, y_pred)
 mse = mean_squared_error(y_test, y_pred)
 rmse = np.sqrt(mse)
-print(f&quot;MAE:  {mae:.4f}&quot;)
-print(f&quot;MSE:  {mse:.4f}&quot;)
-print(f&quot;RMSE: {rmse:.4f}&quot;)</code></pre>
-<img class="code-img" src="sekcie/img/cvicenie-7-prediktivne-metody-dm-2.png" alt="graf 2">
-<pre class="code-out stream"><code>MAE:  1.7711
-MSE:  5.1432
-RMSE: 2.2679</code></pre>
+print(&quot;MAE: &quot;, round(mae, 3))
+print(&quot;MSE: &quot;, round(mse, 3))
+print(&quot;RMSE:&quot;, round(rmse, 3))</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-7-prediktivne-metody-dm-riesenie-1.png" alt="graf 1">
+<pre class="code-out stream"><code>MAE:  1.771
+MSE:  5.143
+RMSE: 2.268</code></pre>
 </div>
 
 <h2>Rozhodovací strom – úvod</h2>
@@ -529,27 +540,28 @@ Na komplexné vyhodnotenie môžeš použiť <code>classification_report</code> 
 
 <div class="code-block riesenie">
 <pre class="code-in"><code>from sklearn.tree import DecisionTreeClassifier, export_text, plot_tree
+from sklearn.metrics import classification_report
 
-# 1. Načítanie dát a odstránenie nepotrebných stĺpcov
+# 1. načítanie dát a zmazanie nepotrebných stĺpcov
 CO2 = pd.read_csv(&quot;CO2.csv&quot;)
-CO2 = CO2.drop(columns=[&quot;Plant&quot;, &quot;Unnamed: 0&quot;], errors=&quot;ignore&quot;)
+CO2 = CO2.drop(columns=[&quot;Unnamed: 0&quot;, &quot;Plant&quot;])
 print(CO2.head())
 
-# 2. Vstupné a cieľový atribút
-X = CO2.drop(columns=&quot;Treatment&quot;)
+# 2. vstupné atribúty X a cieľový atribút y
+X = CO2.drop(columns=[&quot;Treatment&quot;])
 y = CO2[&quot;Treatment&quot;]
 
-# 3. One-hot encoding kategorického atribútu Type
-X = pd.get_dummies(X, columns=[&quot;Type&quot;])
+# 3. one-hot encoding – textový stĺpec Type sa rozdelí na Type_Quebec a Type_Mississippi
+X = pd.get_dummies(X)
 
-# 4. Rozdelenie 70 : 30
+# 4. rozdelenie 70 : 30
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
 
-# 5. Model rozhodovacieho stromu
-co2_tree = DecisionTreeClassifier(random_state=1)
+# 5. model rozhodovacieho stromu (max. hĺbka 3, aby bol strom čitateľný)
+co2_tree = DecisionTreeClassifier(max_depth=3, random_state=1)
 co2_tree.fit(X_train, y_train)
 
-# 6a. Slovná podoba stromu
+# 6a. slovná podoba stromu
 print(export_text(co2_tree, feature_names=list(X.columns)))</code></pre>
 <pre class="code-out stream"><code>     Type   Treatment  conc  uptake
 0  Quebec  nonchilled    95    16.0
@@ -562,93 +574,49 @@ print(export_text(co2_tree, feature_names=list(X.columns)))</code></pre>
 |   |   |--- uptake &lt;= 10.55
 |   |   |   |--- class: chilled
 |   |   |--- uptake &gt;  10.55
-|   |   |   |--- uptake &lt;= 13.90
-|   |   |   |   |--- class: nonchilled
-|   |   |   |--- uptake &gt;  13.90
-|   |   |   |   |--- uptake &lt;= 15.10
-|   |   |   |   |   |--- class: chilled
-|   |   |   |   |--- uptake &gt;  15.10
-|   |   |   |   |   |--- class: nonchilled
+|   |   |   |--- class: nonchilled
 |   |--- conc &gt;  135.00
 |   |   |--- class: chilled
 |--- uptake &gt;  19.15
 |   |--- Type_Mississippi &lt;= 0.50
 |   |   |--- uptake &lt;= 39.05
-|   |   |   |--- uptake &lt;= 37.65
-|   |   |   |   |--- uptake &lt;= 36.25
-|   |   |   |   |   |--- conc &lt;= 212.50
-|   |   |   |   |   |   |--- uptake &lt;= 25.70
-|   |   |   |   |   |   |   |--- class: chilled
-|   |   |   |   |   |   |--- uptake &gt;  25.70
-|   |   |   |   |   |   |   |--- uptake &lt;= 28.85
-|   |   |   |   |   |   |   |   |--- class: chilled
-|   |   |   |   |   |   |   |--- uptake &gt;  28.85
-|   |   |   |   |   |   |   |   |--- class: nonchilled
-|   |   |   |   |   |--- conc &gt;  212.50
-|   |   |   |   |   |   |--- uptake &lt;= 35.15
-|   |   |   |   |   |   |   |--- class: chilled
-|   |   |   |   |   |   |--- uptake &gt;  35.15
-|   |   |   |   |   |   |   |--- conc &lt;= 587.50
-|   |   |   |   |   |   |   |   |--- class: nonchilled
-|   |   |   |   |   |   |   |--- conc &gt;  587.50
-|   |   |   |   |   |   |   |   |--- class: chilled
-|   |   |   |   |--- uptake &gt;  36.25
-|   |   |   |   |   |--- class: nonchilled
-|   |   |   |--- uptake &gt;  37.65
-|   |   |   |   |--- class: chilled
+|   |   |   |--- class: chilled
 |   |   |--- uptake &gt;  39.05
-|   |   |   |--- conc &lt;= 837.50
-|   |   |   |   |--- class: nonchilled
-|   |   |   |--- conc &gt;  837.50
-|   |   |   |   |--- uptake &lt;= 42.85
-|   |   |   |   |   |--- uptake &lt;= 40.55
-|   |   |   |   |   |   |--- class: nonchilled
-|   |   |   |   |   |--- uptake &gt;  40.55
-|   |   |   |   |   |   |--- class: chilled
-|   |   |   |   |--- uptake &gt;  42.85
-|   |   |   |   |   |--- class: nonchilled
+|   |   |   |--- class: nonchilled
 |   |--- Type_Mississippi &gt;  0.50
 |   |   |--- uptake &lt;= 21.95
-|   |   |   |--- uptake &lt;= 20.65
-|   |   |   |   |--- class: nonchilled
-|   |   |   |--- uptake &gt;  20.65
-|   |   |   |   |--- class: chilled
+|   |   |   |--- class: chilled
 |   |   |--- uptake &gt;  21.95
 |   |   |   |--- class: nonchilled</code></pre>
 </div>
 
 <div class="code-block riesenie">
-<pre class="code-in"><code># 6b. Grafická podoba stromu
-plt.figure(figsize=(18, 9))
-plot_tree(co2_tree, feature_names=X.columns, class_names=co2_tree.classes_,
-          filled=True, rounded=True, fontsize=8)
-plt.show()</code></pre>
-<img class="code-img" src="sekcie/img/cvicenie-7-prediktivne-metody-dm-3.png" alt="graf 3">
-</div>
+<pre class="code-in"><code># 6b. grafická podoba stromu
+plt.figure(figsize=(16, 8))
+plot_tree(co2_tree, feature_names=X.columns, class_names=co2_tree.classes_, filled=True)
+plt.show()
 
-<div class="code-block riesenie">
-<pre class="code-in"><code>from sklearn.metrics import classification_report
-
-# 7. Predikcia na testovacích dátach
+# 7. predikcia na testovacích dátach
 y_pred_tree = co2_tree.predict(X_test)
 
-# 8. Confusion matrix a classification report
-print(pd.crosstab(y_test, y_pred_tree, rownames=[&quot;Skutočnosť&quot;], colnames=[&quot;Predikcia&quot;]))
+# 8. confusion matrix a classification report
+print(pd.crosstab(y_test, y_pred_tree, rownames=[&quot;skutočnosť&quot;], colnames=[&quot;predikcia&quot;]))
 print()
 print(classification_report(y_test, y_pred_tree))</code></pre>
-<pre class="code-out stream"><code>Predikcia   chilled  nonchilled
-Skutočnosť                     
-chilled           9           7
-nonchilled        1           9
+<img class="code-img" src="sekcie/img/cvicenie-7-prediktivne-metody-dm-riesenie-2.png" alt="graf 2">
+<pre class="code-out stream"><code>predikcia   chilled  nonchilled
+skutočnosť                     
+chilled          11           5
+nonchilled        3           7
 
               precision    recall  f1-score   support
 
-     chilled       0.90      0.56      0.69        16
-  nonchilled       0.56      0.90      0.69        10
+     chilled       0.79      0.69      0.73        16
+  nonchilled       0.58      0.70      0.64        10
 
     accuracy                           0.69        26
-   macro avg       0.73      0.73      0.69        26
-weighted avg       0.77      0.69      0.69        26</code></pre>
+   macro avg       0.68      0.69      0.68        26
+weighted avg       0.71      0.69      0.70        26</code></pre>
 </div>
 
 <h2>4️⃣ Naivný Bayesovský klasifikátor – úvod</h2>
@@ -696,24 +664,20 @@ Model odhaduje pravdepodobnosť, že nový záznam patrí do konkrétnej triedy,
 <div class="code-block riesenie">
 <pre class="code-in"><code>from sklearn.naive_bayes import GaussianNB
 
-# 1. Rovnaké rozdelenie ako pri strome – použijeme indexy riadkov z X_train / X_test
-train_idx, test_idx = X_train.index, X_test.index
-vstupy = [&quot;conc&quot;, &quot;uptake&quot;]
-
-# 2. Naivný Bayes pre Treatment (len conc a uptake)
+# 1. rovnaké rozdelenie ako pri strome -&gt; X_train, X_test, y_train, y_test
+# 2. vstupy len conc a uptake, cieľ Treatment
 nb = GaussianNB()
-nb.fit(CO2.loc[train_idx, vstupy], CO2.loc[train_idx, &quot;Treatment&quot;])
+nb.fit(X_train[[&quot;conc&quot;, &quot;uptake&quot;]], y_train)
 
-# 3. Predikcia a kontingenčná tabuľka
-y_true_nb = CO2.loc[test_idx, &quot;Treatment&quot;]
-y_pred_nb = nb.predict(CO2.loc[test_idx, vstupy])
-print(pd.crosstab(y_true_nb, y_pred_nb, rownames=[&quot;Skutočnosť&quot;], colnames=[&quot;Predikcia&quot;]))
+# 3. predikcia a kontingenčná tabuľka
+y_pred_nb = nb.predict(X_test[[&quot;conc&quot;, &quot;uptake&quot;]])
+print(pd.crosstab(y_test, y_pred_nb, rownames=[&quot;skutočnosť&quot;], colnames=[&quot;predikcia&quot;]))
 print()
 
-# 4. Klasifikačný report
-print(classification_report(y_true_nb, y_pred_nb))</code></pre>
-<pre class="code-out stream"><code>Predikcia   chilled  nonchilled
-Skutočnosť                     
+# 4. klasifikačný report
+print(classification_report(y_test, y_pred_nb))</code></pre>
+<pre class="code-out stream"><code>predikcia   chilled  nonchilled
+skutočnosť                     
 chilled           8           8
 nonchilled        2           8
 
@@ -728,45 +692,64 @@ weighted avg       0.68      0.62      0.62        26</code></pre>
 </div>
 
 <div class="riesenie-text">
-<p><strong>Druhá časť – diskretizácia vstupov.</strong></p>
+<p><strong>Druhá časť – cieľ <code>Type</code> a diskretizácia vstupov.</strong></p>
 <ul>
-<li><code>conc</code> nadobúda len 7 pevných hodnôt (95, 175, 250, 350, 500, 675, 1000). Je teda už diskrétny a každú hodnotu berieme ako samostatnú kategóriu.</li>
-<li><code>uptake</code> je spojitý. Použijeme <strong>ekvifrekvenčnú diskretizáciu</strong> do 4 intervalov, aby mal každý interval dosť trénovacích príkladov (dát je len 84). Pri ekvidištančnej by krajné intervaly mali veľmi málo záznamov.</li>
-<li>Hranice intervalov počítame <strong>len z trénovacích dát</strong> a krajné intervaly rozšírime do ±∞, aby sa do nich zmestili aj hodnoty z testovacej množiny.</li>
-<li>Na diskrétne atribúty použijeme <code>CategoricalNB</code>, ktorý pracuje s početnosťami kategórií namiesto normálneho rozdelenia.</li>
+<li><code>conc</code> má len 7 rôznych hodnôt (95, 175, 250, 350, 500, 675, 1000), takže každú hodnotu berieme ako samostatnú kategóriu.</li>
+<li><code>uptake</code> je spojitý – rozdelíme ho <strong>ekvifrekvenčne</strong> do 4 intervalov (<code>pd.qcut</code>), aby bol v každom intervale dostatok záznamov (dát je len 84).</li>
+<li>Najprv si pre porovnanie vyskúšame <code>Type</code> so spojitými vstupmi (<code>GaussianNB</code>), potom s diskretizovanými (<code>CategoricalNB</code> – Bayes pre kategórie).</li>
 </ul>
-<p>Cieľový atribút je podľa zadania <code>Type</code>. Na porovnanie s predošlým modelom vyhodnotíme oba ciele (<code>Treatment</code> aj <code>Type</code>) s pôvodnými spojitými aj s diskretizovanými vstupmi.</p>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># cieľ Type pre tie isté riadky ako v trénovacej a testovacej množine
+y_train_type = CO2.loc[X_train.index, &quot;Type&quot;]
+y_test_type = CO2.loc[X_test.index, &quot;Type&quot;]
+
+# a) bez diskretizácie
+nb_type = GaussianNB()
+nb_type.fit(X_train[[&quot;conc&quot;, &quot;uptake&quot;]], y_train_type)
+y_pred_type = nb_type.predict(X_test[[&quot;conc&quot;, &quot;uptake&quot;]])
+
+print(pd.crosstab(y_test_type, y_pred_type, rownames=[&quot;skutočnosť&quot;], colnames=[&quot;predikcia&quot;]))
+print()
+print(classification_report(y_test_type, y_pred_type))</code></pre>
+<pre class="code-out stream"><code>predikcia    Mississippi  Quebec
+skutočnosť                      
+Mississippi           10       5
+Quebec                 2       9
+
+              precision    recall  f1-score   support
+
+ Mississippi       0.83      0.67      0.74        15
+      Quebec       0.64      0.82      0.72        11
+
+    accuracy                           0.73        26
+   macro avg       0.74      0.74      0.73        26
+weighted avg       0.75      0.73      0.73        26</code></pre>
 </div>
 
 <div class="code-block riesenie">
 <pre class="code-in"><code>from sklearn.naive_bayes import CategoricalNB
-from sklearn.metrics import accuracy_score
 
-# hranice ekvifrekvenčných intervalov pre uptake – len z trénovacích dát
-_, hranice_uptake = pd.qcut(CO2.loc[train_idx, &quot;uptake&quot;], q=4, retbins=True)
-hranice_uptake[0], hranice_uptake[-1] = -np.inf, np.inf
-print(&quot;Hranice intervalov uptake:&quot;, hranice_uptake.round(2))
+# b) s diskretizáciou
+# uptake -&gt; 4 intervaly s rovnakou početnosťou, označené 0, 1, 2, 3
+CO2[&quot;uptake_kat&quot;] = pd.qcut(CO2[&quot;uptake&quot;], q=4, labels=False)
+# conc -&gt; každá zo 7 hodnôt dostane číslo 0 až 6
+CO2[&quot;conc_kat&quot;] = CO2[&quot;conc&quot;].astype(&quot;category&quot;).cat.codes
 
-diskretne = pd.DataFrame({
-    &quot;conc&quot;: CO2[&quot;conc&quot;].astype(&quot;category&quot;).cat.codes,                           # 7 kategórií
-    &quot;uptake&quot;: pd.cut(CO2[&quot;uptake&quot;], bins=hranice_uptake, labels=False),       # 4 intervaly
-}, index=CO2.index)
+X_kat = CO2[[&quot;conc_kat&quot;, &quot;uptake_kat&quot;]]
+X_train_kat = X_kat.loc[X_train.index]
+X_test_kat = X_kat.loc[X_test.index]
 
-def vyhodnot(model, vstupy_df, ciel):
-    model.fit(vstupy_df.loc[train_idx], CO2.loc[train_idx, ciel])
-    return CO2.loc[test_idx, ciel], model.predict(vstupy_df.loc[test_idx])
+nb_kat = CategoricalNB()
+nb_kat.fit(X_train_kat, y_train_type)
+y_pred_kat = nb_kat.predict(X_test_kat)
 
-# Type s diskretizovanými vstupmi
-y_true_type, y_pred_type = vyhodnot(CategoricalNB(), diskretne, &quot;Type&quot;)
-print(&quot;\nCieľ Type, diskretizované vstupy:&quot;)
-print(pd.crosstab(y_true_type, y_pred_type, rownames=[&quot;Skutočnosť&quot;], colnames=[&quot;Predikcia&quot;]))
+print(pd.crosstab(y_test_type, y_pred_kat, rownames=[&quot;skutočnosť&quot;], colnames=[&quot;predikcia&quot;]))
 print()
-print(classification_report(y_true_type, y_pred_type))</code></pre>
-<pre class="code-out stream"><code>Hranice intervalov uptake: [ -inf 16.05 29.25 37.18   inf]
-
-Cieľ Type, diskretizované vstupy:
-Predikcia    Mississippi  Quebec
-Skutočnosť                      
+print(classification_report(y_test_type, y_pred_kat))</code></pre>
+<pre class="code-out stream"><code>predikcia    Mississippi  Quebec
+skutočnosť                      
 Mississippi           12       3
 Quebec                 3       8
 
@@ -780,26 +763,11 @@ Quebec                 3       8
 weighted avg       0.77      0.77      0.77        26</code></pre>
 </div>
 
-<div class="code-block riesenie">
-<pre class="code-in"><code># Porovnanie úspešnosti (accuracy) na testovacej množine
-porovnanie = {}
-for ciel in [&quot;Treatment&quot;, &quot;Type&quot;]:
-    porovnanie[ciel] = {
-        &quot;GaussianNB (spojité conc, uptake)&quot;: accuracy_score(*vyhodnot(GaussianNB(), CO2[vstupy], ciel)),
-        &quot;CategoricalNB (diskretizované)&quot;: accuracy_score(*vyhodnot(CategoricalNB(), diskretne, ciel)),
-    }
-pd.DataFrame(porovnanie).round(3)</code></pre>
-<pre class="code-out"><code>                                   Treatment   Type
-GaussianNB (spojité conc, uptake)      0.615  0.731
-CategoricalNB (diskretizované)         0.423  0.769</code></pre>
-</div>
-
 <div class="riesenie-text">
 <p><strong>Zhodnotenie:</strong></p>
 <ul>
-<li>Pre cieľ <strong><code>Type</code></strong> diskretizácia pomohla (úspešnosť 0,73 → 0,77). Rastliny z Quebecu majú výrazne vyšší <code>uptake</code> ako rastliny z Mississippi, takže intervaly tento rozdiel zachytia dobre a nepotrebujú predpoklad normálneho rozdelenia ako <code>GaussianNB</code>.</li>
-<li>Pre <strong><code>Treatment</code></strong> sa výsledok zhoršil (0,62 → 0,42). Rozdiel medzi <code>chilled</code> a <code>nonchilled</code> je jemnejší a pri 4 hrubých intervaloch sa stratí.</li>
-<li>Testovacích záznamov je len 26, preto výsledky silno závisia od konkrétneho rozdelenia dát. Pri inom <code>random_state</code> môžu vyjsť inak.</li>
+<li>Cieľ <code>Type</code>: so spojitými vstupmi (<code>GaussianNB</code>) bola úspešnosť <strong>0,73</strong>, po diskretizácii (<code>CategoricalNB</code>) <strong>0,77</strong>. Rastliny z Quebecu majú výrazne vyšší <code>uptake</code>, takže intervaly tento rozdiel zachytia dobre.</li>
+<li>Diskretizácia teda pomohla, no testovacích záznamov je len 26 – pri inom <code>random_state</code> môžu výsledky vyjsť trochu inak.</li>
 </ul>
 </div>
 
@@ -836,25 +804,24 @@ Metóda nevyžaduje zložité trénovanie – len <strong>uloží všetky tréno
 <div class="code-block riesenie">
 <pre class="code-in"><code>from sklearn.neighbors import KNeighborsClassifier
 
-# 1. Rozdelenie 80 : 20, vstupy conc a uptake, cieľ Treatment
+# 1. rozdelenie 80 : 20, vstupy conc a uptake, cieľ Treatment
 X_knn = CO2[[&quot;conc&quot;, &quot;uptake&quot;]]
 y_knn = CO2[&quot;Treatment&quot;]
-X_train_knn, X_test_knn, y_train_knn, y_test_knn = train_test_split(
-    X_knn, y_knn, test_size=0.2, random_state=1)
+X_train_knn, X_test_knn, y_train_knn, y_test_knn = train_test_split(X_knn, y_knn, test_size=0.2, random_state=1)
 
 # 3. k-NN s k = 2
 knn = KNeighborsClassifier(n_neighbors=2)
 knn.fit(X_train_knn, y_train_knn)
 co2_pred = knn.predict(X_test_knn)
 
-# 4. Kontingenčná tabuľka
-print(pd.crosstab(y_test_knn, co2_pred, rownames=[&quot;Skutočnosť&quot;], colnames=[&quot;Predikcia&quot;]))
+# 4. kontingenčná tabuľka
+print(pd.crosstab(y_test_knn, co2_pred, rownames=[&quot;skutočnosť&quot;], colnames=[&quot;predikcia&quot;]))
 print()
 
-# 5. Úspešnosť (accuracy), presnosť (precision), návratnosť (recall), F1-skóre
+# 5. úspešnosť (accuracy), presnosť (precision), návratnosť (recall), F1-skóre
 print(classification_report(y_test_knn, co2_pred))</code></pre>
-<pre class="code-out stream"><code>Predikcia   chilled  nonchilled
-Skutočnosť                     
+<pre class="code-out stream"><code>predikcia   chilled  nonchilled
+skutočnosť                     
 chilled           9           2
 nonchilled        3           3
 
