@@ -1,0 +1,806 @@
+<!-- ===== Overview: basic pandas functions ===== -->
+<section id="overview-basic-pandas-functions" class="sekcia" hidden>
+
+<p class="subory">Downloads: <a href="cvicenia/prehlad_funkcii.ipynb" download><code>prehlad_funkcii.ipynb</code></a> (notebook with all examples), <a href="cvicenia/winequality-red.csv" download><code>winequality-red.csv</code></a> (data for the test)</p>
+
+<p>Only the functions that were used in the solutions of exercises 3, 6, 7 and 8 and that are needed for the test. At the end there is a complete solution of the test (wine) with outputs.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns</code></pre>
+</div>
+
+<hr />
+<h2>Loading and a first look</h2>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pd.read_csv("file.csv")</code></td>
+<td>loads a CSV (also directly from a <code>.zip</code>)</td>
+</tr>
+<tr>
+<td><code>pd.read_csv("file.csv", sep=";")</code></td>
+<td>CSV separated by semicolons</td>
+</tr>
+<tr>
+<td><code>pd.read_csv("file.csv", index_col=0)</code></td>
+<td>first column as the index (row names)</td>
+</tr>
+<tr>
+<td><code>pd.concat([df1, df2], ignore_index=True)</code></td>
+<td>stacks tables on top of each other</td>
+</tr>
+<tr>
+<td><code>df.to_csv("file.csv", index=False)</code></td>
+<td>saves the table</td>
+</tr>
+<tr>
+<td><code>df.head()</code>, <code>df.tail()</code>, <code>df.sample(5)</code></td>
+<td>first / last / random rows</td>
+</tr>
+<tr>
+<td><code>df.shape</code>, <code>df.columns</code>, <code>df.info()</code></td>
+<td>dimensions, column names, types and non-null values</td>
+</tr>
+<tr>
+<td><code>df.describe()</code></td>
+<td>statistics of numeric columns</td>
+</tr>
+<tr>
+<td><code>df["x"].value_counts()</code>, <code>df["x"].unique()</code></td>
+<td>counts, unique values</td>
+</tr>
+<tr>
+<td><code>df.isna().sum()</code></td>
+<td>number of missing values in each column</td>
+</tr>
+</tbody>
+</table>
+
+<hr />
+<h2>Modifying data</h2>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>df2 = df.copy()</code></td>
+<td>copy of the table (<code>df2 = df</code> is <strong>not</strong> a copy)</td>
+</tr>
+<tr>
+<td><code>df.columns = df.columns.str.strip()</code></td>
+<td>removes spaces from column names</td>
+</tr>
+<tr>
+<td><code>df.rename(columns={"old": "new"})</code></td>
+<td>renames a column</td>
+</tr>
+<tr>
+<td><code>df.replace(".", np.nan)</code></td>
+<td>hidden missing values to <code>NaN</code></td>
+</tr>
+<tr>
+<td><code>df["x"].replace("Mleko", "Mlieko")</code></td>
+<td>fixes a value</td>
+</tr>
+<tr>
+<td><code>df["x"].astype(float)</code>, <code>astype(int)</code>, <code>astype("category")</code></td>
+<td>changes the type (more in <em>Changing column types</em> below)</td>
+</tr>
+<tr>
+<td><code>df["x"].astype("category").cat.codes</code></td>
+<td>categories to numbers 0, 1, 2…</td>
+</tr>
+<tr>
+<td><code>pd.to_datetime(df["d"])</code>, <code>format="%y%m%d"</code></td>
+<td>text to date</td>
+</tr>
+<tr>
+<td><code>df["d"].dt.year</code>, <code>.dt.month</code>, <code>.dt.quarter</code></td>
+<td>parts of a date</td>
+</tr>
+<tr>
+<td><code>df["z"] = df["x"] * df["y"]</code></td>
+<td>new column from a calculation</td>
+</tr>
+<tr>
+<td><code>np.where(df["x"] &lt; 0, "West", "East")</code></td>
+<td>new column based on a condition</td>
+</tr>
+<tr>
+<td><code>df["x"].map(mapping)</code></td>
+<td>replaces values according to a dictionary</td>
+</tr>
+<tr>
+<td><code>df.drop(columns=["a", "b"])</code></td>
+<td>drops columns</td>
+</tr>
+<tr>
+<td><code>df.dropna()</code></td>
+<td>drops rows with missing values</td>
+</tr>
+<tr>
+<td><code>df["x"].fillna(df["x"].mean())</code>, <code>.median()</code></td>
+<td>fills missing values with the mean / median</td>
+</tr>
+<tr>
+<td><code>df[df["x"] &gt; 0]</code>, <code>df[df["x"].isin([...])]</code></td>
+<td>filters rows</td>
+</tr>
+<tr>
+<td><code>df.sort_values("x", ascending=False)</code>, <code>nlargest(10)</code></td>
+<td>sorting, largest values</td>
+</tr>
+</tbody>
+</table>
+
+<hr />
+<h2>Changing column types</h2>
+<p>Check the types first with <code>df.dtypes</code> (or <code>df.info()</code>). Text columns are shown as <code>object</code> (from pandas 3.0 on as <code>str</code>). Numbers stored as text can't be used in calculations, and dates stored as text or numbers don't have <code>.dt</code>, so they need to be converted.</p>
+<table>
+<thead>
+<tr>
+<th>From → to</th>
+<th>Code</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>object → number</td>
+<td><code>df["x"].astype(float)</code>, <code>astype(int)</code></td>
+<td>fails if any value is not a number</td>
+</tr>
+<tr>
+<td>object → number (safe)</td>
+<td><code>pd.to_numeric(df["x"], errors="coerce")</code></td>
+<td>values that can't be converted become <code>NaN</code></td>
+</tr>
+<tr>
+<td>object with decimal comma → number</td>
+<td><code>pd.to_numeric(df["x"].str.replace(",", "."))</code></td>
+<td><code>"12,50"</code> → <code>12.5</code>; when loading: <code>pd.read_csv(..., decimal=",")</code></td>
+</tr>
+<tr>
+<td>object with units → number</td>
+<td><code>df["x"].str.replace(r"[^0-9.]", "", regex=True).astype(float)</code></td>
+<td><code>"1 200 €"</code> → <code>1200.0</code> (keeps only digits and the dot)</td>
+</tr>
+<tr>
+<td>float with <code>NaN</code> → int</td>
+<td><code>df["x"].astype("Int64")</code></td>
+<td><code>astype(int)</code> fails on <code>NaN</code>; <code>Int64</code> (capital I) allows <code>&lt;NA&gt;</code></td>
+</tr>
+<tr>
+<td>number → object (text)</td>
+<td><code>df["x"].astype(str)</code></td>
+<td>e.g. before joining text or before <code>to_datetime</code> with <code>format</code></td>
+</tr>
+<tr>
+<td>object → date</td>
+<td><code>pd.to_datetime(df["d"])</code></td>
+<td>recognizes e.g. <code>"2024-03-01"</code></td>
+</tr>
+<tr>
+<td>object → date (own format)</td>
+<td><code>pd.to_datetime(df["d"], format="%d.%m.%Y")</code></td>
+<td><code>"01.03.2024"</code>; <code>%d</code> day, <code>%m</code> month, <code>%Y</code> year (4 digits), <code>%y</code> year (2 digits), <code>%H:%M</code> time</td>
+</tr>
+<tr>
+<td>object → date (safe)</td>
+<td><code>pd.to_datetime(df["d"], errors="coerce")</code></td>
+<td>invalid dates become <code>NaT</code> (missing date)</td>
+</tr>
+<tr>
+<td>number → date (<code>20240301</code>)</td>
+<td><code>pd.to_datetime(df["d"].astype(str), format="%Y%m%d")</code></td>
+<td>first to text, then with a format; <code>800307</code> → <code>format="%y%m%d"</code></td>
+</tr>
+<tr>
+<td>number → date (Unix time)</td>
+<td><code>pd.to_datetime(df["t"], unit="s")</code></td>
+<td>seconds since 1 Jan 1970; milliseconds → <code>unit="ms"</code></td>
+</tr>
+<tr>
+<td>number → date (Excel)</td>
+<td><code>pd.to_datetime(df["d"], unit="D", origin="1899-12-30")</code></td>
+<td>Excel stores dates as the number of days, e.g. <code>45352</code> = 1 Mar 2024</td>
+</tr>
+<tr>
+<td>year, month, day columns → date</td>
+<td><code>pd.to_datetime(df[["year", "month", "day"]])</code></td>
+<td>the columns must be named <code>year</code>, <code>month</code>, <code>day</code></td>
+</tr>
+<tr>
+<td>date → number</td>
+<td><code>df["d"].dt.year</code>, <code>.dt.month</code>, <code>.dt.day</code>, <code>.dt.dayofweek</code></td>
+<td><code>dayofweek</code>: Monday = 0</td>
+</tr>
+<tr>
+<td>date difference → number of days</td>
+<td><code>(df["d2"] - df["d1"]).dt.days</code></td>
+<td>subtracting dates gives a <code>timedelta</code></td>
+</tr>
+<tr>
+<td>date → object (text)</td>
+<td><code>df["d"].dt.strftime("%d/%m/%Y")</code></td>
+<td>same format codes as in <code>to_datetime</code></td>
+</tr>
+<tr>
+<td>date directly when loading</td>
+<td><code>pd.read_csv("file.csv", parse_dates=["d"])</code></td>
+<td>the column is loaded straight as a date</td>
+</tr>
+<tr>
+<td>object → category</td>
+<td><code>df["x"].astype("category")</code></td>
+<td>codes 0, 1, 2…: <code>.cat.codes</code></td>
+</tr>
+<tr>
+<td>object (yes/no) → bool</td>
+<td><code>df["x"].map({"yes": True, "no": False})</code></td>
+<td>values missing from the dictionary become <code>NaN</code></td>
+</tr>
+<tr>
+<td>bool → number</td>
+<td><code>df["x"].astype(int)</code></td>
+<td><code>True</code> → 1, <code>False</code> → 0</td>
+</tr>
+<tr>
+<td>several columns at once</td>
+<td><code>df.astype({"a": float, "b": "category"})</code></td>
+<td>dictionary column → type</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Example</strong> – a table where everything was loaded with the wrong type:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df = pd.DataFrame({
+    &quot;price&quot;: [&quot;12,50&quot;, &quot;8&quot;, &quot;n/a&quot;],
+    &quot;count&quot;: [&quot;3&quot;, &quot;10&quot;, &quot;7&quot;],
+    &quot;date_text&quot;: [&quot;01.03.2024&quot;, &quot;15.03.2024&quot;, &quot;02.04.2024&quot;],
+    &quot;date_num&quot;: [20240301, 20240315, 20240402],
+    &quot;unix&quot;: [1709251200, 1710460800, 1712016000],
+    &quot;paid&quot;: [&quot;yes&quot;, &quot;no&quot;, &quot;yes&quot;],
+})
+df.dtypes</code></pre>
+<pre class="code-out"><code>price        object
+count        object
+date_text    object
+date_num      int64
+unix          int64
+paid         object
+dtype: object</code></pre>
+</div>
+
+<p><strong>object → number</strong> – <code>astype</code> when all values are valid numbers, <code>to_numeric(errors="coerce")</code> when there may be junk such as <code>"n/a"</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df[&quot;count&quot;] = df[&quot;count&quot;].astype(&quot;int64&quot;)
+df[&quot;price&quot;] = pd.to_numeric(df[&quot;price&quot;].str.replace(&quot;,&quot;, &quot;.&quot;), errors=&quot;coerce&quot;)
+print(df[[&quot;price&quot;, &quot;count&quot;]])
+print(df[[&quot;price&quot;, &quot;count&quot;]].dtypes)</code></pre>
+<pre class="code-out stream"><code>   price  count
+0   12.5      3
+1    8.0     10
+2    NaN      7
+price    float64
+count      int64
+dtype: object</code></pre>
+</div>
+
+<p><strong>object → date and number → date</strong> – text with a format, a <code>YYYYMMDD</code> number via text, Unix time with <code>unit</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>df[&quot;date_text&quot;] = pd.to_datetime(df[&quot;date_text&quot;], format=&quot;%d.%m.%Y&quot;)
+df[&quot;date_num&quot;] = pd.to_datetime(df[&quot;date_num&quot;].astype(str), format=&quot;%Y%m%d&quot;)
+df[&quot;unix&quot;] = pd.to_datetime(df[&quot;unix&quot;], unit=&quot;s&quot;)
+print(df[[&quot;date_text&quot;, &quot;date_num&quot;, &quot;unix&quot;]])
+print(df[[&quot;date_text&quot;, &quot;date_num&quot;, &quot;unix&quot;]].dtypes)</code></pre>
+<pre class="code-out stream"><code>   date_text   date_num       unix
+0 2024-03-01 2024-03-01 2024-03-01
+1 2024-03-15 2024-03-15 2024-03-15
+2 2024-04-02 2024-04-02 2024-04-02
+date_text    datetime64[ns]
+date_num     datetime64[ns]
+unix         datetime64[ns]
+dtype: object</code></pre>
+</div>
+
+<p><strong>date → number and date → text</strong></p>
+
+<div class="code-block">
+<pre class="code-in"><code>df[&quot;year&quot;] = df[&quot;date_text&quot;].dt.year
+df[&quot;month&quot;] = df[&quot;date_text&quot;].dt.month
+df[&quot;days_since&quot;] = (df[&quot;date_text&quot;] - df[&quot;date_text&quot;].min()).dt.days
+df[&quot;label&quot;] = df[&quot;date_text&quot;].dt.strftime(&quot;%d/%m/%Y&quot;)
+df[[&quot;date_text&quot;, &quot;year&quot;, &quot;month&quot;, &quot;days_since&quot;, &quot;label&quot;]]</code></pre>
+<pre class="code-out"><code>   date_text  year  month  days_since       label
+0 2024-03-01  2024      3           0  01/03/2024
+1 2024-03-15  2024      3          14  15/03/2024
+2 2024-04-02  2024      4          32  02/04/2024</code></pre>
+</div>
+
+<p><strong>object → bool → number, number → text</strong></p>
+
+<div class="code-block">
+<pre class="code-in"><code>df[&quot;paid&quot;] = df[&quot;paid&quot;].map({&quot;yes&quot;: True, &quot;no&quot;: False})
+df[&quot;paid_num&quot;] = df[&quot;paid&quot;].astype(&quot;int64&quot;)
+df[&quot;count_text&quot;] = df[&quot;count&quot;].astype(str)
+print(df[[&quot;paid&quot;, &quot;paid_num&quot;, &quot;count_text&quot;]])
+print(df[[&quot;paid&quot;, &quot;paid_num&quot;, &quot;count_text&quot;]].dtypes)</code></pre>
+<pre class="code-out stream"><code>    paid  paid_num count_text
+0   True         1          3
+1  False         0         10
+2   True         1          7
+paid            bool
+paid_num       int64
+count_text    object
+dtype: object</code></pre>
+</div>
+
+<p><strong>Watch out for <code>NaN</code></strong> – <code>astype(int)</code> fails on a column with missing values, <code>Int64</code> works:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>s = pd.Series([1.0, np.nan, 3.0])
+# s.astype(int)  -&gt; IntCastingNaNError: Cannot convert non-finite values (NA or inf) to integer
+s.astype(&quot;Int64&quot;)</code></pre>
+<pre class="code-out"><code>0       1
+1    &lt;NA&gt;
+2       3
+dtype: Int64</code></pre>
+</div>
+
+<p><strong>Other ways to get a date</strong> – from separate columns, from an Excel number, and invalid values as <code>NaT</code>:</p>
+
+<div class="code-block">
+<pre class="code-in"><code>d = pd.DataFrame({&quot;year&quot;: [2024, 2024], &quot;month&quot;: [3, 12], &quot;day&quot;: [1, 24]})
+print(pd.to_datetime(d[[&quot;year&quot;, &quot;month&quot;, &quot;day&quot;]]))
+
+excel = pd.Series([45352, 45366])
+print(pd.to_datetime(excel, unit=&quot;D&quot;, origin=&quot;1899-12-30&quot;))
+
+print(pd.to_datetime(pd.Series([&quot;2024-03-01&quot;, &quot;not a date&quot;]), errors=&quot;coerce&quot;))</code></pre>
+<pre class="code-out stream"><code>0   2024-03-01
+1   2024-12-24
+dtype: datetime64[ns]
+0   2024-03-01
+1   2024-03-15
+dtype: datetime64[ns]
+0   2024-03-01
+1          NaT
+dtype: datetime64[ns]</code></pre>
+</div>
+
+<hr />
+<h2>Grouping</h2>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>df.groupby("a")["x"].mean()</code></td>
+<td>mean of <code>x</code> for each group <code>a</code> (also <code>sum</code>, <code>count</code>)</td>
+</tr>
+<tr>
+<td><code>pd.pivot_table(df, index="a", columns="b", values="x", aggfunc="mean")</code></td>
+<td>pivot table</td>
+</tr>
+<tr>
+<td><code>pd.crosstab(df["a"], df["b"])</code></td>
+<td>counts of combinations (also a confusion matrix)</td>
+</tr>
+<tr>
+<td><code>df.pivot(index="a", columns="b", values="x")</code></td>
+<td>reshapes the table without aggregation</td>
+</tr>
+</tbody>
+</table>
+
+<hr />
+<h2>Discretization and normalization</h2>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pd.cut(x, bins=3)</code></td>
+<td><strong>equal-width</strong> – intervals of the same width</td>
+</tr>
+<tr>
+<td><code>pd.cut(x, bins=[18, 24, 28, 32], labels=[1, 2, 3])</code></td>
+<td>own boundaries and names</td>
+</tr>
+<tr>
+<td><code>pd.qcut(x, q=3)</code></td>
+<td><strong>equal-frequency</strong> – intervals with the same number of records</td>
+</tr>
+<tr>
+<td><code>labels=["bad", "medium", "great"]</code></td>
+<td>category names, <strong>starting from the lowest values</strong></td>
+</tr>
+<tr>
+<td><code>(x - x.min()) / (x.max() - x.min())</code></td>
+<td>min-max to <code>&lt;0, 1&gt;</code></td>
+</tr>
+<tr>
+<td><code>2 * (x - x.min()) / (x.max() - x.min()) - 1</code></td>
+<td>min-max to <code>&lt;-1, 1&gt;</code></td>
+</tr>
+<tr>
+<td><code>minmax_scale(x, feature_range=(-1, 1))</code></td>
+<td>the same via sklearn</td>
+</tr>
+<tr>
+<td><code>(x - x.mean()) / x.std()</code>, <code>scale(x)</code></td>
+<td>standardization (mean 0, deviation 1)</td>
+</tr>
+<tr>
+<td><code>pd.get_dummies(X)</code></td>
+<td>text columns to 0/1 columns (before a model)</td>
+</tr>
+</tbody>
+</table>
+
+<hr />
+<h2>Charts</h2>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Chart</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>df["x"].value_counts().sort_index().plot(kind="bar")</code></td>
+<td>bar chart of counts</td>
+</tr>
+<tr>
+<td><code>plt.hist(df["x"], bins=30)</code></td>
+<td>histogram</td>
+</tr>
+<tr>
+<td><code>plt.boxplot(df["x"])</code></td>
+<td>boxplot including outliers; <code>showfliers=False</code> hides them</td>
+</tr>
+<tr>
+<td><code>plt.scatter(df["x"], df["y"], c=clusters)</code></td>
+<td>scatter plot, colors by cluster</td>
+</tr>
+<tr>
+<td><code>pd.plotting.scatter_matrix(df[cols])</code></td>
+<td>scatterplot matrix</td>
+</tr>
+<tr>
+<td><code>sns.heatmap(df[cols].corr(), annot=True, cmap="coolwarm")</code></td>
+<td>correlogram</td>
+</tr>
+<tr>
+<td><code>plot_tree(tree, feature_names=..., class_names=..., filled=True)</code></td>
+<td>decision tree (<code>export_text</code> as text)</td>
+</tr>
+<tr>
+<td><code>shc.dendrogram(shc.linkage(df, method="average"))</code></td>
+<td>dendrogram</td>
+</tr>
+<tr>
+<td><code>plt.title()</code>, <code>plt.xlabel()</code>, <code>plt.ylabel()</code>, <code>plt.show()</code></td>
+<td>title, axes, display</td>
+</tr>
+</tbody>
+</table>
+
+<hr />
+<h2>Models</h2>
+<p>Always the same: <strong>split → <code>fit</code> on the training set → <code>predict</code> on the test set → evaluate.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Class / function</th>
+<th>Evaluation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>split</td>
+<td><code>train_test_split(X, y, test_size=0.2, random_state=1)</code></td>
+<td>90:10 → <code>0.1</code>, 80:20 → <code>0.2</code>, 70:30 → <code>0.3</code></td>
+</tr>
+<tr>
+<td>linear regression</td>
+<td><code>LinearRegression()</code></td>
+<td><code>r2_score</code>, <code>mean_absolute_error</code>, <code>mean_squared_error</code>, RMSE = <code>np.sqrt(mse)</code></td>
+</tr>
+<tr>
+<td>decision tree</td>
+<td><code>DecisionTreeClassifier(max_depth=3)</code></td>
+<td><code>accuracy_score</code>, <code>precision_score</code>, <code>recall_score</code>, <code>f1_score</code> (<code>average="macro"</code>)</td>
+</tr>
+<tr>
+<td>naive Bayes</td>
+<td><code>GaussianNB()</code>, <code>CategoricalNB()</code></td>
+<td><code>confusion_matrix</code> or <code>pd.crosstab(y_test, y_pred)</code></td>
+</tr>
+<tr>
+<td>k-NN</td>
+<td><code>KNeighborsClassifier(n_neighbors=5)</code></td>
+<td><code>classification_report(y_test, y_pred)</code> – everything at once</td>
+</tr>
+<tr>
+<td>k-means</td>
+<td><code>KMeans(n_clusters=3)</code> → <code>.labels_</code>, <code>.cluster_centers_</code></td>
+<td><code>pd.crosstab</code> with the actual classes</td>
+</tr>
+<tr>
+<td>hierarchical clustering</td>
+<td><code>AgglomerativeClustering(n_clusters=3, linkage="average")</code></td>
+<td>dendrogram</td>
+</tr>
+<tr>
+<td>association rules</td>
+<td><code>TransactionEncoder</code> → <code>apriori(df, min_support=0.2, use_colnames=True)</code> → <code>association_rules(..., metric="confidence")</code></td>
+<td><code>support</code>, <code>confidence</code>, <code>lift</code></td>
+</tr>
+</tbody>
+</table>
+
+<hr />
+<h2>Test: wine – solution</h2>
+<p>Dataset <code>winequality-red.csv</code>, target attribute <code>quality</code> (grade 0–10). The test variants differ only in the split ratio, the type of discretization / normalization and the model.</p>
+<table>
+<thead>
+<tr>
+<th>In the assignment</th>
+<th>Column</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>acids</td>
+<td><code>fixed acidity</code>, <code>volatile acidity</code>, <code>citric acid</code></td>
+</tr>
+<tr>
+<td>amount of SO₂</td>
+<td><code>free sulfur dioxide</code>, <code>total sulfur dioxide</code></td>
+</tr>
+<tr>
+<td>residual sugar, salts, density</td>
+<td><code>residual sugar</code>, <code>chlorides</code>, <code>density</code></td>
+</tr>
+<tr>
+<td>sulphates, alcohol</td>
+<td><code>sulphates</code>, <code>alcohol</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>1. Loading</strong> – the separator is <code>;</code>, <code>quality</code> is a grade → category.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>wine = pd.read_csv(&quot;winequality-red.csv&quot;, sep=&quot;;&quot;)
+wine[&quot;quality&quot;] = wine[&quot;quality&quot;].astype(&quot;category&quot;)
+wine.info()</code></pre>
+<pre class="code-out stream"><code>&lt;class &#x27;pandas.core.frame.DataFrame&#x27;&gt;
+RangeIndex: 1599 entries, 0 to 1598
+Data columns (total 12 columns):
+ #   Column                Non-Null Count  Dtype
+---  ------                --------------  -----
+ 0   fixed acidity         1599 non-null   float64
+ 1   volatile acidity      1599 non-null   float64
+ 2   citric acid           1599 non-null   float64
+ 3   residual sugar        1599 non-null   float64
+ 4   chlorides             1599 non-null   float64
+ 5   free sulfur dioxide   1599 non-null   float64
+ 6   total sulfur dioxide  1599 non-null   float64
+ 7   density               1599 non-null   float64
+ 8   pH                    1599 non-null   float64
+ 9   sulphates             1599 non-null   float64
+ 10  alcohol               1599 non-null   float64
+ 11  quality               1599 non-null   category
+dtypes: category(1), float64(11)
+memory usage: 139.3 KB</code></pre>
+</div>
+
+<p><strong>2. Bar chart of quality and boxplot of pH</strong> (outliers are shown as circles).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>wine[&quot;quality&quot;].value_counts().sort_index().plot(kind=&quot;bar&quot;)
+plt.title(&quot;Count of quality grades&quot;)
+plt.show()
+
+plt.boxplot(wine[&quot;pH&quot;])
+plt.title(&quot;pH&quot;)
+plt.show()</code></pre>
+<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-1.png" alt="chart 1">
+<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-2.png" alt="chart 2">
+</div>
+
+<p><strong>3.–4. Copy, target attribute to a number and normalization</strong> (<code>quality_scaled</code> to <code>&lt;-1, 1&gt;</code>).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>wine1 = wine.copy()
+wine1[&quot;quality&quot;] = wine1[&quot;quality&quot;].astype(int)
+q = wine1[&quot;quality&quot;]
+wine1[&quot;quality_01&quot;] = (q - q.min()) / (q.max() - q.min())               # &lt;0, 1&gt;
+wine1[&quot;quality_scaled&quot;] = 2 * (q - q.min()) / (q.max() - q.min()) - 1   # &lt;-1, 1&gt;
+wine1[[&quot;quality&quot;, &quot;quality_01&quot;, &quot;quality_scaled&quot;]].drop_duplicates().sort_values(&quot;quality&quot;)</code></pre>
+<pre class="code-out"><code>     quality  quality_01  quality_scaled
+459        3         0.0            -1.0
+18         4         0.2            -0.6
+0          5         0.4            -0.2
+3          6         0.6             0.2
+7          7         0.8             0.6
+267        8         1.0             1.0</code></pre>
+</div>
+
+<p><strong>5. Correlogram and the most correlated attributes</strong> – by absolute value, without the attribute itself.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>cols = [&quot;fixed acidity&quot;, &quot;volatile acidity&quot;, &quot;citric acid&quot;,
+        &quot;free sulfur dioxide&quot;, &quot;total sulfur dioxide&quot;, &quot;pH&quot;]
+corr = wine1[cols].corr()
+sns.heatmap(corr, annot=True, fmt=&quot;.2f&quot;, cmap=&quot;coolwarm&quot;, vmin=-1, vmax=1)
+plt.show()
+
+top = corr[&quot;citric acid&quot;].drop(&quot;citric acid&quot;).abs().sort_values(ascending=False)
+selected = [&quot;citric acid&quot;] + list(top.index[:2])
+print(selected)</code></pre>
+<pre class="code-out stream"><code>[&#x27;citric acid&#x27;, &#x27;fixed acidity&#x27;, &#x27;volatile acidity&#x27;]</code></pre>
+<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-3.png" alt="chart 3">
+</div>
+
+<p><strong>6.–8. Linear regression (90:10) and MAE, MSE, RMSE</strong></p>
+
+<div class="code-block">
+<pre class="code-in"><code>from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, mean_squared_error
+
+X_train, X_test, y_train, y_test = train_test_split(wine1[selected], wine1[&quot;quality_scaled&quot;],
+                                                    test_size=0.1, random_state=1)
+model = LinearRegression()
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+
+mse = mean_squared_error(y_test, y_pred)
+print(&quot;MAE: &quot;, round(mean_absolute_error(y_test, y_pred), 4))
+print(&quot;MSE: &quot;, round(mse, 4))
+print(&quot;RMSE:&quot;, round(np.sqrt(mse), 4))</code></pre>
+<pre class="code-out stream"><code>MAE:  0.1952
+MSE:  0.0585
+RMSE: 0.2418</code></pre>
+</div>
+
+<p><strong>9.–10. Discretization into 3 categories</strong> – <code>cut</code> = equal-width, <code>qcut</code> = equal-frequency. The category has to be converted back to a number first.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>wine2 = wine.copy()
+quality = wine2[&quot;quality&quot;].astype(int)
+wine2[&quot;cat&quot;] = pd.cut(quality, bins=3, labels=[&quot;bad&quot;, &quot;medium&quot;, &quot;great&quot;])       # equal-width
+wine2[&quot;cat_q&quot;] = pd.qcut(quality, q=3, labels=[&quot;bad&quot;, &quot;medium&quot;, &quot;great&quot;])      # equal-frequency
+print(wine2[&quot;cat&quot;].value_counts(sort=False))
+print(wine2[&quot;cat_q&quot;].value_counts(sort=False))</code></pre>
+<pre class="code-out stream"><code>cat
+bad         63
+medium    1319
+great      217
+Name: count, dtype: int64
+cat_q
+bad       744
+medium    638
+great     217
+Name: count, dtype: int64</code></pre>
+</div>
+
+<p><strong>11.–13. Decision tree (80:20) with depth 3 and plotting it</strong></p>
+
+<div class="code-block">
+<pre class="code-in"><code>from sklearn.tree import DecisionTreeClassifier, plot_tree
+
+X = wine2[[&quot;alcohol&quot;, &quot;pH&quot;, &quot;sulphates&quot;, &quot;residual sugar&quot;]]
+X_train, X_test, y_train, y_test = train_test_split(X, wine2[&quot;cat&quot;], test_size=0.2, random_state=1)
+tree = DecisionTreeClassifier(max_depth=3, random_state=1)
+tree.fit(X_train, y_train)
+y_pred = tree.predict(X_test)
+
+plt.figure(figsize=(18, 8))
+plot_tree(tree, feature_names=list(X.columns), class_names=list(tree.classes_), filled=True, fontsize=9)
+plt.show()</code></pre>
+<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-4.png" alt="chart 4">
+</div>
+
+<p><strong>14. Evaluation – accuracy, precision, recall, F1, confusion matrix</strong> (with 3 classes <code>average="macro"</code>).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+
+print(&quot;accuracy: &quot;, round(accuracy_score(y_test, y_pred), 3))
+print(&quot;precision:&quot;, round(precision_score(y_test, y_pred, average=&quot;macro&quot;, zero_division=0), 3))
+print(&quot;recall:   &quot;, round(recall_score(y_test, y_pred, average=&quot;macro&quot;, zero_division=0), 3))
+print(&quot;F1:       &quot;, round(f1_score(y_test, y_pred, average=&quot;macro&quot;, zero_division=0), 3))
+print(pd.crosstab(y_test, y_pred, rownames=[&quot;actual&quot;], colnames=[&quot;predicted&quot;]))</code></pre>
+<pre class="code-out stream"><code>accuracy:  0.847
+precision: 0.428
+recall:    0.394
+F1:        0.4
+predicted  great  medium
+actual
+bad            0      14
+medium        10     264
+great          7      25</code></pre>
+</div>
+
+<p><strong>Variant: standardization + k-NN (80:20)</strong> – salts = <code>chlorides</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from sklearn.neighbors import KNeighborsClassifier
+
+wine1 = wine.copy()
+wine1[&quot;quality_cat&quot;] = pd.cut(wine1[&quot;quality&quot;].astype(int), bins=3, labels=[&quot;poor&quot;, &quot;good&quot;, &quot;great&quot;])
+cols = [&quot;alcohol&quot;, &quot;sulphates&quot;, &quot;density&quot;, &quot;chlorides&quot;]
+wine1[cols] = (wine1[cols] - wine1[cols].mean()) / wine1[cols].std()
+
+X_train, X_test, y_train, y_test = train_test_split(wine1[cols], wine1[&quot;quality_cat&quot;], test_size=0.2, random_state=1)
+knn = KNeighborsClassifier(n_neighbors=5)
+knn.fit(X_train, y_train)
+y_pred = knn.predict(X_test)
+print(&quot;accuracy:&quot;, round(accuracy_score(y_test, y_pred), 3))
+print(pd.crosstab(y_test, y_pred, rownames=[&quot;actual&quot;], colnames=[&quot;predicted&quot;]))</code></pre>
+<pre class="code-out stream"><code>accuracy: 0.828
+predicted  good  great  poor
+actual
+poor         14      0     0
+good        254     19     1
+great        21     11     0</code></pre>
+</div>
+
+<p><strong>Variant: k-means (k=3)</strong> – the 3 attributes most correlated with <code>free sulfur dioxide</code>, normalization to <code>&lt;-1, 1&gt;</code>, chart of density and residual sugar. Centers in the original units = cluster means via <code>groupby</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from sklearn.cluster import KMeans
+
+wine2 = wine.copy()
+corr = wine2.drop(columns=&quot;quality&quot;).corr()
+top3 = corr[&quot;free sulfur dioxide&quot;].drop(&quot;free sulfur dioxide&quot;).abs().sort_values(ascending=False).head(3)
+cols = [&quot;free sulfur dioxide&quot;] + list(top3.index)
+print(cols)
+
+X = 2 * (wine2[cols] - wine2[cols].min()) / (wine2[cols].max() - wine2[cols].min()) - 1
+kmeans = KMeans(n_clusters=3, random_state=1, n_init=10)
+wine2[&quot;cluster&quot;] = kmeans.fit(X).labels_
+
+centers = wine2.groupby(&quot;cluster&quot;)[[&quot;density&quot;, &quot;residual sugar&quot;]].mean()
+plt.scatter(wine2[&quot;density&quot;], wine2[&quot;residual sugar&quot;], c=wine2[&quot;cluster&quot;], s=10, alpha=0.6)
+plt.scatter(centers[&quot;density&quot;], centers[&quot;residual sugar&quot;], c=&quot;red&quot;, marker=&quot;X&quot;, s=200, label=&quot;centers&quot;)
+plt.xlabel(&quot;density&quot;)
+plt.ylabel(&quot;residual sugar&quot;)
+plt.legend()
+plt.show()</code></pre>
+<pre class="code-out stream"><code>[&#x27;free sulfur dioxide&#x27;, &#x27;total sulfur dioxide&#x27;, &#x27;residual sugar&#x27;, &#x27;fixed acidity&#x27;]</code></pre>
+<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-5.png" alt="chart 5">
+</div>
+
+</section>

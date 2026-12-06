@@ -1,0 +1,838 @@
+<!-- ===== Exercise 7: Predictive DM methods ===== -->
+<section id="exercise-7-predictive-dm-methods" class="sekcia" hidden>
+
+<p class="subory">Downloads: <a href="cvicenia/cvicenie_7.ipynb" download><code>cvicenie_7.ipynb</code></a> (assignment), <a href="cvicenia/cvicenie_7_riesenie.ipynb" download><code>cvicenie_7_riesenie.ipynb</code></a> (solution), <a href="cvicenia/Salary_Data.csv" download><code>Salary_Data.csv</code></a>, <a href="cvicenia/state.csv" download><code>state.csv</code></a>, <a href="cvicenia/CO2.csv" download><code>CO2.csv</code></a></p>
+
+<p>👉 <strong>In this exercise you will:</strong></p>
+<ul>
+<li>get familiar with the basic predictive data mining methods – regression and classification,</li>
+<li>build simple linear and multiple regression models,</li>
+<li>evaluate the regression models using useful metrics such as MAE, MSE or RMSE,</li>
+<li>use basic classification methods:
+<ul>
+<li>decision trees,</li>
+<li>the naive Bayes classifier,</li>
+<li>k-nearest neighbors (k-NN),</li>
+</ul>
+</li>
+<li>interpret the results using charts, contingency tables and metrics such as precision, accuracy, recall and F1-score.</li>
+</ul>
+<hr />
+
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt</code></pre>
+</div>
+
+<h2>Linear regression – introduction</h2>
+<p>Linear regression is a method used to find the relationship between two variables.
+Imagine we want to find out how the <strong>number of years of experience</strong> affects <strong>income</strong>. We expect that the more years a person works, the higher their income can be – and this relationship can be described by a <strong>straight line</strong>.</p>
+<p>👉 Simply put:<br />
+We are trying to find the <strong>best-fitting line</strong> that expresses the relationship between years of experience and income.</p>
+<h3>🎓 Example</h3>
+<p>Imagine you are following a group of students who have started part-time jobs.</p>
+<ul>
+<li>Someone with 1 year of experience earns about €7 a day.</li>
+<li>Someone with 5 years of experience already earns around €15 a day.</li>
+<li>Someone with 10 years of experience maybe €30 a day.</li>
+</ul>
+<p>If we plot these points in a chart, we see that they can be approximated by a <strong>straight line</strong>.<br />
+This line then lets us <strong>estimate income even for values we don't have directly in the data</strong> (e.g. for 7 or 15 years of experience).</p>
+<hr />
+
+<h2>Practical implementation of a linear regression model</h2>
+<p>In this part we show a <strong>practical implementation of a linear regression model</strong>, focusing on a few basic <strong>MUST HAVE steps</strong> that repeat for both <strong>classification</strong> and <strong>regression models</strong>.</p>
+<hr />
+<h2>🚀 Procedure</h2>
+<p>We will go <strong>step by step</strong> and explain everything on a simple linear regression. We will work with the publicly available dataset <strong><code>Salary_Data.csv</code></strong>, which contains two attributes:</p>
+<ul>
+<li><strong><code>YearsExperience</code></strong> – number of years of experience</li>
+<li><strong><code>Salary</code></strong> – salary</li>
+</ul>
+<hr />
+<h2>MUST HAVE steps</h2>
+<h3>1️⃣ Defining the variables X and y</h3>
+<p>Right after loading the dataset we always have to define the predictor attributes and the target attribute:</p>
+<ul>
+<li><strong><code>X</code></strong> – the <strong>predictor attribute(s)</strong></li>
+<li><strong><code>y</code></strong> – the <strong>target (predicted) attribute</strong></li>
+</ul>
+<h4>In our case (linear regression):</h4>
+<blockquote>
+<p>💬 In our task we predict <strong>Salary</strong> based on <strong>years of experience (YearsExperience)</strong>.</p>
+<div class="code-block"><pre class="code-snippet"><code>X = data[[&quot;YearsExperience&quot;]]
+y = data[&quot;Salary&quot;]</code></pre></div>
+</blockquote>
+<p>If you wanted to predict the target attribute from all other attributes with other models, such as <strong>Random Forest</strong>, the procedure and basic principle stay the same, and you store <strong>all attributes except the target</strong> in <strong><code>X</code></strong>. In code it can look like this:</p>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>X = data.drop(&quot;Target attribute&quot;, axis=1)
+y = data[&quot;Target attribute&quot;]</code></pre></div>
+</blockquote>
+
+<div class="code-block">
+<pre class="code-in"><code>#Practical implementation as an example
+import pandas as pd
+
+salary = pd.read_csv(&quot;Salary_Data.csv&quot;)
+#salary.head()
+
+X = salary[[&quot;YearsExperience&quot;]]
+y = salary[&quot;Salary&quot;]</code></pre>
+</div>
+
+<h3>2️⃣ Splitting the data into a training and a test set</h3>
+<p>The second step is to <strong>split the dataset</strong> into a <strong>training</strong> and a <strong>test part</strong>, so that we can train the model on the training data and then check how well the model performs on new data.</p>
+<h4>Practical implementation:</h4>
+<blockquote>
+<p>💬 We use <strong>70 % of the data for training</strong> and <strong>30 % for testing</strong>. You can also choose other ratios, e.g. 80:20.<br />
+For the split we use <strong><code>train_test_split</code></strong> from the <strong>scikit-learn</strong> library.</p>
+<div class="code-block"><pre class="code-snippet"><code>from sklearn.model_selection import train_test_split
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)</code></pre></div>
+</blockquote>
+<h4>Notes:</h4>
+<ul>
+<li><strong><code>test_size=0.3</code></strong> → 30 % of the data goes into the test set</li>
+<li><strong><code>random_state=1</code></strong> → makes sure the split is always the same (reproducible)</li>
+<li>After the split we can check the dimensions of the data:</li>
+</ul>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>X_train.shape, X_test.shape</code></pre></div>
+</blockquote>
+<p>The basic principle is the same for all models:</p>
+<ul>
+<li><strong><code>X_train</code>, <code>y_train</code></strong> → the data the model learns from</li>
+<li><strong><code>X_test</code>, <code>y_test</code></strong> → the data the model is tested on</li>
+</ul>
+
+<div class="code-block">
+<pre class="code-in"><code># Practical implementation
+from sklearn.model_selection import train_test_split
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
+
+#the dataset has 30 records, so 70 percent is 21 examples, which are used to train the model
+#the remaining 9 examples (30 percent) are used to test the model
+X_train.shape, X_test.shape</code></pre>
+<pre class="code-out"><code>((21, 1), (9, 1))</code></pre>
+</div>
+
+<h3>3️⃣ Creating and training the model</h3>
+<p>The third step is <strong>creating the model</strong>.<br />
+Each model has its OWN command for initialization.<br />
+In our case we use the <strong>linear regression</strong> model from <code>sklearn.linear_model</code>.</p>
+<h4>Practical implementation:</h4>
+<blockquote>
+<p>💬 We create the model object and then <strong>train (fit)</strong> it on the <strong>training data</strong> <code>X_train</code> and <code>y_train</code>.</p>
+<div class="code-block"><pre class="code-snippet"><code>from sklearn.linear_model import LinearRegression
+
+# create the model
+model = LinearRegression()
+
+# train (fit) the model on the training data
+model.fit(X_train, y_train)</code></pre></div>
+</blockquote>
+<h4>Note:</h4>
+<ul>
+<li><strong>Fitting = training the model</strong> → the model learns the relationship between the predictor attribute(s) and the target attribute</li>
+<li><strong>We always train the model on the training data (<code>X_train</code>, <code>y_train</code>)</strong>, never on the test data</li>
+</ul>
+
+<div class="code-block">
+<pre class="code-in"><code>#Practical implementation
+from sklearn.linear_model import LinearRegression
+
+model=LinearRegression()
+model.fit(X_train,y_train)</code></pre>
+<pre class="code-out"><code>LinearRegression()</code></pre>
+</div>
+
+<h3>4️⃣ Predicting values with the model</h3>
+<p>After training we can use the model to <strong>predict values for new data</strong>, for example the <strong>test set</strong>.</p>
+<h4>Practical implementation:</h4>
+<blockquote>
+<p>💬 We use the trained model to <strong>predict values for the test set</strong> <code>X_test</code>.</p>
+<div class="code-block"><pre class="code-snippet"><code># predict values
+y_pred = model.predict(X_test)</code></pre></div>
+</blockquote>
+<h4>Note:</h4>
+<ul>
+<li>We <strong>always predict on data the model has not seen yet</strong> (the test set)</li>
+<li>The <code>y_pred</code> values can then be used to evaluate the model's accuracy, for example with the metrics <strong>R², MAE or MSE</strong></li>
+</ul>
+
+<div class="code-block">
+<pre class="code-in"><code>y_pred = model.predict(X_test)</code></pre>
+</div>
+
+<h3>5️⃣ Visualizing and evaluating the model</h3>
+<p>After predicting the values we can <strong>visualize the comparison of actual and predicted values</strong> with a scatterplot and evaluate the model using metrics such as <strong>R²</strong> or <strong>MAPE</strong>.</p>
+<h4>Practical implementation – scatterplot:</h4>
+<blockquote>
+<p>💬 Comparing the predicted values with the test data.</p>
+<div class="code-block"><pre class="code-snippet"><code>import matplotlib.pyplot as plt
+
+plt.scatter(X_test, y_test, color=&#x27;green&#x27;, label=&#x27;Testing Data&#x27;)
+plt.plot(X_test, y_pred, color=&#x27;orange&#x27;, label=&#x27;Prediction Line&#x27;)
+plt.title(&#x27;Testing Data&#x27;)
+plt.xlabel(&#x27;YearsExperience&#x27;)
+plt.ylabel(&#x27;Salary&#x27;)
+plt.legend()
+plt.show()</code></pre></div>
+</blockquote>
+<h4>Practical implementation – evaluation with metrics:</h4>
+<blockquote>
+<p>💬 We use the <strong>R²</strong> and <strong>MAPE</strong> metrics. For other types of tasks we can also use <strong>MSE</strong> or <strong>MAE</strong>, or all of them. Keep in mind that the choice of suitable metrics depends on several things, such as the model, the type of task and the goal itself.</p>
+<div class="code-block"><pre class="code-snippet"><code>from sklearn.metrics import r2_score, mean_absolute_percentage_error
+
+r2 = r2_score(y_test, y_pred)
+mape = mean_absolute_percentage_error(y_test, y_pred)
+
+print(f&quot;R²: {r2:.4f}&quot;)
+print(f&quot;MAPE: {mape:.4f}&quot;)</code></pre></div>
+</blockquote>
+
+<div class="code-block">
+<pre class="code-in"><code>import matplotlib.pyplot as plt
+
+plt.scatter(X_test, y_test, color=&#x27;green&#x27;, label=&#x27;Testing Data&#x27;)
+plt.plot(X_test, y_pred, color=&#x27;orange&#x27;, label=&#x27;Prediction Line&#x27;)
+plt.title(&#x27;Testing Data&#x27;)
+plt.xlabel(&#x27;YearsExperience&#x27;)
+plt.ylabel(&#x27;Salary&#x27;)
+plt.legend()
+plt.show()</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-7-prediktivne-metody-dm-1.png" alt="chart 1">
+</div>
+
+<div class="code-block">
+<pre class="code-in"><code>from sklearn.metrics import r2_score, mean_absolute_percentage_error
+
+r2 = r2_score(y_test, y_pred)
+mape = mean_absolute_percentage_error(y_test, y_pred)
+
+print(f&quot;R²: {r2:.4f}&quot;)
+print(f&quot;MAPE: {mape:.4f}&quot;)</code></pre>
+<pre class="code-out stream"><code>R²: 0.9249
+MAPE: 0.0605</code></pre>
+</div>
+
+<h2>Legend has it that you must know this procedure not only for the credit test but also at MIDNIGHT in a bar with a drink in your hand!</h2>
+
+<hr />
+<h2>Multiple regression – introduction</h2>
+<p>Multiple regression is an <strong>extension of linear regression</strong> where we try to predict the dependent variable based on <strong>several independent variables</strong> at once.</p>
+<p>👉 Simply put:<br />
+We look for the <strong>best hyperplane</strong> that describes the relationship between several input variables and the output variable (the price).</p>
+<h3>🎓 Example</h3>
+<p>Imagine you want to predict the price of a property, which depends on several factors, such as:</p>
+<ul>
+<li>Floor area</li>
+<li>Number of rooms</li>
+<li>Location</li>
+<li>etc.</li>
+</ul>
+<hr />
+
+<h3>Task 2: Multiple regression</h3>
+<ol>
+<li>
+<p>Load the data about the individual US states into the dataframe <code>state</code>.<br />
+The data is available in the file <a href="https://peter.butka.website.tuke.sk/res/state.csv" target="_blank" rel="noopener">state.csv</a>, or you can download it from Moodle.
+Look through it, check for missing values and get familiar with the structure of the dataset.</p>
+</li>
+<li>
+<p>Define the predictor attributes <code>Illiteracy</code> and <code>Life_Exp</code> and the target attribute <code>Murder</code>, and store them in the variables X and y.
+Then split the data into a training and a test set in a 70 : 30 ratio.</p>
+</li>
+<li>
+<p>Create a multiple linear regression model <code>model2</code> and train it on the training data.</p>
+</li>
+<li>
+<p>Use the model to predict <code>Murder</code> values on the test set (<code>X_test</code>) and store the predicted values in the variable <code>y_pred</code>.</p>
+</li>
+<li>
+<p>Compare the actual and predicted values using a visualization (e.g. a scatterplot).</p>
+</li>
+<li>
+<p>Evaluate the accuracy of the model using the metrics:</p>
+<ul>
+<li>MAE – Mean Absolute Error</li>
+<li>MSE – Mean Squared Error</li>
+<li>RMSE – Root Mean Squared Error</li>
+</ul>
+</li>
+</ol>
+<blockquote>
+<p>💡 Multiple regression lets you include more predictor variables, so the model captures the dependence of the target variable better.</p>
+</blockquote>
+<hr />
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, mean_squared_error
+
+# 1. load the data (first column = state name)
+state = pd.read_csv(&quot;state.csv&quot;, index_col=0)
+
+# replace dots in column names with underscores (Life.Exp -&gt; Life_Exp)
+state = state.rename(columns={&quot;Life.Exp&quot;: &quot;Life_Exp&quot;, &quot;HS.Grad&quot;: &quot;HS_Grad&quot;})
+
+print(state.shape)
+print(state.isna().sum())
+state.head()</code></pre>
+<pre class="code-out stream"><code>(50, 8)
+Population    0
+Income        0
+Illiteracy    0
+Life_Exp      0
+Murder        0
+HS_Grad       0
+Frost         0
+Area          0
+dtype: int64</code></pre>
+<pre class="code-out"><code>            Population  Income  Illiteracy  Life_Exp  Murder  HS_Grad  Frost    Area
+Alabama           3615    3624         2.1     69.05    15.1     41.3     20   50708
+Alaska             365    6315         1.5     69.31    11.3     66.7    152  566432
+Arizona           2212    4530         1.8     70.55     7.8     58.1     15  113417
+Arkansas          2110    3378         1.9     70.66    10.1     39.9     65   51945
+California       21198    5114         1.1     71.71    10.3     62.6     20  156361</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 2. predictor attributes X, target attribute y and a 70 : 30 split
+X = state[[&quot;Illiteracy&quot;, &quot;Life_Exp&quot;]]
+y = state[&quot;Murder&quot;]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
+
+# 3. multiple regression model
+model2 = LinearRegression()
+model2.fit(X_train, y_train)
+print(&quot;Coefficients:&quot;, model2.coef_)
+print(&quot;Intercept:&quot;, model2.intercept_)
+
+# 4. prediction on the test set
+y_pred = model2.predict(X_test)
+
+# actual and predicted values side by side
+pd.DataFrame({&quot;actual&quot;: y_test, &quot;predicted&quot;: y_pred.round(2)})</code></pre>
+<pre class="code-out stream"><code>Coefficients: [ 2.96151421 -1.2529929 ]
+Intercept: 92.79675781448647</code></pre>
+<pre class="code-out"><code>                actual  predicted
+Nevada            11.5       7.78
+Oklahoma           6.4       6.57
+South Dakota       1.7       3.96
+Rhode Island       2.4       6.56
+Arizona            7.8       9.73
+Arkansas          10.1       9.89
+Wisconsin          3.0       4.05
+New Jersey         5.2       7.18
+Washington         4.3       4.71
+New York          10.9       8.54
+North Carolina    11.1      11.41
+South Carolina    11.6      14.45
+Michigan          11.1       6.96
+Oregon             4.2       4.20
+Maryland           8.5       7.48</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 5. chart: actual vs. predicted (points should be close to the line)
+plt.scatter(y_test, y_pred, color=&quot;green&quot;)
+plt.plot([0, 16], [0, 16], color=&quot;orange&quot;, linestyle=&quot;--&quot;)
+plt.xlabel(&quot;Actual Murder value&quot;)
+plt.ylabel(&quot;Predicted Murder value&quot;)
+plt.title(&quot;Multiple regression&quot;)
+plt.show()
+
+# 6. metrics
+mae = mean_absolute_error(y_test, y_pred)
+mse = mean_squared_error(y_test, y_pred)
+rmse = np.sqrt(mse)
+print(&quot;MAE: &quot;, round(mae, 3))
+print(&quot;MSE: &quot;, round(mse, 3))
+print(&quot;RMSE:&quot;, round(rmse, 3))</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-7-prediktivne-metody-dm-riesenie-1.png" alt="chart 1">
+<pre class="code-out stream"><code>MAE:  1.771
+MSE:  5.143
+RMSE: 2.268</code></pre>
+</div>
+
+<h2>Decision tree – introduction</h2>
+<p>A decision tree is a <strong>machine learning method</strong> used for classification or regression. Think of it as a series of <strong>&quot;yes/no&quot; decisions</strong> that gradually lead to a prediction of the target variable.</p>
+<p>👉 Simply put:<br />
+A decision tree builds a <strong>hierarchical structure</strong> that lets you predict the category or value for new data.</p>
+<h3>🎓 Example</h3>
+<p>Imagine you work at a bank and want to predict whether a new client is a <strong>high or low credit risk</strong>:</p>
+<ul>
+<li>If the client has a high income and a stable repayment history, they fall into the <strong>&quot;low risk&quot;</strong> category.</li>
+<li>If they have a low income and don't repay regularly, they fall into the <strong>&quot;high risk&quot;</strong> category.</li>
+<li>If they have an average income but a high debt, they may fall into the <strong>&quot;medium risk&quot;</strong> category.</li>
+</ul>
+<p>The decision tree analyzes various attributes of the client (e.g. income, current debts, number of late payments) and decides which category the client belongs to.<br />
+This way the bank can <strong>predict the risk of a new client</strong> and take appropriate measures when approving a loan.</p>
+<hr />
+
+<h2>What is a Confusion Matrix?</h2>
+<p>A <strong>Confusion Matrix</strong> is a simple way to find out <strong>how well a classification model predicts the individual classes</strong>.<br />
+It compares the <strong>actual values (y_test)</strong> with the <strong>predicted values (y_pred)</strong>.</p>
+<hr />
+<h3>📊 Structure of a confusion matrix:</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Predicted: 0</th>
+<th>Predicted: 1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Actual: 0</strong></td>
+<td>✅ True Negative (TN)</td>
+<td>❌ False Positive (FP)</td>
+</tr>
+<tr>
+<td><strong>Actual: 1</strong></td>
+<td>❌ False Negative (FN)</td>
+<td>✅ True Positive (TP)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h3>💬 How to read it?</h3>
+<ul>
+<li><strong>True Positive (TP):</strong> the example belongs to class 1 and the model predicted class 1</li>
+<li><strong>True Negative (TN):</strong> the example belongs to class 0 and the model predicted class 0</li>
+<li><strong>False Positive (FP):</strong> the example belongs to class 0 and the model predicted class 1</li>
+<li><strong>False Negative (FN):</strong> the example belongs to class 1 and the model predicted class 0</li>
+</ul>
+<hr />
+<h3>🐍 Example in Python:</h3>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>from sklearn.metrics import confusion_matrix
+import numpy as np
+
+# Actual and predicted values
+y_test = np.array([0, 1, 0, 1, 0, 1, 1])
+y_pred = np.array([0, 0, 0, 1, 1, 1, 0])
+
+# Compute the confusion matrix
+cm = confusion_matrix(y_test, y_pred)
+print(cm)</code></pre></div>
+<p>Output:</p>
+<div class="code-block"><pre class="code-snippet"><code>[[2 1]
+ [1 3]]</code></pre></div>
+</blockquote>
+<hr />
+<h3>🔍 Interpreting the result:</h3>
+<p>From the matrix</p>
+<ul>
+<li><strong>TN = 2</strong> (2 zeros correctly predicted as 0)</li>
+<li><strong>FP = 1</strong> (1 zero wrongly predicted as 1)</li>
+<li><strong>FN = 1</strong> (1 one wrongly predicted as 0)</li>
+<li><strong>TP = 3</strong> (3 ones correctly predicted as 1)</li>
+</ul>
+<hr />
+<p>💡 <strong>Summary:</strong><br />
+A confusion matrix shows you <strong>how many predictions were correct and how many were wrong</strong>.<br />
+It is the basis for computing metrics such as <strong>accuracy</strong>, <strong>precision</strong>, <strong>recall</strong> and <strong>F1-score</strong>.</p>
+
+<h2>🧾 What is a Classification Report?</h2>
+<p>A <strong>Classification Report</strong> is a summary table of metrics that automatically computes the most important values for each class from the confusion matrix:</p>
+<ul>
+<li><strong>Precision</strong> – how many of the predictions of a given class were correct → TP / (TP + FP)</li>
+<li><strong>Recall (Sensitivity)</strong> – how many of the actual cases the model correctly identified → TP / (TP + FN)</li>
+<li><strong>F1-score</strong> – the harmonic mean of precision and recall → 2 * (Precision * Recall) / (Precision + Recall)</li>
+<li><strong>Support</strong> – the number of actual samples of the given class in the test set</li>
+</ul>
+<hr />
+<h3>🐍 Example in Python</h3>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>from sklearn.metrics import classification_report
+import numpy as np
+
+y_test = np.array([0, 1, 0, 1, 0, 1, 1])
+y_pred = np.array([0, 0, 0, 1, 1, 1, 0])
+
+report = classification_report(y_test, y_pred)
+print(report)</code></pre></div>
+</blockquote>
+<p>Copy this example and try changing the values of y_test and y_pred. Watch how these changes affect precision, recall and f1-score, and how they affect the macro avg. In this example the support is 3 and 4, because y_test contains three 0s and four 1s.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>
+from sklearn.metrics import classification_report
+import numpy as np
+
+y_test = np.array([0, 1, 0, 1, 0, 1, 1])
+y_pred = np.array([0, 1, 0, 0, 1, 1, 1])
+
+report = classification_report(y_test, y_pred)
+print(report)</code></pre>
+<pre class="code-out stream"><code>              precision    recall  f1-score   support
+
+           0       0.67      0.67      0.67         3
+           1       0.75      0.75      0.75         4
+
+    accuracy                           0.71         7
+   macro avg       0.71      0.71      0.71         7
+weighted avg       0.71      0.71      0.71         7</code></pre>
+</div>
+
+<hr />
+<h3>Task 3: Decision tree 🌳</h3>
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>
+<p>Load the <strong>CO2 data</strong> (or the bank client data) into a dataframe named <code>CO2</code>.</p>
+<ul>
+<li>The data is available in the csv file <a href="https://peter.butka.website.tuke.sk/res/CO2.csv" target="_blank" rel="noopener">CO2.csv</a> or in Moodle.</li>
+<li>Remove the <code>Plant</code> column and also <code>Unnamed: 0</code> if it is present in the dataset.</li>
+</ul>
+</li>
+<li>
+<p>Define the <strong>input and target attributes</strong>:</p>
+<ul>
+<li><code>X</code> = all attributes except <code>Treatment</code></li>
+<li><code>y</code> = the <code>Treatment</code> attribute</li>
+</ul>
+</li>
+<li>
+<p>Encode the <strong>categorical attributes</strong> in <code>X</code> using <strong>one-hot encoding</strong> so that the model can work with categorical variables too.</p>
+</li>
+<li>
+<p>Split the data into a <strong>training</strong> and a <strong>test set</strong> in a <strong>70:30</strong> ratio using <code>train_test_split</code>.</p>
+<ul>
+<li><code>X_train</code>, <code>X_test</code>, <code>y_train</code>, <code>y_test</code></li>
+</ul>
+</li>
+<li>
+<p>Create a <strong>decision tree model</strong> named <code>co2_tree</code> that predicts the value of the <code>Treatment</code> attribute based on all other attributes.</p>
+<ul>
+<li>Don't forget to <strong>train</strong> the model on the training data.</li>
+</ul>
+</li>
+<li>
+<p>Visualize the tree:</p>
+<ul>
+<li>show the <strong>text form</strong> of the decision tree,</li>
+<li>and then also the <strong>graphical form</strong> using a suitable library.</li>
+</ul>
+</li>
+<li>
+<p>After training the model, make a <strong>prediction on the test data</strong> and store the results in the variable <code>y_pred_tree</code>.</p>
+</li>
+<li>
+<p>Evaluate the model's performance:</p>
+<ul>
+<li>create a <strong>confusion matrix</strong> (contingency table),</li>
+<li>compute precision, recall and f1-score using <strong>classification_report</strong>.</li>
+</ul>
+</li>
+</ol>
+<blockquote>
+<p>💡 <strong>Tip:</strong><br />
+The metrics from the <strong>confusion matrix</strong> show you how well the model classifies the individual classes and where it makes mistakes.<br />
+For a complete evaluation you can use <code>classification_report</code> from the <strong>scikit-learn</strong> library.</p>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>from sklearn.tree import DecisionTreeClassifier, export_text, plot_tree
+from sklearn.metrics import classification_report
+
+# 1. load the data and drop the columns we don't need
+CO2 = pd.read_csv(&quot;CO2.csv&quot;)
+CO2 = CO2.drop(columns=[&quot;Unnamed: 0&quot;, &quot;Plant&quot;])
+print(CO2.head())
+
+# 2. input attributes X and target attribute y
+X = CO2.drop(columns=[&quot;Treatment&quot;])
+y = CO2[&quot;Treatment&quot;]
+
+# 3. one-hot encoding – the text column Type is split into Type_Quebec and Type_Mississippi
+X = pd.get_dummies(X)
+
+# 4. 70 : 30 split
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
+
+# 5. decision tree model (max. depth 3 so the tree stays readable)
+co2_tree = DecisionTreeClassifier(max_depth=3, random_state=1)
+co2_tree.fit(X_train, y_train)
+
+# 6a. text form of the tree
+print(export_text(co2_tree, feature_names=list(X.columns)))</code></pre>
+<pre class="code-out stream"><code>     Type   Treatment  conc  uptake
+0  Quebec  nonchilled    95    16.0
+1  Quebec  nonchilled   175    30.4
+2  Quebec  nonchilled   250    34.8
+3  Quebec  nonchilled   350    37.2
+4  Quebec  nonchilled   500    35.3
+|--- uptake &lt;= 19.15
+|   |--- conc &lt;= 135.00
+|   |   |--- uptake &lt;= 10.55
+|   |   |   |--- class: chilled
+|   |   |--- uptake &gt;  10.55
+|   |   |   |--- class: nonchilled
+|   |--- conc &gt;  135.00
+|   |   |--- class: chilled
+|--- uptake &gt;  19.15
+|   |--- Type_Mississippi &lt;= 0.50
+|   |   |--- uptake &lt;= 39.05
+|   |   |   |--- class: chilled
+|   |   |--- uptake &gt;  39.05
+|   |   |   |--- class: nonchilled
+|   |--- Type_Mississippi &gt;  0.50
+|   |   |--- uptake &lt;= 21.95
+|   |   |   |--- class: chilled
+|   |   |--- uptake &gt;  21.95
+|   |   |   |--- class: nonchilled</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 6b. graphical form of the tree
+plt.figure(figsize=(16, 8))
+plot_tree(co2_tree, feature_names=X.columns, class_names=co2_tree.classes_, filled=True)
+plt.show()
+
+# 7. prediction on the test data
+y_pred_tree = co2_tree.predict(X_test)
+
+# 8. confusion matrix and classification report
+print(pd.crosstab(y_test, y_pred_tree, rownames=[&quot;actual&quot;], colnames=[&quot;predicted&quot;]))
+print()
+print(classification_report(y_test, y_pred_tree))</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-7-prediktivne-metody-dm-riesenie-2.png" alt="chart 2">
+<pre class="code-out stream"><code>predicted   chilled  nonchilled
+actual
+chilled          11           5
+nonchilled        3           7
+
+              precision    recall  f1-score   support
+
+     chilled       0.79      0.69      0.73        16
+  nonchilled       0.58      0.70      0.64        10
+
+    accuracy                           0.69        26
+   macro avg       0.68      0.69      0.68        26
+weighted avg       0.71      0.69      0.70        26</code></pre>
+</div>
+
+<h2>4️⃣ Naive Bayes classifier – introduction</h2>
+<p>The naive Bayes classifier is a <strong>probabilistic classification method</strong> that uses <strong>Bayes' theorem</strong> and the assumption of <strong>independence of attributes</strong>.<br />
+It is especially suitable for fast classification with many input variables.</p>
+<p>👉 Simply put:<br />
+The model estimates the probability that a new record belongs to a specific class based on the <strong>probabilities of the values of the individual attributes</strong>. The example is then assigned to the class with the highest probability.</p>
+<hr />
+
+<h3>Task 4: Naive Bayes classifier</h3>
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>
+<p>Use the same split into a <strong>training</strong> and a <strong>test set</strong> (<code>test_data</code>) as for the decision tree. We will work with the same dataset as for the decision tree.</p>
+</li>
+<li>
+<p>Create a <strong>naive Bayes classifier</strong> for the target attribute <code>Treatment</code>.</p>
+<ul>
+<li>Use <strong>only the <code>conc</code> and <code>uptake</code> columns</strong> as input attributes.</li>
+</ul>
+</li>
+<li>
+<p>Predict the values for the test set and compare them with the real values using a <strong>contingency table (confusion matrix)</strong>.</p>
+</li>
+<li>
+<p>Print the classification report.</p>
+</li>
+<li>
+<p><strong>Second part of the task:</strong> classify the target attribute <code>Type</code>, but this time think about discretizing the input attributes.</p>
+<ul>
+<li>Use the <strong><code>conc</code> and <code>uptake</code> columns again</strong>, but first design a <strong>discretization of the input attributes</strong>. Discretize at least one of the input attributes. As a reminder, in the previous exercise we covered equal-width and equal-frequency discretization and discretization with fixed boundaries/intervals. Think about which type might make sense in this example and what its impact on the result and the accuracy of the model would be.</li>
+<li>Print the results on the test set as before (contingency table and classification report) and compare them with the previous model.</li>
+</ul>
+</li>
+</ol>
+<blockquote>
+<p>💡 <strong>Tips:</strong></p>
+<ul>
+<li>Discretizing the input variables helps naive Bayes with numeric attributes.</li>
+<li>Always make sure the test set is not used to train the model.</li>
+<li>The metric values help you evaluate how well the model handles prediction for each class.</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>from sklearn.naive_bayes import GaussianNB
+
+# 1. same split as for the tree -&gt; X_train, X_test, y_train, y_test
+# 2. inputs only conc and uptake, target Treatment
+nb = GaussianNB()
+nb.fit(X_train[[&quot;conc&quot;, &quot;uptake&quot;]], y_train)
+
+# 3. prediction and contingency table
+y_pred_nb = nb.predict(X_test[[&quot;conc&quot;, &quot;uptake&quot;]])
+print(pd.crosstab(y_test, y_pred_nb, rownames=[&quot;actual&quot;], colnames=[&quot;predicted&quot;]))
+print()
+
+# 4. classification report
+print(classification_report(y_test, y_pred_nb))</code></pre>
+<pre class="code-out stream"><code>predicted   chilled  nonchilled
+actual
+chilled           8           8
+nonchilled        2           8
+
+              precision    recall  f1-score   support
+
+     chilled       0.80      0.50      0.62        16
+  nonchilled       0.50      0.80      0.62        10
+
+    accuracy                           0.62        26
+   macro avg       0.65      0.65      0.62        26
+weighted avg       0.68      0.62      0.62        26</code></pre>
+</div>
+
+<div class="riesenie-text">
+<p><strong>Second part – target <code>Type</code> and discretization of the inputs.</strong></p>
+<ul>
+<li><code>conc</code> has only 7 distinct values (95, 175, 250, 350, 500, 675, 1000), so we treat each value as a separate category.</li>
+<li><code>uptake</code> is continuous – we split it into 4 <strong>equal-frequency</strong> intervals (<code>pd.qcut</code>) so that each interval has enough records (there are only 84 records).</li>
+<li>For comparison we first try <code>Type</code> with continuous inputs (<code>GaussianNB</code>), then with discretized ones (<code>CategoricalNB</code> – Bayes for categories).</li>
+</ul>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># target Type for the same rows as in the training and test set
+y_train_type = CO2.loc[X_train.index, &quot;Type&quot;]
+y_test_type = CO2.loc[X_test.index, &quot;Type&quot;]
+
+# a) without discretization
+nb_type = GaussianNB()
+nb_type.fit(X_train[[&quot;conc&quot;, &quot;uptake&quot;]], y_train_type)
+y_pred_type = nb_type.predict(X_test[[&quot;conc&quot;, &quot;uptake&quot;]])
+
+print(pd.crosstab(y_test_type, y_pred_type, rownames=[&quot;actual&quot;], colnames=[&quot;predicted&quot;]))
+print()
+print(classification_report(y_test_type, y_pred_type))</code></pre>
+<pre class="code-out stream"><code>predicted    Mississippi  Quebec
+actual
+Mississippi           10       5
+Quebec                 2       9
+
+              precision    recall  f1-score   support
+
+ Mississippi       0.83      0.67      0.74        15
+      Quebec       0.64      0.82      0.72        11
+
+    accuracy                           0.73        26
+   macro avg       0.74      0.74      0.73        26
+weighted avg       0.75      0.73      0.73        26</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>from sklearn.naive_bayes import CategoricalNB
+
+# b) with discretization
+# uptake -&gt; 4 intervals with the same number of records, labeled 0, 1, 2, 3
+CO2[&quot;uptake_kat&quot;] = pd.qcut(CO2[&quot;uptake&quot;], q=4, labels=False)
+# conc -&gt; each of the 7 values gets a number 0 to 6
+CO2[&quot;conc_kat&quot;] = CO2[&quot;conc&quot;].astype(&quot;category&quot;).cat.codes
+
+X_kat = CO2[[&quot;conc_kat&quot;, &quot;uptake_kat&quot;]]
+X_train_kat = X_kat.loc[X_train.index]
+X_test_kat = X_kat.loc[X_test.index]
+
+nb_kat = CategoricalNB()
+nb_kat.fit(X_train_kat, y_train_type)
+y_pred_kat = nb_kat.predict(X_test_kat)
+
+print(pd.crosstab(y_test_type, y_pred_kat, rownames=[&quot;actual&quot;], colnames=[&quot;predicted&quot;]))
+print()
+print(classification_report(y_test_type, y_pred_kat))</code></pre>
+<pre class="code-out stream"><code>predicted    Mississippi  Quebec
+actual
+Mississippi           12       3
+Quebec                 3       8
+
+              precision    recall  f1-score   support
+
+ Mississippi       0.80      0.80      0.80        15
+      Quebec       0.73      0.73      0.73        11
+
+    accuracy                           0.77        26
+   macro avg       0.76      0.76      0.76        26
+weighted avg       0.77      0.77      0.77        26</code></pre>
+</div>
+
+<div class="riesenie-text">
+<p><strong>Evaluation:</strong></p>
+<ul>
+<li>Target <code>Type</code>: with continuous inputs (<code>GaussianNB</code>) the accuracy was <strong>0.73</strong>, after discretization (<code>CategoricalNB</code>) <strong>0.77</strong>. Plants from Quebec have a noticeably higher <code>uptake</code>, so the intervals capture this difference well.</li>
+<li>So discretization helped, but there are only 26 test records – with a different <code>random_state</code> the results may come out a bit differently.</li>
+</ul>
+</div>
+
+<h2>5️⃣ K-nearest neighbors (k-NN) – introduction</h2>
+<p>K-nearest neighbors (k-NN) is <strong>one of the simplest classification methods</strong>; it classifies a new record based on the <strong>k closest records</strong> in the training data.</p>
+<p>👉 Simply put:<br />
+A new point is assigned to the class that is <strong>most common among its k nearest neighbors</strong>.<br />
+The method needs no complex training – it just <strong>stores all training data</strong> and compares distances when predicting.</p>
+<hr />
+
+<h3>Task 5: K-nearest neighbors (CO2 data)</h3>
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>
+<p>Split the CO2 data into a <strong>training</strong> and a <strong>test set</strong> in an 80 to 20 ratio.</p>
+<ul>
+<li>Use only the <code>conc</code> and <code>uptake</code> attributes; the target attribute is <code>Treatment</code>.</li>
+</ul>
+</li>
+<li>
+<p>Use the <strong>k-NN</strong> method with <code>k = 2</code> to predict the target attribute for the test set.</p>
+<ul>
+<li>Store the results in the variable <code>co2_pred</code>.</li>
+</ul>
+</li>
+<li>
+<p>Compare the predicted values (<code>co2_pred</code>) with the real values using a <strong>contingency table</strong>.</p>
+</li>
+<li>
+<p>Compute the <strong>accuracy, precision, recall and F1-score</strong> of the classification using the classification report.</p>
+</li>
+</ol>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>from sklearn.neighbors import KNeighborsClassifier
+
+# 1. 80 : 20 split, inputs conc and uptake, target Treatment
+X_knn = CO2[[&quot;conc&quot;, &quot;uptake&quot;]]
+y_knn = CO2[&quot;Treatment&quot;]
+X_train_knn, X_test_knn, y_train_knn, y_test_knn = train_test_split(X_knn, y_knn, test_size=0.2, random_state=1)
+
+# 3. k-NN with k = 2
+knn = KNeighborsClassifier(n_neighbors=2)
+knn.fit(X_train_knn, y_train_knn)
+co2_pred = knn.predict(X_test_knn)
+
+# 4. contingency table
+print(pd.crosstab(y_test_knn, co2_pred, rownames=[&quot;actual&quot;], colnames=[&quot;predicted&quot;]))
+print()
+
+# 5. accuracy, precision, recall, F1-score
+print(classification_report(y_test_knn, co2_pred))</code></pre>
+<pre class="code-out stream"><code>predicted   chilled  nonchilled
+actual
+chilled           9           2
+nonchilled        3           3
+
+              precision    recall  f1-score   support
+
+     chilled       0.75      0.82      0.78        11
+  nonchilled       0.60      0.50      0.55         6
+
+    accuracy                           0.71        17
+   macro avg       0.68      0.66      0.66        17
+weighted avg       0.70      0.71      0.70        17</code></pre>
+</div>
+
+</section>

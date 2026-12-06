@@ -1,0 +1,592 @@
+<!-- ===== Exercise 6: Data understanding and preparation ===== -->
+<section id="exercise-6-data-understanding-and-preparation" class="sekcia" hidden>
+
+<p class="subory">Downloads: <a href="cvicenia/cvicenie_6.ipynb" download><code>cvicenie_6.ipynb</code></a> (assignment), <a href="cvicenia/cvicenie_6_riesenie.ipynb" download><code>cvicenie_6_riesenie.ipynb</code></a> (solution), <a href="cvicenia/elnino.zip" download><code>elnino.zip</code></a></p>
+
+<p>👉 <strong>The goal of this exercise is to:</strong></p>
+<ul>
+<li>work with the real <strong>El Niño</strong> dataset,</li>
+<li>practice loading, cleaning, transforming and preparing data,</li>
+<li>apply normalization, discretization and the creation of new attributes.</li>
+</ul>
+<p>The result will be several versions of the dataset (<code>elnino</code>, <code>elnino_1</code>, <code>elnino_2</code>) ready for further analysis.</p>
+<hr />
+<h2>Task 1: Getting the El Niño data</h2>
+<ul>
+<li>You can download the El Niño data either:
+<ul>
+<li>from the <a href="https://www.kaggle.com/datasets/uciml/el-nino-dataset?resource=download" target="_blank" rel="noopener">Kaggle link</a>,</li>
+<li>or you can find it attached in Moodle.</li>
+</ul>
+</li>
+<li>Save the file into your working directory and load it into the variable <code>elnino</code>.</li>
+<li>Study the description of the attributes and get familiar with the dataset</li>
+</ul>
+<blockquote>
+<p>💡 <em>Tip:</em> after loading the data, use <code>elnino.head()</code> to check the first rows</p>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+# the ZIP contains a single file elnino.csv – pandas reads it directly from the zip
+elnino = pd.read_csv(&quot;elnino.zip&quot;)
+elnino.head()</code></pre>
+<pre class="code-out"><code>   Observation   Year   Month   Day    Date   Latitude   Longitude  Zonal Winds  Meridional Winds  Humidity  Air Temp  \
+0            1     80       3     7  800307      -0.02     -109.46         -6.8               0.7         .     26.14
+1            2     80       3     8  800308      -0.02     -109.46         -4.9               1.1         .     25.66
+2            3     80       3     9  800309      -0.02     -109.46         -4.5               2.2         .     25.69
+3            4     80       3    10  800310      -0.02     -109.46         -3.8               1.9         .     25.57
+4            5     80       3    11  800311      -0.02     -109.46         -4.2               1.5         .      25.3
+
+   Sea Surface Temp
+0             26.24
+1             25.97
+2             25.28
+3             24.31
+4             23.19  </code></pre>
+</div>
+
+<hr />
+<h2>Task 2: Understanding the data and attributes</h2>
+<p><strong>Tasks:</strong></p>
+<ul>
+<li>Based on what you learned by studying the dataset, fill in or fix the column names in the <code>elnino</code> dataset.</li>
+<li>Check the information about the data and attributes.</li>
+<li>Adjust the data types of the attributes as needed (e.g. date → datetime, numeric attributes → float/int) so that you can work with them correctly.</li>
+</ul>
+<blockquote>
+<p>💡 <em>Tips and notes:</em></p>
+<ul>
+<li>A small hint: all columns have an <strong>unusual space at the beginning</strong> of their name – keep that in mind when calling <code>elnino[' Zonal Winds']</code> and similar.</li>
+<li>When checking for missing values, notice that <code>elnino.isna().sum()</code> alone may give you 0, even though the data contains records that carry no value and can be treated as missing. Find them, replace them with real missing values (np.nan) and then print the real number of missing values.</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># column names start with a space -&gt; remove it
+elnino.columns = elnino.columns.str.strip()
+print(elnino.columns)
+
+# isna() shows only zeros, because missing values are written as &quot;.&quot;
+print(elnino.isna().sum().sum())
+print((elnino == &quot;.&quot;).sum())</code></pre>
+<pre class="code-out stream"><code>Index([&#x27;Observation&#x27;, &#x27;Year&#x27;, &#x27;Month&#x27;, &#x27;Day&#x27;, &#x27;Date&#x27;, &#x27;Latitude&#x27;, &#x27;Longitude&#x27;, &#x27;Zonal Winds&#x27;, &#x27;Meridional Winds&#x27;,
+       &#x27;Humidity&#x27;, &#x27;Air Temp&#x27;, &#x27;Sea Surface Temp&#x27;],
+      dtype=&#x27;object&#x27;)
+0
+Observation             0
+Year                    0
+Month                   0
+Day                     0
+Date                    0
+Latitude                0
+Longitude               0
+Zonal Winds         25163
+Meridional Winds    25162
+Humidity            65761
+Air Temp            18237
+Sea Surface Temp    17007
+dtype: int64</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># replace &quot;.&quot; with real missing values
+elnino = elnino.replace(&quot;.&quot;, np.nan)
+
+# convert numeric columns from text to numbers
+elnino[&quot;Zonal Winds&quot;] = elnino[&quot;Zonal Winds&quot;].astype(float)
+elnino[&quot;Meridional Winds&quot;] = elnino[&quot;Meridional Winds&quot;].astype(float)
+elnino[&quot;Humidity&quot;] = elnino[&quot;Humidity&quot;].astype(float)
+elnino[&quot;Air Temp&quot;] = elnino[&quot;Air Temp&quot;].astype(float)
+elnino[&quot;Sea Surface Temp&quot;] = elnino[&quot;Sea Surface Temp&quot;].astype(float)
+
+# the date has the form YYMMDD (e.g. 800307 = 7 March 1980)
+elnino[&quot;Date&quot;] = pd.to_datetime(elnino[&quot;Date&quot;].astype(str), format=&quot;%y%m%d&quot;)
+
+elnino.info()
+elnino.isna().sum()</code></pre>
+<pre class="code-out stream"><code>&lt;class &#x27;pandas.core.frame.DataFrame&#x27;&gt;
+RangeIndex: 178080 entries, 0 to 178079
+Data columns (total 12 columns):
+ #   Column            Non-Null Count   Dtype
+---  ------            --------------   -----
+ 0   Observation       178080 non-null  int64
+ 1   Year              178080 non-null  int64
+ 2   Month             178080 non-null  int64
+ 3   Day               178080 non-null  int64
+ 4   Date              178080 non-null  datetime64[ns]
+ 5   Latitude          178080 non-null  float64
+ 6   Longitude         178080 non-null  float64
+ 7   Zonal Winds       152917 non-null  float64
+ 8   Meridional Winds  152918 non-null  float64
+ 9   Humidity          112319 non-null  float64
+ 10  Air Temp          159843 non-null  float64
+ 11  Sea Surface Temp  161073 non-null  float64
+dtypes: datetime64[ns](1), float64(7), int64(4)
+memory usage: 16.3 MB</code></pre>
+<pre class="code-out"><code>Observation             0
+Year                    0
+Month                   0
+Day                     0
+Date                    0
+Latitude                0
+Longitude               0
+Zonal Winds         25163
+Meridional Winds    25162
+Humidity            65761
+Air Temp            18237
+Sea Surface Temp    17007
+dtype: int64</code></pre>
+</div>
+
+<hr />
+<h2>Task 3: Visualizing the data</h2>
+
+<h3>Barplot</h3>
+<p><strong>Tasks:</strong></p>
+<ul>
+<li>Print the number of records for each value of the <strong>Month</strong> attribute.</li>
+<li>Show these counts using a <strong>barplot</strong>.</li>
+</ul>
+<blockquote>
+<p>💡 <em>Notes:</em></p>
+<ul>
+<li>A <strong>barplot (bar chart)</strong> visualizes the frequency or count of individual categories.</li>
+<li>The x axis will show the months (<code>Month</code>), the y axis the number of records.</li>
+<li>It is useful for comparing categories, visualizing distributions and spotting trends or outliers.</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>pocty = elnino[&quot;Month&quot;].value_counts().sort_index()
+print(pocty)
+
+pocty.plot(kind=&quot;bar&quot;)
+plt.title(&quot;Number of records per month&quot;)
+plt.xlabel(&quot;Month&quot;)
+plt.ylabel(&quot;Number of records&quot;)
+plt.show()</code></pre>
+<pre class="code-out stream"><code>Month
+1     15169
+2     13818
+3     15329
+4     14822
+5     15842
+6     14630
+7     14410
+8     14601
+9     14489
+10    14871
+11    14660
+12    15439
+Name: count, dtype: int64</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-riesenie-1.png" alt="chart 1">
+</div>
+
+<h3>Boxplot</h3>
+<p><strong>Tasks:</strong></p>
+<ul>
+<li>Show the distribution of the <strong>Air Temp</strong> attribute using a boxplot <strong>without outliers</strong>.</li>
+<li>Show the distribution of the <strong>Air Temp</strong> attribute using a <strong>boxplot</strong> including outliers.</li>
+</ul>
+<blockquote>
+<p>💡 <em>Notes:</em></p>
+<ul>
+<li>A <strong>boxplot (box-and-whisker plot)</strong> shows statistical summaries of numeric data quickly and efficiently. It displays:
+<ul>
+<li>minimum, maximum, median</li>
+<li>the first and third quartile</li>
+</ul>
+</li>
+<li>It helps identify <strong>outliers</strong>.</li>
+<li>You can learn more about this chart here:<br />
+<a href="https://www.youtube.com/watch?v=ScuEYr6hLjc" target="_blank" rel="noopener">Boxplot WhiskerPlot (Min, Max, Median, Quartile1, Quartile2, Quartile3) Full tutorial</a></li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># without outliers
+plt.boxplot(elnino[&quot;Air Temp&quot;].dropna(), showfliers=False)
+plt.title(&quot;Air Temp – without outliers&quot;)
+plt.show()
+
+# with outliers
+plt.boxplot(elnino[&quot;Air Temp&quot;].dropna())
+plt.title(&quot;Air Temp – with outliers&quot;)
+plt.show()</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-riesenie-2.png" alt="chart 2">
+<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-riesenie-3.png" alt="chart 3">
+</div>
+
+<h3>Histogram</h3>
+<p><strong>Tasks:</strong></p>
+<ul>
+<li>Show the distribution of the <strong>Sea Surface Temp</strong> attribute using a <strong>histogram</strong>.</li>
+</ul>
+<blockquote>
+<p>💡 <em>Notes:</em></p>
+<ul>
+<li>A <strong>histogram</strong> is a chart that shows how the values of a numeric attribute are distributed into intervals (so-called bins).</li>
+<li>Advantages of using a histogram in exploratory analysis:
+<ul>
+<li>Identifying the shape of the distribution – e.g. a normal distribution</li>
+<li>Detecting outliers – extreme values that can affect the analysis.</li>
+<li>Understanding the range and density of the data – where most of the values are concentrated.</li>
+</ul>
+</li>
+<li>Example: if we have a patient age attribute, a histogram shows how many patients fall into each age group (e.g. 0–10 years, 11–20 years, …).</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>plt.hist(elnino[&quot;Sea Surface Temp&quot;].dropna(), bins=30)
+plt.title(&quot;Distribution of Sea Surface Temp&quot;)
+plt.xlabel(&quot;°C&quot;)
+plt.ylabel(&quot;Number of records&quot;)
+plt.show()</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-riesenie-4.png" alt="chart 4">
+</div>
+
+<hr />
+<h2>Task 4: Creating and modifying a data frame</h2>
+<p><strong>Tasks:</strong></p>
+<ul>
+<li>
+<p>Create a new data frame named <strong>elnino_2</strong> that contains a copy of the <strong>elnino</strong> data.</p>
+</li>
+<li>
+<p>In <strong>elnino_2</strong>, fill in the missing values of the <strong>Zonal Winds</strong> and <strong>Meridional Winds</strong> attributes by replacing them with the <strong>mean</strong> of the column.</p>
+</li>
+<li>
+<p>Fill in the missing values of the <strong>Humidity</strong> (relative humidity) and <strong>Air Temp</strong> (air temperature) attributes by replacing them with the <strong>median</strong> of the column.</p>
+</li>
+<li>
+<p>Delete the <strong>Sea Surface Temp</strong> attribute from the <strong>elnino_2</strong> data frame.</p>
+</li>
+<li>
+<p>Finally, print a summary of the data so you can see which values are still available and whether the missing values were filled in.</p>
+</li>
+</ul>
+<blockquote>
+<p>💡 <em>Hints:</em></p>
+<ul>
+<li>You get the mean with <code>mean()</code> and the median with <code>median()</code>.</li>
+<li>Use <code>info()</code> or <code>head()</code> to check the data.</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>elnino_2 = elnino.copy()
+
+# winds -&gt; mean
+elnino_2[&quot;Zonal Winds&quot;] = elnino_2[&quot;Zonal Winds&quot;].fillna(elnino_2[&quot;Zonal Winds&quot;].mean())
+elnino_2[&quot;Meridional Winds&quot;] = elnino_2[&quot;Meridional Winds&quot;].fillna(elnino_2[&quot;Meridional Winds&quot;].mean())
+
+# humidity and air temperature -&gt; median
+elnino_2[&quot;Humidity&quot;] = elnino_2[&quot;Humidity&quot;].fillna(elnino_2[&quot;Humidity&quot;].median())
+elnino_2[&quot;Air Temp&quot;] = elnino_2[&quot;Air Temp&quot;].fillna(elnino_2[&quot;Air Temp&quot;].median())
+
+# drop the Sea Surface Temp column
+elnino_2 = elnino_2.drop(columns=[&quot;Sea Surface Temp&quot;])
+
+elnino_2.info()</code></pre>
+<pre class="code-out stream"><code>&lt;class &#x27;pandas.core.frame.DataFrame&#x27;&gt;
+RangeIndex: 178080 entries, 0 to 178079
+Data columns (total 11 columns):
+ #   Column            Non-Null Count   Dtype
+---  ------            --------------   -----
+ 0   Observation       178080 non-null  int64
+ 1   Year              178080 non-null  int64
+ 2   Month             178080 non-null  int64
+ 3   Day               178080 non-null  int64
+ 4   Date              178080 non-null  datetime64[ns]
+ 5   Latitude          178080 non-null  float64
+ 6   Longitude         178080 non-null  float64
+ 7   Zonal Winds       178080 non-null  float64
+ 8   Meridional Winds  178080 non-null  float64
+ 9   Humidity          178080 non-null  float64
+ 10  Air Temp          178080 non-null  float64
+dtypes: datetime64[ns](1), float64(6), int64(4)
+memory usage: 14.9 MB</code></pre>
+</div>
+
+<hr />
+<p><strong>Tasks:</strong></p>
+<ul>
+<li>
+<p>Create a new data frame named <strong>elnino_1</strong> that contains the <strong>elnino</strong> data cleaned of all missing values.</p>
+</li>
+<li>
+<p>Draw a <strong>scatterplot matrix</strong> for the selected numeric attributes: <strong>Zonal Winds</strong>, <strong>Meridional Winds</strong>, <strong>Sea Surface Temp</strong> and <strong>Air Temp</strong>.</p>
+</li>
+</ul>
+<blockquote>
+<p>💡 <em>Notes:</em></p>
+<ul>
+<li>A <strong>scatterplot</strong> shows the relationship between two numeric attributes using points.</li>
+<li>Each point represents one record in the data, with the values of the two attributes as coordinates.</li>
+<li>A <strong>scatterplot matrix</strong> is a grid of such plots for all pairs of numeric attributes, which lets you quickly spot correlations, patterns or extreme values between attributes.</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>elnino_1 = elnino.dropna().copy()
+print(&quot;elnino:&quot;, elnino.shape, &quot; elnino_1:&quot;, elnino_1.shape)
+
+vybrane = [&quot;Zonal Winds&quot;, &quot;Meridional Winds&quot;, &quot;Sea Surface Temp&quot;, &quot;Air Temp&quot;]
+pd.plotting.scatter_matrix(elnino_1[vybrane], figsize=(10, 10), s=2, alpha=0.2)
+plt.show()</code></pre>
+<pre class="code-out stream"><code>elnino: (178080, 12)  elnino_1: (93935, 12)</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-riesenie-5.png" alt="chart 5">
+</div>
+
+<hr />
+<p><strong>Tasks:</strong></p>
+<ul>
+<li>Print the values expressing the strength of correlation between the numeric attributes in <strong>elnino_1</strong> using a <strong>correlation matrix</strong>.</li>
+<li>Show the strength of correlation between the attributes in <strong>elnino_1</strong> using a special type of chart (a correlogram).</li>
+</ul>
+<blockquote>
+<p>💡 <em>A bit of theory:</em></p>
+<ul>
+<li>A <strong>correlation matrix</strong> contains the correlation coefficients between all pairs of numeric attributes.
+<ul>
+<li>A value close to 1 means a strong positive correlation. (For example, the more you study, the more points you get on the exam :D )</li>
+<li>A value close to -1 means a strong negative correlation.</li>
+<li>A value close to 0 means there is no linear relationship between the attributes.</li>
+</ul>
+</li>
+<li>A <strong>correlogram</strong> is a graphical representation of the correlation matrix, where colors show the strength and direction of the correlation.</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># only columns with measured values (without Observation, Year, Month, Day)
+stlpce = [&quot;Latitude&quot;, &quot;Longitude&quot;, &quot;Zonal Winds&quot;, &quot;Meridional Winds&quot;,
+          &quot;Humidity&quot;, &quot;Air Temp&quot;, &quot;Sea Surface Temp&quot;]
+korelacie = elnino_1[stlpce].corr()
+korelacie.round(2)</code></pre>
+<pre class="code-out"><code>                  Latitude  Longitude  Zonal Winds  Meridional Winds  Humidity  Air Temp  Sea Surface Temp
+Latitude              1.00       0.10         0.12             -0.09      0.16      0.08              0.13
+Longitude             0.10       1.00         0.36             -0.02     -0.04      0.25              0.30
+Zonal Winds           0.12       0.36         1.00              0.08      0.06      0.23              0.38
+Meridional Winds     -0.09      -0.02         0.08              1.00      0.08     -0.34             -0.28
+Humidity              0.16      -0.04         0.06              0.08      1.00     -0.39             -0.32
+Air Temp              0.08       0.25         0.23             -0.34     -0.39      1.00              0.94
+Sea Surface Temp      0.13       0.30         0.38             -0.28     -0.32      0.94              1.00</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>sns.heatmap(korelacie, annot=True, fmt=&quot;.2f&quot;, cmap=&quot;coolwarm&quot;, vmin=-1, vmax=1)
+plt.title(&quot;Correlogram – elnino_1&quot;)
+plt.show()</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-6-pochopenie-a-priprava-dat-riesenie-6.png" alt="chart 6">
+</div>
+
+<hr />
+<h3>Creating new attributes</h3>
+<p><strong>Tasks:</strong></p>
+<ul>
+<li>
+<p>Create new attributes in <strong>elnino_1</strong>:</p>
+<ul>
+<li><strong>zon_winds_1</strong>: derived from the <strong>Zonal Winds</strong> attribute
+<ul>
+<li>value <strong>&quot;West&quot;</strong> if the original value is negative</li>
+<li>value <strong>&quot;East&quot;</strong> if the original value is positive</li>
+</ul>
+</li>
+<li><strong>mer_winds_1</strong>: derived from the <strong>Meridional Winds</strong> attribute
+<ul>
+<li>value <strong>&quot;South&quot;</strong> if the original value is negative</li>
+<li>value <strong>&quot;North&quot;</strong> if the original value is positive</li>
+</ul>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>Additional information for the previous step can be found here:</strong> <a href="https://archive.ics.uci.edu/ml/datasets/El+Nino" target="_blank" rel="noopener">El Nino Attribute Information</a></p>
+</li>
+<li>
+<p>Change the data type of the new attributes to <strong>categorical (category)</strong>: in Python use <code>astype('category')</code></p>
+</li>
+<li>
+<p>Reorder the columns in <strong>elnino_1</strong> so that:</p>
+<ul>
+<li><strong>zon_winds_1</strong> comes right before <strong>Zonal Winds</strong></li>
+<li><strong>mer_winds_1</strong> comes right before <strong>Meridional Winds</strong></li>
+</ul>
+</li>
+<li>
+<p>Print information about the data using <code>info()</code>.</p>
+</li>
+</ul>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># negative value -&gt; West / South, otherwise East / North
+elnino_1[&quot;zon_winds_1&quot;] = np.where(elnino_1[&quot;Zonal Winds&quot;] &lt; 0, &quot;West&quot;, &quot;East&quot;)
+elnino_1[&quot;mer_winds_1&quot;] = np.where(elnino_1[&quot;Meridional Winds&quot;] &lt; 0, &quot;South&quot;, &quot;North&quot;)
+
+# category data type
+elnino_1[&quot;zon_winds_1&quot;] = elnino_1[&quot;zon_winds_1&quot;].astype(&quot;category&quot;)
+elnino_1[&quot;mer_winds_1&quot;] = elnino_1[&quot;mer_winds_1&quot;].astype(&quot;category&quot;)
+
+# move the new columns before the original ones – just list the columns in the new order
+elnino_1 = elnino_1[[&quot;Observation&quot;, &quot;Year&quot;, &quot;Month&quot;, &quot;Day&quot;, &quot;Date&quot;, &quot;Latitude&quot;, &quot;Longitude&quot;,
+                     &quot;zon_winds_1&quot;, &quot;Zonal Winds&quot;, &quot;mer_winds_1&quot;, &quot;Meridional Winds&quot;,
+                     &quot;Humidity&quot;, &quot;Air Temp&quot;, &quot;Sea Surface Temp&quot;]]
+
+elnino_1.info()</code></pre>
+<pre class="code-out stream"><code>&lt;class &#x27;pandas.core.frame.DataFrame&#x27;&gt;
+Index: 93935 entries, 4059 to 178078
+Data columns (total 14 columns):
+ #   Column            Non-Null Count  Dtype
+---  ------            --------------  -----
+ 0   Observation       93935 non-null  int64
+ 1   Year              93935 non-null  int64
+ 2   Month             93935 non-null  int64
+ 3   Day               93935 non-null  int64
+ 4   Date              93935 non-null  datetime64[ns]
+ 5   Latitude          93935 non-null  float64
+ 6   Longitude         93935 non-null  float64
+ 7   zon_winds_1       93935 non-null  category
+ 8   Zonal Winds       93935 non-null  float64
+ 9   mer_winds_1       93935 non-null  category
+ 10  Meridional Winds  93935 non-null  float64
+ 11  Humidity          93935 non-null  float64
+ 12  Air Temp          93935 non-null  float64
+ 13  Sea Surface Temp  93935 non-null  float64
+dtypes: category(2), datetime64[ns](1), float64(7), int64(4)
+memory usage: 9.5 MB</code></pre>
+</div>
+
+<hr />
+<h2>Task 5: Normalization and discretization of attributes</h2>
+<ul>
+<li>For the following tasks you can use the available libraries:
+<ul>
+<li><strong>In Python:</strong> <code>sklearn.preprocessing</code> (e.g. <code>scale</code>, <code>minmax_scale</code>)</li>
+</ul>
+</li>
+</ul>
+<blockquote>
+<p>💡 <em>Theory:</em></p>
+<ul>
+<li><strong>Normalization</strong>
+<ul>
+<li>Adjusting the values of an attribute to a common range or to specific statistical properties.</li>
+<li><strong>Standardization (z-score):</strong> the values have a mean of 0 and a standard deviation of 1. This is useful for algorithms that are sensitive to the range of values, such as k-means or PCA</li>
+<li><strong>Min-max normalization:</strong> values are scaled into a chosen range, e.g. &lt;-1, 1&gt; or &lt;0, 1&gt;.
+<ul>
+<li>Use: keeping the shape of the data within a common interval, e.g. temperatures in different units can be converted to the range 0–1 so they can be compared.</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Discretization</strong>
+<ul>
+<li>Converting continuous numeric values into categories or intervals.</li>
+<li>There are again several approaches and types of discretization: either the intervals have the same width or the same number of records, or we can set specific boundaries and the values are assigned according to them.</li>
+<li>Use: simplifying the data, categorizing values for models or visualizations. Temperature can be split into the categories &quot;low&quot;, &quot;medium&quot;, &quot;high&quot;.</li>
+</ul>
+</li>
+</ul>
+</blockquote>
+
+<hr />
+<p><strong>Tasks: Normalization</strong></p>
+<ul>
+<li>Normalize the <strong>Relative Humidity</strong> attribute using <strong>standardization</strong> (mean=0, std=1).</li>
+<li>Normalize the <strong>Air Temperature</strong> attribute using <strong>min-max normalization</strong> to the range &lt;-1,1&gt;.</li>
+</ul>
+<blockquote>
+<p>💡 <em>Tips:</em></p>
+<ul>
+<li>in Python there are suitable functions in sklearn.preprocessing, such as scale and minmax_scale; alternatively implement the formula yourself or use other available libraries</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>from sklearn.preprocessing import scale, minmax_scale
+
+# standardization (mean 0, standard deviation 1)
+elnino_1[&quot;humidity_std&quot;] = scale(elnino_1[&quot;Humidity&quot;])
+
+# min-max normalization to the range &lt;-1, 1&gt;
+elnino_1[&quot;air_temp_minmax&quot;] = minmax_scale(elnino_1[&quot;Air Temp&quot;], feature_range=(-1, 1))
+
+elnino_1[[&quot;Humidity&quot;, &quot;humidity_std&quot;, &quot;Air Temp&quot;, &quot;air_temp_minmax&quot;]].describe().round(2)</code></pre>
+<pre class="code-out"><code>       Humidity  humidity_std  Air Temp  air_temp_minmax
+count  93935.00      93935.00  93935.00         93935.00
+mean      81.33         -0.00     27.06             0.37
+std        5.28          1.00      1.67             0.24
+min       52.10         -5.54     17.54            -1.00
+25%       77.70         -0.69     26.35             0.26
+50%       81.30         -0.00     27.46             0.42
+75%       84.80          0.66     28.21             0.53
+max       99.90          3.52     31.48             1.00</code></pre>
+</div>
+
+<hr />
+<p><strong>Tasks: Equal-width discretization</strong></p>
+<ul>
+<li>Create a new attribute in <strong>elnino_1</strong> named <strong>s_s_temp_1</strong>, where the values of the <strong>s_s_temp</strong> attribute are split into <strong>4 equally wide intervals</strong>.</li>
+<li>Print the interval boundaries and the number of records in each interval.</li>
+</ul>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># s_s_temp = the Sea Surface Temp column
+# 4 equally wide intervals – the boundaries are visible directly in the interval labels
+elnino_1[&quot;s_s_temp_1&quot;] = pd.cut(elnino_1[&quot;Sea Surface Temp&quot;], bins=4)
+elnino_1[&quot;s_s_temp_1&quot;].value_counts().sort_index()</code></pre>
+<pre class="code-out"><code>s_s_temp_1
+(18.177, 21.402]      860
+(21.402, 24.615]     5619
+(24.615, 27.828]    28582
+(27.828, 31.04]     58874
+Name: count, dtype: int64</code></pre>
+</div>
+
+<hr />
+<p><strong>Tasks: Discretization – intervals with fixed boundaries</strong></p>
+<ul>
+<li>Create a new attribute in <strong>elnino_1</strong> named <strong>s_s_temp_2</strong>, where the values of the <strong>s_s_temp</strong> attribute are split into <strong>3 intervals</strong>, i.e. expressed as class 1, 2, 3 according to the boundaries <strong>18, 24, 28, 32</strong>.</li>
+<li>Assign the records to classes <strong>1, 2, 3</strong> and print the number of records in each class.</li>
+</ul>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># boundaries 18, 24, 28, 32 -&gt; classes 1, 2, 3
+elnino_1[&quot;s_s_temp_2&quot;] = pd.cut(elnino_1[&quot;Sea Surface Temp&quot;], bins=[18, 24, 28, 32], labels=[1, 2, 3])
+elnino_1[&quot;s_s_temp_2&quot;].value_counts().sort_index()</code></pre>
+<pre class="code-out"><code>s_s_temp_2
+1     4565
+2    34150
+3    55220
+Name: count, dtype: int64</code></pre>
+</div>
+
+<hr />
+<p><strong>Tasks: Equal-frequency discretization</strong></p>
+<ul>
+<li>Create a new attribute in <strong>elnino_1</strong> named <strong>s_s_temp_3</strong>, where the values of the <strong>s_s_temp</strong> attribute are split into <strong>5 intervals with the same number of records</strong> (equal-frequency discretization).</li>
+<li>Print the number of records in each interval.</li>
+</ul>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 5 intervals with the same number of records
+elnino_1[&quot;s_s_temp_3&quot;] = pd.qcut(elnino_1[&quot;Sea Surface Temp&quot;], q=5)
+elnino_1[&quot;s_s_temp_3&quot;].value_counts().sort_index()</code></pre>
+<pre class="code-out"><code>s_s_temp_3
+(18.189, 26.65]    18866
+(26.65, 27.95]     18882
+(27.95, 28.74]     18806
+(28.74, 29.37]     18723
+(29.37, 31.04]     18658
+Name: count, dtype: int64</code></pre>
+</div>
+
+</section>

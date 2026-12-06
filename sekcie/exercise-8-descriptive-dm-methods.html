@@ -1,0 +1,844 @@
+<!-- ===== Exercise 8: Descriptive DM methods ===== -->
+<section id="exercise-8-descriptive-dm-methods" class="sekcia" hidden>
+
+<p class="subory">Downloads: <a href="cvicenia/cvicenie_8.ipynb" download><code>cvicenie_8.ipynb</code></a> (assignment), <a href="cvicenia/cvicenie_8_riesenie.ipynb" download><code>cvicenie_8_riesenie.ipynb</code></a> (solution), <a href="cvicenia/mtcars.csv" download><code>mtcars.csv</code></a>, <a href="cvicenia/Market_Basket_OneHot.csv" download><code>Market_Basket_OneHot.csv</code></a></p>
+
+<h2>CLUSTERING</h2>
+<p>Clustering is a <strong>descriptive data mining (modeling) method</strong> whose goal is to divide objects into groups (so-called <strong>clusters</strong>) so that objects <strong>within one group are as similar as possible</strong> and at the same time <strong>different from objects in other groups</strong>. It is an unsupervised type of learning, which means that the input data has no information about class membership and the algorithm itself tries to propose a division into classes (clusters).</p>
+<p>👉 Reminder:</p>
+<ul>
+<li>in <strong>classification</strong> we know the class in advance (e.g. an „approved“ vs. „rejected“ application),</li>
+<li>in <strong>clustering</strong> we <strong>don't know</strong> the categories – we try to <strong>discover them from the data</strong>.</li>
+</ul>
+<hr />
+<h3>🎓 Example</h3>
+<p>Imagine you have a database of e-shop customers:</p>
+<ul>
+<li>customer A: buys mostly cheaper items, orders often, low amount per order</li>
+<li>customer B: shops rarely, but buys expensive products</li>
+<li>customer C: buys mid-priced products, orders regularly</li>
+</ul>
+<p>If we analyze this data, a clustering algorithm could automatically create <strong>3 groups of customers</strong> based on their shopping behavior.<br />
+The groups obtained this way can then be used, for example, for <strong>targeted marketing</strong> or for designing <strong>discount campaigns</strong>.</p>
+<p>For clustering, this exercise focuses on the algorithms:</p>
+<ul>
+<li><strong>K-means</strong> (an algorithm based on the distance from centroids),</li>
+<li><strong>Hierarchical clustering</strong> (gradually merging or splitting groups based on similarity).</li>
+</ul>
+
+<h2>K-means clustering</h2>
+<p>K-means is <strong>one of the most popular clustering algorithms</strong>; it tries to divide the data into <strong>K clusters</strong> based on similarity.<br />
+Each cluster is represented by a <strong>centroid</strong> – the center of the group, computed as the mean of all points belonging to that cluster.</p>
+<p>👉 How K-Means works:</p>
+<ol>
+<li>Cluster initialization – the number of clusters <strong>K</strong> is chosen (e.g. 2 or 3).</li>
+<li>The algorithm randomly chooses the initial centroids.</li>
+<li>Each point is assigned to the nearest centroid in terms of minimum distance or maximum similarity.</li>
+<li>New centroids are computed.</li>
+<li>Steps 3–4 are repeated until the centroids „settle“, or until a stopping condition is met. (A given number of iterations has been reached, or the error function is smaller than a chosen threshold)</li>
+</ol>
+
+<h2>🌀 Practical implementation of the K-Means algorithm</h2>
+<ul>
+<li>The <strong>K-Means</strong> algorithm is an <strong>unsupervised learning</strong> method.<br />
+Its goal is to <strong>divide the data into <code>k</code> clusters</strong> so that elements within one cluster are as similar as possible and elements of different clusters are as different as possible.<br />
+The following points will guide you through a practical implementation of this algorithm in Python, so focus, ask questions and run the code.</li>
+</ul>
+<hr />
+<h3>1️⃣ Loading the Iris dataset</h3>
+<p>We will work with the <em>Iris</em> dataset, which contains data about three species of flowers:<br />
+<strong>setosa, versicolor, virginica</strong>.<br />
+Each record contains four attributes:<br />
+<code>sepal_length</code>, <code>sepal_width</code>, <code>petal_length</code>, <code>petal_width</code>.</p>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+from sklearn.cluster import KMeans
+import numpy as np
+
+iris = sns.load_dataset(&quot;iris&quot;)
+iris.head()</code></pre></div>
+</blockquote>
+<hr />
+
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+from sklearn.cluster import KMeans
+import numpy as np
+iris = sns.load_dataset(&quot;iris&quot;)
+iris.head()</code></pre>
+<pre class="code-out"><code>   sepal_length  sepal_width  petal_length  petal_width species
+0           5.1          3.5           1.4          0.2  setosa
+1           4.9          3.0           1.4          0.2  setosa
+2           4.7          3.2           1.3          0.2  setosa
+3           4.6          3.1           1.5          0.2  setosa
+4           5.0          3.6           1.4          0.2  setosa</code></pre>
+</div>
+
+<h3>2️⃣ Separating the target variable</h3>
+<p>The <strong><code>species</code></strong> column (flower species) represents the <strong>actual class</strong>, which we <strong>don't use for training</strong> with K-Means, because K-Means <strong>has no target attribute</strong> – it finds the clusters on its own.</p>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>Species = iris[&#x27;species&#x27;]
+iris = iris.drop([&#x27;species&#x27;], axis=1)
+iris.head()</code></pre></div>
+</blockquote>
+<hr />
+<h3>ℹ️ Why don't we usually split the data into a training and test set for clustering?</h3>
+<p>K-Means belongs to the <strong>unsupervised learning algorithms</strong>.<br />
+There is no target variable <code>y</code> to predict (or we don't use one), so <strong>there is no need to split the dataset</strong> into a training and a test part.<br />
+The model learns only from the data <code>X</code> and looks for natural groups (clusters). Clustering focuses on discovering hidden patterns, so the model is often trained on the whole dataset to get the most complete picture of its structure.
+Note: Even so, splitting into a training and test part can sometimes be useful in special cases, for example when we want a specific evaluation (e.g. model robustness, sensitivity analysis) or when the clustering step is combined with another step that is supervised learning.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>Species = iris[&#x27;species&#x27;]
+iris = iris.drop([&#x27;species&#x27;], axis=1)
+iris.head()</code></pre>
+<pre class="code-out"><code>   sepal_length  sepal_width  petal_length  petal_width
+0           5.1          3.5           1.4          0.2
+1           4.9          3.0           1.4          0.2
+2           4.7          3.2           1.3          0.2
+3           4.6          3.1           1.5          0.2
+4           5.0          3.6           1.4          0.2</code></pre>
+</div>
+
+<h3>3️⃣ Training the K-Means model</h3>
+<p>We create the model with <strong>number of clusters <code>k=3</code></strong> (for the three flower species) and train it on our data.</p>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>kmeans_results = KMeans(n_clusters=3, random_state=42)
+kmeans_results.fit(iris)</code></pre></div>
+</blockquote>
+<hr />
+
+<div class="code-block">
+<pre class="code-in"><code>kmeans_results = KMeans(n_clusters=3, random_state=42)
+kmeans_results.fit(iris)</code></pre>
+<pre class="code-out"><code>KMeans(n_clusters=3, random_state=42)</code></pre>
+</div>
+
+<h3>4️⃣ External validation – comparing the results with the actual classes</h3>
+<p>If we do have some information about the class (as with the IRIS dataset), we can use it for external validation. Using a <strong>contingency table</strong> we find out how well the created clusters match the actual flower species (<code>Species</code>).</p>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>tbl = pd.crosstab(Species, kmeans_results.predict(iris))
+tbl</code></pre></div>
+</blockquote>
+<hr />
+
+<div class="code-block">
+<pre class="code-in"><code># Create a contingency table comparing the Species values with the obtained clusters
+tbl = pd.crosstab(Species, kmeans_results.predict(iris))
+tbl</code></pre>
+<pre class="code-out"><code>col_0        0   1   2
+species
+setosa       0  50   0
+versicolor  48   0   2
+virginica   14   0  36</code></pre>
+</div>
+
+<h3>5️⃣ Visualizing the clusters and centroids</h3>
+<p>Let's look at where the centroids (cluster centers) are and plot them in a two-dimensional chart using the attributes <strong><code>sepal_length</code></strong> and <strong><code>sepal_width</code></strong>.</p>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>centroids = kmeans_results.cluster_centers_
+print(&quot;Cluster centroids:\n&quot;, centroids)
+
+plt.scatter(iris[&#x27;sepal_length&#x27;], iris[&#x27;sepal_width&#x27;],
+            c=kmeans_results.labels_, s=50, alpha=0.5)
+
+# highlight the centroids
+plt.scatter(centroids[:,0], centroids[:,1], marker=&quot;x&quot;, c=[&#x27;r&#x27;,&#x27;b&#x27;,&#x27;k&#x27;], s=150)
+plt.xlabel(&quot;Sepal length&quot;)
+plt.ylabel(&quot;Sepal width&quot;)
+plt.title(&quot;K-Means clustering of the Iris data&quot;)
+plt.show()</code></pre></div>
+</blockquote>
+
+<div class="code-block">
+<pre class="code-in"><code># Print the centroids + create a chart of the Sepal.Length and Sepal.Width attributes, points colored by cluster
+centroids = kmeans_results.cluster_centers_
+print(&quot;Cluster centroids:\n&quot;, centroids)
+
+plt.scatter(iris[&#x27;sepal_length&#x27;], iris[&#x27;sepal_width&#x27;],
+            c=kmeans_results.labels_, s=50, alpha=0.5)
+# Add points to the chart that represent the centroids
+# np.unique(kmeans_results.labels_) gives the center the same color as its points, but it is clearer to choose colors, e.g. [&#x27;r&#x27;,&#x27;b&#x27;,&#x27;k&#x27;], or just one, e.g. &#x27;b&#x27;
+plt.scatter(centroids[:,0], centroids[:,1], marker=&quot;x&quot;, c=[&#x27;r&#x27;,&#x27;b&#x27;,&#x27;k&#x27;], s=150)
+plt.xlabel(&quot;Sepal length&quot;)
+plt.ylabel(&quot;Sepal width&quot;)
+plt.title(&quot;K-Means clustering of the Iris data&quot;)
+plt.show()</code></pre>
+<pre class="code-out stream"><code>Cluster centroids:
+ [[5.9016129  2.7483871  4.39354839 1.43387097]
+ [5.006      3.428      1.462      0.246     ]
+ [6.85       3.07368421 5.74210526 2.07105263]]</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-8-deskriptivne-metody-dm-1.png" alt="chart 1">
+</div>
+
+<p>Now, to really make it stick, you'll program it YOURSELF :)</p>
+
+<hr />
+<h3><strong>Tasks:</strong></h3>
+<ol>
+<li>
+<p>Load the <strong>mtcars</strong> data into a variable named <code>mtcars1</code>.<br />
+(You can find the data e.g. here: <a href="http://peter.butka.website.tuke.sk/res/mtcars.csv" target="_blank" rel="noopener">mtcars.csv</a>)</p>
+</li>
+<li>
+<p>Select only these columns from <code>mtcars1</code>:</p>
+<ul>
+<li><code>hp</code> (engine horsepower),</li>
+<li><code>drat</code> (rear axle ratio).</li>
+</ul>
+</li>
+<li>
+<p>Using the <strong>K-means</strong> algorithm, divide the <code>mtcars1</code> data into <strong>two clusters (classes)</strong> and store the results in the variable <code>kmeans.results1</code>.</p>
+<ul>
+<li>Show the elements of the model, e.g. the centroids and the cluster assignments.</li>
+</ul>
+</li>
+<li>
+<p>Create a <strong>contingency table</strong> (similar to a confusion matrix) that compares:</p>
+<ul>
+<li>the values of the <code>vs</code> attribute from the <code>mtcars</code> data,</li>
+<li>with the obtained clusters stored in the variable <code>kmeans.results1</code>.</li>
+</ul>
+</li>
+<li>
+<p>Create a <strong>chart</strong> showing the attributes <code>hp</code> and <code>drat</code>.</p>
+<ul>
+<li>color the points by the obtained clusters.</li>
+</ul>
+</li>
+<li>
+<p>Also add the <strong>centroid points</strong> of the individual clusters to the chart.</p>
+</li>
+</ol>
+<blockquote>
+<p>💡 <strong>Tips and tricks:</strong></p>
+<ul>
+<li>
+<p>✅ <strong>Advantages of K-means</strong></p>
+<ul>
+<li>A simple and widely used clustering technique</li>
+</ul>
+</li>
+<li>
+<p>⚠️ <strong>Disadvantages of K-means</strong></p>
+<ul>
+<li>Risk of getting stuck in a local minimum (random initialization of the centers)</li>
+<li>K has to be set in advance</li>
+<li>Sensitivity to outliers and unbalanced clusters</li>
+</ul>
+</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 1. load the data (first column = car name)
+mtcars = pd.read_csv(&quot;mtcars.csv&quot;, index_col=0)
+
+# 2. only the hp and drat columns
+mtcars1 = mtcars[[&quot;hp&quot;, &quot;drat&quot;]]
+
+# 3. K-means with 2 clusters (a name can't contain a dot in Python -&gt; kmeans_results1)
+kmeans_results1 = KMeans(n_clusters=2, random_state=42)
+kmeans_results1.fit(mtcars1)
+
+print(&quot;Centroids (hp, drat):&quot;)
+print(kmeans_results1.cluster_centers_)
+print(&quot;\nCluster assignment of the cars:&quot;)
+print(kmeans_results1.labels_)</code></pre>
+<pre class="code-out stream"><code>Centroids (hp, drat):
+[[215.69230769   3.30153846]
+ [ 99.47368421   3.79842105]]
+
+Cluster assignment of the cars:
+[1 1 1 1 0 1 0 1 1 1 1 0 0 0 0 0 0 1 1 1 1 1 1 0 0 1 1 1 0 0 0 1]</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 4. contingency table: vs from the mtcars data vs. the obtained clusters
+pd.crosstab(mtcars[&quot;vs&quot;], kmeans_results1.labels_, rownames=[&quot;vs&quot;], colnames=[&quot;cluster&quot;])</code></pre>
+<pre class="code-out"><code>cluster   0   1
+vs
+0        13   5
+1         0  14</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 5. chart of hp and drat, points colored by cluster
+plt.scatter(mtcars1[&quot;hp&quot;], mtcars1[&quot;drat&quot;], c=kmeans_results1.labels_, s=50, alpha=0.6)
+
+# 6. centroids
+centroidy = kmeans_results1.cluster_centers_
+plt.scatter(centroidy[:, 0], centroidy[:, 1], marker=&quot;x&quot;, c=&quot;red&quot;, s=150)
+
+plt.xlabel(&quot;hp (engine horsepower)&quot;)
+plt.ylabel(&quot;drat (rear axle ratio)&quot;)
+plt.title(&quot;K-Means clustering of the mtcars data&quot;)
+plt.show()</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-8-deskriptivne-metody-dm-riesenie-1.png" alt="chart 1">
+</div>
+
+<div class="riesenie-text">
+<blockquote>
+<p>💬 The attributes are not normalized. <code>hp</code> ranges from ~50–335 while <code>drat</code> only from ~2.8–4.9, so the clusters are determined almost entirely by engine horsepower (in the chart they are separated by a vertical boundary). If we want both attributes to have the same weight, we need to standardize them before running K-means.</p>
+</blockquote>
+</div>
+
+<hr />
+<h2>Hierarchical clustering – introduction</h2>
+<p>Hierarchical clustering is a <strong>descriptive analytical technique</strong> that looks for structure in the data by gradually <strong>merging or splitting objects</strong> into clusters.<br />
+Unlike K-means, we don't need to know in advance how many clusters we want – the hierarchy is built automatically and the result is often shown as a <strong>dendrogram</strong>.</p>
+<p>👉 There are two main approaches:</p>
+<ul>
+<li><strong>Agglomerative clustering</strong> – we start with each object in its own cluster and gradually merge the closest clusters until only one remains.</li>
+<li><strong>Divisive clustering</strong> – we start with one big cluster and gradually split it into smaller ones.</li>
+</ul>
+<hr />
+
+<h2>🌳 Practical implementation of hierarchical clustering</h2>
+<p>The <strong>hierarchical clustering</strong> algorithm is also an <strong>unsupervised learning</strong> method.</p>
+<hr />
+<h3>1️⃣ Preparing the data</h3>
+<p>We create a smaller sample (<code>irisSample</code>) with 40 randomly selected rows from the <em>Iris</em> dataset so that the dendrogram is easier to read.</p>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>irisSample = iris.sample(40, random_state=25)
+irisSample</code></pre></div>
+</blockquote>
+<hr />
+
+<div class="code-block">
+<pre class="code-in"><code>iris = sns.load_dataset(&quot;iris&quot;)
+iris.head()
+# Create irisSample, which contains 40 random rows from the iris data
+irisSample = iris.sample(40, random_state=25)
+
+irisSample.head()</code></pre>
+<pre class="code-out"><code>     sepal_length  sepal_width  petal_length  petal_width     species
+28            5.2          3.4           1.4          0.2      setosa
+72            6.3          2.5           4.9          1.5  versicolor
+70            5.9          3.2           4.8          1.8  versicolor
+85            6.0          3.4           4.5          1.6  versicolor
+128           6.4          2.8           5.6          2.1   virginica</code></pre>
+</div>
+
+<h3>2️⃣ Separating the target variable</h3>
+<p>Since hierarchical clustering is also <strong>unsupervised learning</strong>, we put the <code>species</code> column aside and remove it from the data we use for clustering.</p>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>irisSampleSpecies = irisSample[&#x27;species&#x27;]
+irisSample.drop([&#x27;species&#x27;], axis=1, inplace=True)</code></pre></div>
+</blockquote>
+<hr />
+
+<div class="code-block">
+<pre class="code-in"><code>#since the rows are chosen randomly, store the current Species values in a separate variable and drop Species for clustering
+irisSampleSpecies = irisSample[&#x27;species&#x27;]
+irisSample.drop([&#x27;species&#x27;],axis=1,inplace=True)</code></pre>
+</div>
+
+<h3>3️⃣ Creating the hierarchical clustering model</h3>
+<p>We create a model with <strong>3 clusters</strong> and use the parameter <code>linkage='average'</code>, which means that the distance between two clusters is computed as the <strong>average distance</strong> between all points in one cluster and the other.</p>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>from sklearn.cluster import AgglomerativeClustering
+import scipy.cluster.hierarchy as shc
+
+hc = AgglomerativeClustering(n_clusters=3, linkage=&#x27;average&#x27;).fit(irisSample)</code></pre></div>
+</blockquote>
+<hr />
+
+<div class="code-block">
+<pre class="code-in"><code># Store the results of hierarchical clustering of irisSample in the variable hc
+# The algorithm takes the distance between clusters as the average distance between the points of one cluster and the points of another
+from sklearn.cluster import AgglomerativeClustering
+hc = AgglomerativeClustering(n_clusters = 3, linkage = &#x27;average&#x27;).fit(irisSample)</code></pre>
+</div>
+
+<h3>4️⃣ Drawing the dendrogram</h3>
+<p>The dendrogram shows how the individual observations are gradually merged into larger clusters.<br />
+With a horizontal line (e.g. <code>y=2</code>) we can see where we „cut“ the hierarchy<br />
+to get the desired number of clusters.</p>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code># Draw the clusters
+dend = shc.dendrogram(shc.linkage(irisSample, method=&#x27;average&#x27;))
+plt.axhline(y=2, c=&#x27;k&#x27;)
+plt.show()</code></pre></div>
+</blockquote>
+<hr />
+
+<div class="code-block">
+<pre class="code-in"><code>import scipy.cluster.hierarchy as shc
+dend = shc.dendrogram(shc.linkage(irisSample, method=&#x27;average&#x27;))
+plt.axhline(y=2, c=&#x27;k&#x27;)
+plt.show()</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-8-deskriptivne-metody-dm-3.png" alt="chart 3">
+</div>
+
+<h3>5️⃣ Assigning clusters to the data and comparing with the actual species</h3>
+<p>After creating the model we add a new column <code>groups</code> to the dataset, which contains the <strong>cluster IDs</strong> assigned to each observation.<br />
+Then, using a <strong>contingency table</strong>, we compare how well these clusters match the actual flower classes.</p>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code># Add a groups column to irisSample containing the IDs of the obtained clusters
+irisSample[&#x27;groups&#x27;] = hc.labels_
+irisSample
+
+# create a contingency table comparing the Species values and the cluster assignment
+pd.crosstab(irisSampleSpecies, irisSample[&#x27;groups&#x27;])</code></pre></div>
+</blockquote>
+<hr />
+
+<div class="code-block">
+<pre class="code-in"><code># Add a groups column to irisSample containing the IDs of the obtained clusters
+irisSample[&#x27;groups&#x27;] = hc.labels_
+irisSample
+
+# create a contingency table comparing the Species values and the cluster assignment
+pd.crosstab(irisSampleSpecies, irisSample[&#x27;groups&#x27;])</code></pre>
+<pre class="code-out"><code>groups       0   1  2
+species
+setosa       0  13  0
+versicolor  16   0  0
+virginica    7   0  4</code></pre>
+</div>
+
+<h3>YOU CAN DO IT :)</h3>
+
+<h2><strong>Tasks:</strong></h2>
+<ol>
+<li>Store all rows of the <code>mtcars</code> data and the columns <code>mpg</code> and <code>qsec</code> in the variable <code>mtcars2</code>.</li>
+<li>Store the results of hierarchical clustering of <code>mtcars2</code> in the variable <code>hc2</code>.
+<ul>
+<li>use <strong>agglomerative clustering</strong>,</li>
+<li>method: <strong>average linkage</strong> (average of distances).</li>
+</ul>
+</li>
+<li>Draw a <strong>dendrogram</strong> showing the hierarchical merging of clusters.</li>
+<li>Cut the dendrogram at the level of <strong>three clusters</strong>.</li>
+<li>Add a new column <code>groups</code> to the <code>mtcars</code> data containing the IDs of the obtained clusters.</li>
+</ol>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 1. all rows, columns mpg and qsec
+mtcars2 = mtcars[[&quot;mpg&quot;, &quot;qsec&quot;]]
+
+# 2. agglomerative clustering, average linkage, 3 clusters
+hc2 = AgglomerativeClustering(n_clusters=3, linkage=&quot;average&quot;).fit(mtcars2)
+
+# 3. + 4. dendrogram cut at 3 clusters – a line at height 6 crosses exactly 3 branches
+plt.figure(figsize=(14, 6))
+shc.dendrogram(shc.linkage(mtcars2, method=&quot;average&quot;), labels=list(mtcars2.index),
+               color_threshold=6)
+plt.axhline(y=6, c=&quot;k&quot;, linestyle=&quot;--&quot;)
+plt.title(&quot;Dendrogram – mtcars (mpg, qsec)&quot;)
+plt.show()</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-8-deskriptivne-metody-dm-riesenie-2.png" alt="chart 2">
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 5. new groups column with the cluster IDs
+mtcars[&quot;groups&quot;] = hc2.labels_
+print(mtcars[&quot;groups&quot;].value_counts())
+mtcars[[&quot;mpg&quot;, &quot;qsec&quot;, &quot;groups&quot;]].sort_values(&quot;groups&quot;)</code></pre>
+<pre class="code-out stream"><code>groups
+2    14
+1    12
+0     6
+Name: count, dtype: int64</code></pre>
+<pre class="code-out"><code>                      mpg   qsec  groups
+Fiat X1-9            27.3  18.90       0
+Toyota Corolla       33.9  19.90       0
+Lotus Europa         30.4  16.90       0
+Porsche 914-2        26.0  16.70       0
+Honda Civic          30.4  18.52       0
+Fiat 128             32.4  19.47       0
+Duster 360           14.3  15.84       1
+Merc 450SLC          15.2  18.00       1
+Chrysler Imperial    14.7  17.42       1
+Dodge Challenger     15.5  16.87       1
+Cadillac Fleetwood   10.4  17.98       1
+Lincoln Continental  10.4  17.82       1
+Merc 450SL           17.3  17.60       1
+Merc 450SE           16.4  17.40       1
+Camaro Z28           13.3  15.41       1
+Maserati Bora        15.0  14.60       1
+AMC Javelin          15.2  17.30       1
+Ford Pantera L       15.8  14.50       1
+Merc 280             19.2  18.30       2
+Merc 230             22.8  22.90       2
+Hornet 4 Drive       21.4  19.44       2
+Hornet Sportabout    18.7  17.02       2
+Valiant              18.1  20.22       2
+Merc 240D            24.4  20.00       2
+Mazda RX4            21.0  16.46       2
+Datsun 710           22.8  18.61       2
+Merc 280C            17.8  18.90       2
+Mazda RX4 Wag        21.0  17.02       2
+Toyota Corona        21.5  20.01       2
+Pontiac Firebird     19.2  17.05       2
+Ferrari Dino         19.7  15.50       2
+Volvo 142E           21.4  18.60       2</code></pre>
+</div>
+
+<h2>Association rules – introduction to Apriori, the mlxtend library</h2>
+<p>Association rules are a <strong>descriptive analytics</strong> technique used to discover interesting relationships (associations) between items in data.<br />
+They are used mainly in <strong>market basket analysis</strong>, but they are applied in other areas too.</p>
+<p>👉 Simply put:<br />
+Association rules help us find patterns like:<br />
+<strong>„If a customer buys X, they are very likely to buy Y as well.“</strong></p>
+<hr />
+<h3>🎓 Example</h3>
+<p>Imagine you are analyzing purchase data from a supermarket.</p>
+<ul>
+<li>You find out that <strong>70 % of customers</strong> who buy <em>milk</em> also buy <em>bread</em>.</li>
+<li>Or that the combination <em>beer + chips</em> often appears together.</li>
+</ul>
+<p>Such relationships can be written as rules:</p>
+<ul>
+<li><code>{milk} → {bread}</code></li>
+<li><code>{beer, chips} → {nuts}</code></li>
+</ul>
+<p>These rules help retailers, for example, with <strong>creating promotions</strong>, <strong>planning product placement</strong> or <strong>personalized recommendations</strong>.</p>
+<h4>📊 Key metrics</h4>
+<p>When working with association rules, these measures are used most:</p>
+<ul>
+<li><strong>Support:</strong> how often the items occur together in the data.</li>
+<li><strong>Confidence:</strong> the probability that if the left side of the rule occurs, the right side occurs too.</li>
+<li><strong>Lift:</strong> shows how much stronger the rule is than it would be by chance alone.</li>
+</ul>
+<hr />
+
+<h2>🛒 Practical implementation – Association rules (Apriori algorithm)</h2>
+<p>The <strong>Apriori</strong> algorithm is a <strong>data mining</strong> method used to <strong>find behavior patterns in transaction data</strong> – e.g. in customers' shopping baskets (so-called <em>market basket analysis</em>).</p>
+<hr />
+<h3>1️⃣ Basic principle, library</h3>
+<p>Association rules have the form:</p>
+<blockquote>
+<p><strong>IF (antecedent) THEN (consequent)</strong><br />
+e.g. if a customer bought <em>bread and butter</em>, they also buy <em>milk</em></p>
+</blockquote>
+<p>Before we start, you need to install the <strong>mlxtend</strong> library with the command:</p>
+<ul>
+<li>!pip install mlxtend</li>
+</ul>
+<hr />
+
+<div class="code-block">
+<pre class="code-in"><code>!pip install mlxtend</code></pre>
+</div>
+
+<h3>2️⃣ A simple example on a small dataset</h3>
+<p>We create a small dataset of transactions and show how the Apriori algorithm works. The items are in Slovak: <code>chlieb</code> = bread, <code>maslo</code> = butter, <code>mlieko</code> = milk, <code>vajcia</code> = eggs, <code>džem</code> = jam, <code>cereálie</code> = cereal, <code>banán</code> = banana, <code>sýr</code> = cheese, <code>šunka</code> = ham, <code>kava</code> = coffee, <code>cukor</code> = sugar, <code>jogurt</code> = yogurt.</p>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>from mlxtend.preprocessing import TransactionEncoder
+from mlxtend.frequent_patterns import apriori, association_rules
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+# A simple dataset (list of purchases)
+transactions = [
+    ...
+]
+
+# Convert the transactions to binary form
+# 👉 each product = 1 if it occurs in the transaction, otherwise 0
+# This step is necessary because Apriori needs a binary (0/1) matrix
+te = TransactionEncoder()
+te_ary = te.fit(transactions).transform(transactions)
+df = pd.DataFrame(te_ary, columns=te.columns_)</code></pre></div>
+</blockquote>
+<hr />
+
+<div class="code-block">
+<pre class="code-in"><code>from mlxtend.preprocessing import TransactionEncoder
+from mlxtend.frequent_patterns import apriori, association_rules
+
+# A simple dataset (list of purchases)
+transactions = [
+    [&#x27;chlieb&#x27;, &#x27;maslo&#x27;, &#x27;mlieko&#x27;],
+    [&#x27;chlieb&#x27;, &#x27;vajcia&#x27;],
+    [&#x27;mlieko&#x27;, &#x27;vajcia&#x27;, &#x27;maslo&#x27;],
+    [&#x27;chlieb&#x27;, &#x27;mlieko&#x27;, &#x27;vajcia&#x27;, &#x27;maslo&#x27;],
+    [&#x27;chlieb&#x27;, &#x27;mlieko&#x27;, &#x27;vajcia&#x27;],
+    [&#x27;maslo&#x27;, &#x27;džem&#x27;, &#x27;chlieb&#x27;],
+    [&#x27;mlieko&#x27;, &#x27;cereálie&#x27;],
+    [&#x27;cereálie&#x27;, &#x27;mlieko&#x27;, &#x27;banán&#x27;],
+    [&#x27;chlieb&#x27;, &#x27;sýr&#x27;, &#x27;šunka&#x27;],
+    [&#x27;chlieb&#x27;, &#x27;sýr&#x27;, &#x27;vajcia&#x27;],
+    [&#x27;mlieko&#x27;, &#x27;kava&#x27;, &#x27;cukor&#x27;],
+    [&#x27;kava&#x27;, &#x27;cukor&#x27;, &#x27;mlieko&#x27;, &#x27;maslo&#x27;],
+    [&#x27;cereálie&#x27;, &#x27;mlieko&#x27;, &#x27;banán&#x27;, &#x27;jogurt&#x27;],
+    [&#x27;jogurt&#x27;, &#x27;banán&#x27;],
+    [&#x27;šunka&#x27;, &#x27;sýr&#x27;, &#x27;chlieb&#x27;, &#x27;maslo&#x27;],
+    [&#x27;vajcia&#x27;, &#x27;chlieb&#x27;, &#x27;mlieko&#x27;, &#x27;maslo&#x27;],
+    [&#x27;mlieko&#x27;, &#x27;banán&#x27;, &#x27;jogurt&#x27;, &#x27;cereálie&#x27;],
+    [&#x27;vajcia&#x27;, &#x27;šunka&#x27;, &#x27;sýr&#x27;],
+    [&#x27;chlieb&#x27;, &#x27;maslo&#x27;, &#x27;džem&#x27;, &#x27;kava&#x27;],
+    [&#x27;mlieko&#x27;, &#x27;cereálie&#x27;, &#x27;kava&#x27;]
+]
+
+# Convert the transactions to binary form
+# Each row = one transaction, each column = presence of a product (True/False)
+te = TransactionEncoder()
+te_ary = te.fit(transactions).transform(transactions)
+df = pd.DataFrame(te_ary, columns=te.columns_)
+df.head()</code></pre>
+<pre class="code-out"><code>   banán  cereálie  chlieb  cukor   džem  jogurt   kava  maslo  mlieko    sýr  vajcia  šunka
+0  False     False    True  False  False   False  False   True    True  False   False  False
+1  False     False    True  False  False   False  False  False   False  False    True  False
+2  False     False   False  False  False   False  False   True    True  False    True  False
+3  False     False    True  False  False   False  False   True    True  False    True  False
+4  False     False    True  False  False   False  False  False    True  False    True  False</code></pre>
+</div>
+
+<h3>3️⃣ Finding frequent itemsets</h3>
+<p>Using the <strong>Apriori</strong> algorithm we find all combinations of items that occur in the data with a support of at least <code>0.2</code> (i.e. in 20 % of transactions).</p>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>frequent_itemsets = apriori(df, min_support=0.2, use_colnames=True)
+print(frequent_itemsets)</code></pre></div>
+</blockquote>
+<hr />
+
+<div class="code-block">
+<pre class="code-in"><code># Compute the frequent itemsets (min_support = 0.2 means they occur in at least 20 % of transactions)
+frequent_itemsets = apriori(df, min_support=0.2, use_colnames=True)
+print(frequent_itemsets)</code></pre>
+<pre class="code-out stream"><code>    support            itemsets
+0      0.20             (banán)
+1      0.25          (cereálie)
+2      0.50            (chlieb)
+3      0.20              (kava)
+4      0.40             (maslo)
+5      0.60            (mlieko)
+6      0.20               (sýr)
+7      0.35            (vajcia)
+8      0.25  (cereálie, mlieko)
+9      0.30     (maslo, chlieb)
+10     0.20    (mlieko, chlieb)
+11     0.25    (chlieb, vajcia)
+12     0.25     (maslo, mlieko)
+13     0.20    (mlieko, vajcia)</code></pre>
+</div>
+
+<h3>4️⃣ Generating association rules</h3>
+<p>From the frequent itemsets we create <strong>association rules</strong> and print those with <strong>Lift ≥ 1</strong> – i.e. those that represent interesting dependencies.</p>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code># metric = &#x27;confidence&#x27; or &#x27;lift&#x27;
+# min_threshold = minimum threshold for the chosen metric
+rules = association_rules(frequent_itemsets, metric=&quot;lift&quot;, min_threshold=1)
+print(rules[[&#x27;support&#x27;,&#x27;confidence&#x27;,&#x27;lift&#x27;]])</code></pre></div>
+</blockquote>
+<hr />
+
+<div class="code-block">
+<pre class="code-in"><code># Generate the association rules
+rules = association_rules(frequent_itemsets, metric=&quot;lift&quot;, min_threshold=1)
+print(rules[[&#x27;support&#x27;, &#x27;confidence&#x27;, &#x27;lift&#x27;]])</code></pre>
+<pre class="code-out stream"><code>   support  confidence      lift
+0     0.25    1.000000  1.666667
+1     0.25    0.416667  1.666667
+2     0.30    0.750000  1.500000
+3     0.30    0.600000  1.500000
+4     0.25    0.500000  1.428571
+5     0.25    0.714286  1.428571
+6     0.25    0.625000  1.041667
+7     0.25    0.416667  1.041667</code></pre>
+</div>
+
+<h3>5️⃣ Visualizing the relationships between rules</h3>
+<p>From the rules we can create a clear <strong>heatmap</strong> showing the <em>confidence</em> value between the most frequent combinations.</p>
+<blockquote>
+<div class="code-block"><pre class="code-snippet"><code>rules[&#x27;antecedents_str&#x27;] = rules[&#x27;antecedents&#x27;].apply(lambda x: &#x27;, &#x27;.join(list(x)))
+rules[&#x27;consequents_str&#x27;] = rules[&#x27;consequents&#x27;].apply(lambda x: &#x27;, &#x27;.join(list(x)))
+
+top_ants = rules.groupby(&#x27;antecedents_str&#x27;)[&#x27;support&#x27;].sum().nlargest(10).index
+top_cons = rules.groupby(&#x27;consequents_str&#x27;)[&#x27;support&#x27;].sum().nlargest(10).index
+
+filtered = rules[(rules[&#x27;antecedents_str&#x27;].isin(top_ants)) &amp;
+                 (rules[&#x27;consequents_str&#x27;].isin(top_cons))]
+
+heatmap_data = filtered.pivot(
+    index=&#x27;antecedents_str&#x27;, columns=&#x27;consequents_str&#x27;, values=&#x27;confidence&#x27;)
+
+plt.figure(figsize=(12, 8))
+sns.heatmap(heatmap_data, annot=True, cmap=&#x27;YlGnBu&#x27;,
+            linewidths=0.5, cbar_kws={&#x27;label&#x27;: &#x27;Confidence&#x27;})
+plt.title(&#x27;Heatmap of Confidence for Top Association Rules&#x27;)
+plt.xlabel(&#x27;Consequents&#x27;)
+plt.ylabel(&#x27;Antecedents&#x27;)
+plt.show()</code></pre></div>
+</blockquote>
+
+<div class="code-block">
+<pre class="code-in"><code>rules[&#x27;antecedents_str&#x27;] = rules[&#x27;antecedents&#x27;].apply(lambda x: &#x27;, &#x27;.join(list(x)))
+rules[&#x27;consequents_str&#x27;] = rules[&#x27;consequents&#x27;].apply(lambda x: &#x27;, &#x27;.join(list(x)))
+
+top_ants = rules.groupby(&#x27;antecedents_str&#x27;)[&#x27;support&#x27;].sum().nlargest(10).index
+top_cons = rules.groupby(&#x27;consequents_str&#x27;)[&#x27;support&#x27;].sum().nlargest(10).index
+
+filtered = rules[(rules[&#x27;antecedents_str&#x27;].isin(top_ants)) &amp;
+                 (rules[&#x27;consequents_str&#x27;].isin(top_cons))]
+
+heatmap_data = filtered.pivot(
+    index=&#x27;antecedents_str&#x27;, columns=&#x27;consequents_str&#x27;, values=&#x27;confidence&#x27;)
+
+plt.figure(figsize=(12, 8))
+sns.heatmap(heatmap_data, annot=True, cmap=&#x27;YlGnBu&#x27;,
+            linewidths=0.5, cbar_kws={&#x27;label&#x27;: &#x27;Confidence&#x27;})
+plt.title(&#x27;Heatmap of Confidence for Top Association Rules&#x27;)
+plt.xlabel(&#x27;Consequents&#x27;)
+plt.ylabel(&#x27;Antecedents&#x27;)
+plt.show()</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-8-deskriptivne-metody-dm-5.png" alt="chart 5">
+</div>
+
+<h3><strong>Tasks:</strong></h3>
+<ol>
+<li>
+<p>Load the <code>Market_Basket_OneHot.csv</code> data.</p>
+<ul>
+<li>The data contains customer purchases encoded using one-hot encoding.</li>
+<li>Load the dataset and get familiar with it.</li>
+</ul>
+</li>
+<li>
+<p>Using the <strong>Apriori</strong> algorithm, create frequent product itemsets:</p>
+<ul>
+<li><strong>minimum support:</strong> 0.01.</li>
+<li><strong>Sort the resulting itemsets by support</strong> in descending order.</li>
+</ul>
+</li>
+<li>
+<p>Based on the frequent itemsets, create <strong>association rules</strong>:</p>
+<ul>
+<li><strong>metric:</strong> confidence</li>
+<li><strong>minimum confidence:</strong> 0.1.</li>
+</ul>
+</li>
+<li>
+<p>Show the rules with the attributes:</p>
+<ul>
+<li><code>antecedents</code>, <code>consequents</code>, <code>support</code>, <code>confidence</code>, <code>lift</code>.</li>
+</ul>
+</li>
+<li>
+<p><strong>Sort the resulting rules by confidence and lift</strong> in descending order.</p>
+</li>
+<li>
+<p>Draw a <strong>heatmap</strong> showing the <code>confidence</code> values for the 10 most frequent antecedents and consequents.</p>
+</li>
+</ol>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 1. load the data – each row is one purchase, the columns are products (True/False)
+basket = pd.read_csv(&quot;Market_Basket_OneHot.csv&quot;)
+print(basket.shape)
+
+# most frequently bought products (sum of True in each column)
+print(basket.sum().sort_values(ascending=False).head(10))
+basket.head()</code></pre>
+<pre class="code-out stream"><code>(7501, 119)
+mineral water        1788
+eggs                 1348
+spaghetti            1306
+french fries         1282
+chocolate            1229
+green tea             991
+milk                  972
+ground beef           737
+frozen vegetables     715
+pancakes              713
+dtype: int64</code></pre>
+<pre class="code-out"><code>   almonds  antioxydant juice  asparagus  avocado  babies food  bacon  barbecue sauce  black tea  blueberries  \
+0     True               True      False     True        False  False           False      False        False
+1    False              False      False    False        False  False           False      False        False
+2    False              False      False    False        False  False           False      False        False
+3    False              False      False     True        False  False           False      False        False
+4    False              False      False    False        False  False           False      False        False
+
+   body spray  ...  turkey  vegetables mix  water spray  white wine  whole weat flour  whole wheat pasta  \
+0       False  ...   False            True        False       False              True              False
+1       False  ...   False           False        False       False             False              False
+2       False  ...   False           False        False       False             False              False
+3       False  ...    True           False        False       False             False              False
+4       False  ...   False           False        False       False             False              False
+
+   whole wheat rice   yams  yogurt cake  zucchini
+0             False   True        False     False
+1             False  False        False     False
+2             False  False        False     False
+3             False  False        False     False
+4              True  False        False     False
+
+[5 rows x 119 columns]</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 2. frequent itemsets, min. support 0.01, sorted by support
+frequent_itemsets2 = apriori(basket, min_support=0.01, use_colnames=True)
+frequent_itemsets2 = frequent_itemsets2.sort_values(&quot;support&quot;, ascending=False)
+print(&quot;Number of frequent itemsets:&quot;, len(frequent_itemsets2))
+frequent_itemsets2.head(10)</code></pre>
+<pre class="code-out stream"><code>Number of frequent itemsets: 257</code></pre>
+<pre class="code-out"><code>     support             itemsets
+46  0.238368      (mineral water)
+19  0.179709               (eggs)
+63  0.174110          (spaghetti)
+24  0.170911       (french fries)
+13  0.163845          (chocolate)
+32  0.132116          (green tea)
+45  0.129583               (milk)
+33  0.098254        (ground beef)
+30  0.095321  (frozen vegetables)
+53  0.095054           (pancakes)</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 3. association rules, metric confidence, min. 0.1
+rules2 = association_rules(frequent_itemsets2, metric=&quot;confidence&quot;, min_threshold=0.1)
+
+# 4. only the selected columns
+rules2 = rules2[[&quot;antecedents&quot;, &quot;consequents&quot;, &quot;support&quot;, &quot;confidence&quot;, &quot;lift&quot;]]
+
+# 5. sort by confidence and lift
+rules2 = rules2.sort_values([&quot;confidence&quot;, &quot;lift&quot;], ascending=False)
+print(&quot;Number of rules:&quot;, len(rules2))
+rules2.head(10)</code></pre>
+<pre class="code-out stream"><code>Number of rules: 320</code></pre>
+<pre class="code-out"><code>                   antecedents      consequents   support  confidence      lift
+313        (ground beef, eggs)  (mineral water)  0.010132    0.506667  2.125563
+268        (milk, ground beef)  (mineral water)  0.011065    0.503030  2.110308
+273   (ground beef, chocolate)  (mineral water)  0.010932    0.473988  1.988472
+262  (frozen vegetables, milk)  (mineral water)  0.011065    0.468927  1.967236
+67                      (soup)  (mineral water)  0.023064    0.456464  1.914955
+250      (pancakes, spaghetti)  (mineral water)  0.011465    0.455026  1.908923
+306     (olive oil, spaghetti)  (mineral water)  0.010265    0.447674  1.878079
+158          (milk, spaghetti)  (mineral water)  0.015731    0.443609  1.861024
+191          (milk, chocolate)  (mineral water)  0.013998    0.435685  1.827780
+126   (ground beef, spaghetti)  (mineral water)  0.017064    0.435374  1.826477</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 6. heatmap – same procedure as in the example above
+rules2[&quot;antecedents_str&quot;] = rules2[&quot;antecedents&quot;].apply(lambda x: &quot;, &quot;.join(list(x)))
+rules2[&quot;consequents_str&quot;] = rules2[&quot;consequents&quot;].apply(lambda x: &quot;, &quot;.join(list(x)))
+
+top_ants2 = rules2.groupby(&quot;antecedents_str&quot;)[&quot;support&quot;].sum().nlargest(10).index
+top_cons2 = rules2.groupby(&quot;consequents_str&quot;)[&quot;support&quot;].sum().nlargest(10).index
+
+filtered2 = rules2[(rules2[&quot;antecedents_str&quot;].isin(top_ants2)) &amp;
+                   (rules2[&quot;consequents_str&quot;].isin(top_cons2))]
+
+heatmap_data2 = filtered2.pivot(index=&quot;antecedents_str&quot;, columns=&quot;consequents_str&quot;, values=&quot;confidence&quot;)
+
+plt.figure(figsize=(12, 8))
+sns.heatmap(heatmap_data2, annot=True, fmt=&quot;.2f&quot;, cmap=&quot;YlGnBu&quot;, linewidths=0.5)
+plt.title(&quot;Confidence for the 10 most frequent antecedents and consequents&quot;)
+plt.xlabel(&quot;Consequents&quot;)
+plt.ylabel(&quot;Antecedents&quot;)
+plt.show()</code></pre>
+<img class="code-img" src="sekcie/img/cvicenie-8-deskriptivne-metody-dm-riesenie-3.png" alt="chart 3">
+</div>
+
+</section>

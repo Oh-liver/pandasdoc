@@ -1,0 +1,428 @@
+<!-- ===== Exercise 3: ETL in data warehouses ===== -->
+<section id="exercise-3-etl-in-data-warehouses" class="sekcia" hidden>
+
+<p class="subory">Downloads: <a href="cvicenia/cvicenie_3.ipynb" download><code>cvicenie_3.ipynb</code></a> (assignment), <a href="cvicenia/cvicenie_3_riesenie.ipynb" download><code>cvicenie_3_riesenie.ipynb</code></a> (solution), <a href="cvicenia/pobocky.zip" download><code>pobocky.zip</code></a></p>
+
+<blockquote>
+<p>💡 <strong>Note:</strong> the dataset and the variable names in the code are in Slovak: <code>cas_nakupu</code> = purchase date, <code>produkt</code> = product, <code>cena</code> = price, <code>krajina</code> = country, <code>mesto</code> = city, <code>kvartal</code> = quarter, <code>mesiac</code> = month, <code>rok</code> = year, <code>kategoria</code> = category, <code>vsetko</code> = everything, <code>predaje</code> = sales. SR = Slovakia, ČR = Czech Republic. Products: <code>Mlieko</code> = milk, <code>Chlieb</code> = bread, <code>Tricko</code> = T-shirt, <code>Sveter</code> = sweater; categories: <code>Potraviny</code> = food, <code>Oblečenie</code> = clothing, <code>Elektronika</code> = electronics.</p>
+</blockquote>
+
+<h2>The ETL phase in data warehouses</h2>
+<p><strong>ETL</strong> stands for <strong>Extract, Transform, Load</strong> and is a key phase of preparing data for <strong>data warehouses</strong>. It is a process that prepares data from various sources so that it is suitable for loading into a data warehouse and for building a data cube. The same processes can also be used in a broader context for <strong>further analyses</strong>, for example as the <strong>data preparation step in predictive data analytics</strong> in general, whenever the input consists of heterogeneous data sources.</p>
+<h3>1. Extract</h3>
+<ul>
+<li>Data is <strong>extracted from the source systems</strong> – databases, CSV files, APIs, web sources, ERP systems, etc.</li>
+<li><strong>Goal:</strong> obtain the data in its original form.</li>
+</ul>
+<h3>2. Transform</h3>
+<ul>
+<li>Data is <strong>cleaned, adjusted and transformed</strong> into a suitable format.</li>
+<li>Typical operations:
+<ul>
+<li>Removing duplicate or erroneous records</li>
+<li>Normalizing or standardizing formats</li>
+<li>Aggregating or computing new values</li>
+<li>Joining data from multiple sources</li>
+<li>...</li>
+</ul>
+</li>
+<li><strong>Goal:</strong> the data is consistent, accurate and suitable for loading into a data warehouse or for further analyses.</li>
+</ul>
+<h3>3. Load</h3>
+<ul>
+<li>Data is <strong>loaded into the target system</strong>, for example a <strong>data warehouse</strong>, another database, or a chosen analytics platform.</li>
+<li><strong>Goal:</strong> enable fast and efficient access to aggregated data in the form of a data cube in the data warehouse, or provide the data for further analyses.</li>
+</ul>
+<blockquote>
+<p>💡 <strong>Note:</strong> ETL is the foundation for building data cubes in data warehouses. As a set of data preparation processes it is also useful for further reporting or for predictive analytics, for example in the data mining step using machine learning. Without good ETL, data is often inconsistent, incomplete or unreadable, which can lead to bad decisions.</p>
+</blockquote>
+<hr />
+
+<h2>ETL exercise – Business analytics</h2>
+<h3>Goals of the exercise</h3>
+<ul>
+<li>analyze the steps needed to <strong>unify the data</strong>,</li>
+<li>identify and resolve possible <strong>problems and inconsistencies</strong>,</li>
+<li>prepare a final integrated dataframe named <strong><code>predaje</code></strong> (sales),</li>
+<li>extend the data with <strong>dimensions</strong> (time, geographic, product).</li>
+</ul>
+<p>The result should be a single clear table that is suitable for further analysis or for storing in a data warehouse.</p>
+<blockquote>
+<p>👉 The following tasks are meant as inspiration for what you can do. Don't be afraid to let your imagination run free – try adding your own ideas about what would be good to transform or add.</p>
+</blockquote>
+<hr />
+
+<h2>Task 1: Extracting data (Extract)</h2>
+<ul>
+<li>Download the file <code>pobocky.zip</code>, which contains transactions from shops in Slovakia (SR) and the Czech Republic (ČR).</li>
+<li>Look through the individual tables and find out:
+<ul>
+<li>Basic properties of the datasets: number of rows, columns, data types, first rows.</li>
+<li>Identify possible problems (different column names, different formats, differences in names and currencies).</li>
+</ul>
+</li>
+</ul>
+<blockquote>
+<p>💡 <strong>Tips and notes:</strong></p>
+<ul>
+<li>Check the columns with <code>info()</code> or by looking at the first rows (<code>head()</code>) so you know what the dataset contains.</li>
+<li>Check whether the column names in the SR and CZ tables are the same – if not, note which ones need to be renamed or unified.</li>
+<li>Look at the data types: dates should be in one consistent format, numeric columns should be numeric, text columns should be strings.</li>
+<li>Look for possible <strong>missing values</strong> that could cause problems when merging.</li>
+<li>Make a short <strong>overview of the dataset size</strong> (number of rows and columns) so you know how much data you will be processing.</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+# Load the data (first extract the files from pobocky.zip into the notebook folder)
+bratf = pd.read_csv(&quot;bratislava.csv&quot;)
+brnof = pd.read_csv(&quot;brno.csv&quot;)
+kosif = pd.read_csv(&quot;kosice.csv&quot;)
+nitrf = pd.read_csv(&quot;nitra.csv&quot;)
+ostrf = pd.read_csv(&quot;ostrava.csv&quot;)
+
+# 1. Number of rows and columns (table dimensions)
+print(&quot;Bratislava:&quot;, bratf.shape)
+print(&quot;Košice:&quot;, kosif.shape)
+print(&quot;Nitra:&quot;, nitrf.shape)
+print(&quot;Brno:&quot;, brnof.shape)
+print(&quot;Ostrava:&quot;, ostrf.shape)
+
+# 2. Columns and data types (info) – one table is enough, the others have the same columns
+print(&quot;\n--- BRATISLAVA ---&quot;)
+bratf.info()
+
+# 3. First rows (check the date format, currencies, texts)
+print(&quot;\n--- FIRST ROWS ---&quot;)
+print(&quot;Bratislava:\n&quot;, bratf.head())
+print(&quot;\nBrno:\n&quot;, brnof.head())
+
+# 4. Missing values (NaN)
+print(&quot;\n--- MISSING VALUES ---&quot;)
+print(&quot;Bratislava:&quot;, bratf.isna().sum().sum())
+print(&quot;Košice:&quot;, kosif.isna().sum().sum())
+print(&quot;Nitra:&quot;, nitrf.isna().sum().sum())
+print(&quot;Brno:&quot;, brnof.isna().sum().sum())
+print(&quot;Ostrava:&quot;, ostrf.isna().sum().sum())
+
+# 5. Products and their prices in SR and ČR
+print(&quot;\n--- PRODUCTS ---&quot;)
+print(&quot;Bratislava:\n&quot;, bratf.groupby(&quot;produkt&quot;)[&quot;cena&quot;].mean())
+print(&quot;\nBrno:\n&quot;, brnof.groupby(&quot;produkt&quot;)[&quot;cena&quot;].mean())</code></pre>
+<pre class="code-out stream"><code>Bratislava: (18000, 4)
+Košice: (15000, 4)
+Nitra: (10000, 4)
+Brno: (17000, 4)
+Ostrava: (15000, 4)
+
+--- BRATISLAVA ---
+&lt;class &#x27;pandas.core.frame.DataFrame&#x27;&gt;
+RangeIndex: 18000 entries, 0 to 17999
+Data columns (total 4 columns):
+ #   Column      Non-Null Count  Dtype
+---  ------      --------------  -----
+ 0   Unnamed: 0  18000 non-null  int64
+ 1   cas_nakupu  18000 non-null  object
+ 2   produkt     18000 non-null  object
+ 3   cena        18000 non-null  int64
+dtypes: int64(2), object(2)
+memory usage: 562.6+ KB
+
+--- FIRST ROWS ---
+Bratislava:
+    Unnamed: 0  cas_nakupu produkt  cena
+0           1  2015-01-01  Mlieko     3
+1           2  2015-01-01  Tricko    10
+2           3  2015-01-01  Sveter    25
+3           4  2015-01-01  Chlieb     2
+4           5  2015-01-01  Mlieko     3
+
+Brno:
+    Unnamed: 0  cas_nakupu produkt  cena
+0           1  2015-01-01   Mleko    55
+1           2  2015-01-01   Mleko    55
+2           3  2015-01-01   Chleb    40
+3           4  2015-01-01   Triko   250
+4           5  2015-01-01   Mleko    55
+
+--- MISSING VALUES ---
+Bratislava: 0
+Košice: 0
+Nitra: 0
+Brno: 0
+Ostrava: 0
+
+--- PRODUCTS ---
+Bratislava:
+ produkt
+Chlieb      2.0
+Laptop    540.0
+Mlieko      3.0
+Mobil     230.0
+Sveter     25.0
+Tablet    350.0
+Tricko     10.0
+Name: cena, dtype: float64
+
+Brno:
+ produkt
+Chleb        40.0
+Laptop    14500.0
+Mleko        55.0
+Mobil      6300.0
+Svetr       620.0
+Tablet     9200.0
+Triko       250.0
+Name: cena, dtype: float64</code></pre>
+</div>
+
+<div class="riesenie-text">
+<p><strong>Problems found:</strong>
+- All tables have the same columns (<code>Unnamed: 0</code>, <code>cas_nakupu</code> = purchase date, <code>produkt</code> = product, <code>cena</code> = price). <code>Unnamed: 0</code> is just the row number.
+- Information about the <strong>city and country</strong> is missing – it is only in the file name.
+- <strong>Product names</strong> in ČR are in Czech: <code>Mleko</code>, <code>Chleb</code>, <code>Triko</code>, <code>Svetr</code> (in SR <code>Mlieko</code>, <code>Chlieb</code>, <code>Tricko</code>, <code>Sveter</code> – milk, bread, T-shirt, sweater).
+- <strong>Currencies</strong> – prices in ČR are in <strong>CZK</strong> (Laptop 14,500), in SR in <strong>EUR</strong> (Laptop 540).
+- <code>cas_nakupu</code> is text (<code>object</code>) – it needs to be converted to a date.
+- There are no missing values in the data.</p>
+</div>
+
+<h3>1️⃣ Geographic dimension</h3>
+<ul>
+<li>Add new columns to the dataset:
+<ul>
+<li><code>&lt;Country&gt;</code> – (SR or ČR)</li>
+<li><code>&lt;City&gt;</code></li>
+</ul>
+</li>
+</ul>
+<blockquote>
+<p>💡 <strong>Tips for students:</strong></p>
+<ul>
+<li>The name of the dataset tells you which city and country to fill in.</li>
+<li>This step simulates a real situation where additional attributes that are missing in the source are often added.</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>bratf[&quot;krajina&quot;] = &quot;SR&quot;
+kosif[&quot;krajina&quot;] = &quot;SR&quot;
+nitrf[&quot;krajina&quot;] = &quot;SR&quot;
+
+brnof[&quot;krajina&quot;] = &quot;ČR&quot;
+ostrf[&quot;krajina&quot;] = &quot;ČR&quot;
+
+bratf[&quot;mesto&quot;] = &quot;Bratislava&quot;
+brnof[&quot;mesto&quot;] = &quot;Brno&quot;
+kosif[&quot;mesto&quot;] = &quot;Kosice&quot;
+nitrf[&quot;mesto&quot;] = &quot;Nitra&quot;
+ostrf[&quot;mesto&quot;] = &quot;Ostrava&quot;
+
+# combine all tables into one
+vsetko = pd.concat([bratf, brnof, kosif, nitrf, ostrf], ignore_index=True)
+
+# date format – text &quot;2015-01-01&quot; to a date
+vsetko[&quot;cas_nakupu&quot;] = pd.to_datetime(vsetko[&quot;cas_nakupu&quot;])
+
+print(vsetko.head())
+vsetko.tail()</code></pre>
+<pre class="code-out stream"><code>   Unnamed: 0 cas_nakupu produkt  cena krajina       mesto
+0           1 2015-01-01  Mlieko     3      SR  Bratislava
+1           2 2015-01-01  Tricko    10      SR  Bratislava
+2           3 2015-01-01  Sveter    25      SR  Bratislava
+3           4 2015-01-01  Chlieb     2      SR  Bratislava
+4           5 2015-01-01  Mlieko     3      SR  Bratislava</code></pre>
+<pre class="code-out"><code>       Unnamed: 0 cas_nakupu produkt  cena krajina    mesto
+74995       14996 2016-01-01   Chleb    40      ČR  Ostrava
+74996       14997 2016-01-01   Mleko    55      ČR  Ostrava
+74997       14998 2016-01-01   Chleb    40      ČR  Ostrava
+74998       14999 2016-01-01   Chleb    40      ČR  Ostrava
+74999       15000 2016-01-01   Chleb    40      ČR  Ostrava</code></pre>
+</div>
+
+<h2>Task 2: Transforming data (Transform)</h2>
+<p>Analyze the steps needed to <strong>unify the data into an integrated <code>predaje</code> (sales) table</strong> that is suitable for further analysis or for storing in a data warehouse.
+All of the following steps are only a guide to how you can do it – don't be afraid to experiment.
+In this step you can already combine the individual datasets into one.</p>
+<blockquote>
+<p>💡 <strong>As part of the transformation, don't forget about:</strong></p>
+<ul>
+<li><strong>Inconsistent product names</strong> – e.g. „mléko“ (CZ) vs. „mlieko“ (SR) need to be unified.</li>
+<li><strong>Currencies</strong> – prices are in different currencies (EUR in SR, CZK in ČR).</li>
+<li><strong>Missing values</strong> – find out whether the dataset contains empty fields (e.g. a product without a name) and decide what to do with them.</li>
+<li><strong>Date format</strong> – make sure the date has the same format everywhere (e.g. <code>YYYY-MM-DD</code>).</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># 1. unify product names (Czech -&gt; Slovak)
+vsetko[&quot;produkt&quot;] = vsetko[&quot;produkt&quot;].replace(&quot;Mleko&quot;, &quot;Mlieko&quot;)
+vsetko[&quot;produkt&quot;] = vsetko[&quot;produkt&quot;].replace(&quot;Chleb&quot;, &quot;Chlieb&quot;)
+vsetko[&quot;produkt&quot;] = vsetko[&quot;produkt&quot;].replace(&quot;Triko&quot;, &quot;Tricko&quot;)
+vsetko[&quot;produkt&quot;] = vsetko[&quot;produkt&quot;].replace(&quot;Svetr&quot;, &quot;Sveter&quot;)
+
+# 2. currencies – prices in ČR are in crowns, convert them to euros
+#    (average exchange rate for 2015: 1 EUR = 27.28 CZK)
+vsetko[&quot;cena_eur&quot;] = np.where(vsetko[&quot;krajina&quot;] == &quot;ČR&quot;, vsetko[&quot;cena&quot;] / 27.28, vsetko[&quot;cena&quot;])
+vsetko[&quot;cena_eur&quot;] = vsetko[&quot;cena_eur&quot;].round(2)
+
+# 3. drop columns we don't need (row number and the original price)
+vsetko = vsetko.drop(columns=[&quot;Unnamed: 0&quot;, &quot;cena&quot;])
+
+# 4. missing values – if there were any, we would drop those rows
+print(vsetko.isna().sum())
+vsetko = vsetko.dropna()
+
+print(vsetko[&quot;produkt&quot;].unique())
+vsetko.head()</code></pre>
+<pre class="code-out stream"><code>cas_nakupu    0
+produkt       0
+krajina       0
+mesto         0
+cena_eur      0
+dtype: int64
+[&#x27;Mlieko&#x27; &#x27;Tricko&#x27; &#x27;Sveter&#x27; &#x27;Chlieb&#x27; &#x27;Mobil&#x27; &#x27;Tablet&#x27; &#x27;Laptop&#x27;]</code></pre>
+<pre class="code-out"><code>  cas_nakupu produkt krajina       mesto  cena_eur
+0 2015-01-01  Mlieko      SR  Bratislava       3.0
+1 2015-01-01  Tricko      SR  Bratislava      10.0
+2 2015-01-01  Sveter      SR  Bratislava      25.0
+3 2015-01-01  Chlieb      SR  Bratislava       2.0
+4 2015-01-01  Mlieko      SR  Bratislava       3.0</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># check – average product price in SR and ČR after converting to euros
+pd.pivot_table(vsetko, index=&quot;produkt&quot;, columns=&quot;krajina&quot;, values=&quot;cena_eur&quot;, aggfunc=&quot;mean&quot;).round(2)</code></pre>
+<pre class="code-out"><code>krajina     SR      ČR
+produkt
+Chlieb     2.0    1.47
+Laptop   540.0  531.52
+Mlieko     3.0    2.02
+Mobil    230.0  230.94
+Sveter    25.0   22.73
+Tablet   350.0  337.24
+Tricko    10.0    9.16</code></pre>
+</div>
+
+<h3>2️⃣ Time dimension</h3>
+<ul>
+<li>Create new columns:
+<ul>
+<li><code>&lt;Quarter&gt;</code> – based on the purchase date</li>
+<li><code>&lt;Month&gt;</code> – based on the purchase date</li>
+</ul>
+</li>
+<li>After creating these dimensions, remove the original <code>&lt;cas_nakupu&gt;</code> column</li>
+</ul>
+<blockquote>
+<p>💡 <strong>Tips for students:</strong></p>
+<ul>
+<li>Quarter = dividing the year into 4 parts:</li>
+<li>
+<ol>
+<li>quarter: January – March</li>
+</ol>
+</li>
+<li>
+<ol start="2">
+<li>quarter: April – June</li>
+</ol>
+</li>
+<li>
+<ol start="3">
+<li>quarter: July – September</li>
+</ol>
+</li>
+<li>
+<ol start="4">
+<li>quarter: October – December</li>
+</ol>
+</li>
+<li>Using a time dimension makes aggregations and visualizations easier.</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>vsetko[&quot;kvartal&quot;] = vsetko[&quot;cas_nakupu&quot;].dt.quarter
+vsetko[&quot;mesiac&quot;] = vsetko[&quot;cas_nakupu&quot;].dt.month
+# the data also contains 1 Jan 2016, so we keep the year as well
+vsetko[&quot;rok&quot;] = vsetko[&quot;cas_nakupu&quot;].dt.year
+
+# we no longer need the original date column
+vsetko = vsetko.drop(columns=[&quot;cas_nakupu&quot;])
+
+vsetko.head()</code></pre>
+<pre class="code-out"><code>  produkt krajina       mesto  cena_eur  kvartal  mesiac   rok
+0  Mlieko      SR  Bratislava       3.0        1       1  2015
+1  Tricko      SR  Bratislava      10.0        1       1  2015
+2  Sveter      SR  Bratislava      25.0        1       1  2015
+3  Chlieb      SR  Bratislava       2.0        1       1  2015
+4  Mlieko      SR  Bratislava       3.0        1       1  2015</code></pre>
+</div>
+
+<h3>3️⃣ Product dimension</h3>
+<ul>
+<li>Add a new column <code>Product category</code> to the table.</li>
+<li>Based on the list of unique products (<code>unique()</code>), create your own product categories.</li>
+<li>Assign products to categories as you see fit (e.g. food, electronics, clothing, or any other logic based on the dataset).</li>
+</ul>
+<blockquote>
+<p>💡 <strong>Tips for students:</strong></p>
+<ul>
+<li>Check all products in all datasets using <code>unique()</code></li>
+<li>By now the product names should already be unified (mléko - mlieko) so that things don't get complicated</li>
+<li>After adding the <code>Product category</code> column you can aggregate by category or analyze the sales of specific products.</li>
+<li>This step simulates a real ETL phase where a product dimension has to be prepared for further reports or for the data warehouse.</li>
+</ul>
+</blockquote>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code>print(vsetko[&quot;produkt&quot;].unique())
+
+kategorie = {
+    &quot;Mlieko&quot;: &quot;Potraviny&quot;,
+    &quot;Chlieb&quot;: &quot;Potraviny&quot;,
+    &quot;Tricko&quot;: &quot;Oblečenie&quot;,
+    &quot;Sveter&quot;: &quot;Oblečenie&quot;,
+    &quot;Mobil&quot;: &quot;Elektronika&quot;,
+    &quot;Tablet&quot;: &quot;Elektronika&quot;,
+    &quot;Laptop&quot;: &quot;Elektronika&quot;,
+}
+vsetko[&quot;kategoria&quot;] = vsetko[&quot;produkt&quot;].map(kategorie)
+
+# the final integrated table
+predaje = vsetko
+predaje.head()</code></pre>
+<pre class="code-out stream"><code>[&#x27;Mlieko&#x27; &#x27;Tricko&#x27; &#x27;Sveter&#x27; &#x27;Chlieb&#x27; &#x27;Mobil&#x27; &#x27;Tablet&#x27; &#x27;Laptop&#x27;]</code></pre>
+<pre class="code-out"><code>  produkt krajina       mesto  cena_eur  kvartal  mesiac   rok  kategoria
+0  Mlieko      SR  Bratislava       3.0        1       1  2015  Potraviny
+1  Tricko      SR  Bratislava      10.0        1       1  2015  Oblečenie
+2  Sveter      SR  Bratislava      25.0        1       1  2015  Oblečenie
+3  Chlieb      SR  Bratislava       2.0        1       1  2015  Potraviny
+4  Mlieko      SR  Bratislava       3.0        1       1  2015  Potraviny</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># example use of the dimensions – revenue (EUR) by city and category
+pd.pivot_table(predaje, index=&quot;mesto&quot;, columns=&quot;kategoria&quot;, values=&quot;cena_eur&quot;, aggfunc=&quot;sum&quot;).round(0)</code></pre>
+<pre class="code-out"><code>kategoria   Elektronika  Oblečenie  Potraviny
+mesto
+Bratislava     376510.0    44235.0    35946.0
+Brno           160340.0    28712.0    24952.0
+Kosice         589150.0    35275.0    24954.0
+Nitra          103360.0    18890.0    20833.0
+Ostrava        335317.0    33494.0    20812.0</code></pre>
+</div>
+
+<div class="code-block riesenie">
+<pre class="code-in"><code># Load – save the final table (e.g. for the data warehouse)
+predaje.to_csv(&quot;predaje.csv&quot;, index=False)
+predaje.shape</code></pre>
+<pre class="code-out"><code>(75000, 8)</code></pre>
+</div>
+
+</section>

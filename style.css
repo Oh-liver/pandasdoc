@@ -1,4 +1,4 @@
-/* ZÁKLADNÉ PREMENNÉ Z PYDATA DARK THEME */
+/* BASE VARIABLES FROM THE PYDATA DARK THEME */
 :root {
     --pst-color-primary: #3fb1bb;
     --pst-color-bg-header: #1e2229;
@@ -14,8 +14,8 @@
 
     --pst-header-height: 64px;
     --pst-toc-width: 300px;
-    --pst-left-offset: 5rem;      /* ľavý padding sidebaru */
-    --pst-link-padding: 0.75rem;  /* vnútorný padding položky v sidebare */
+    --pst-left-offset: 5rem;      /* left padding of the sidebar */
+    --pst-link-padding: 0.75rem;  /* inner padding of a sidebar item */
 
     --pst-font-family-base: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
 }
@@ -30,7 +30,7 @@ body {
     line-height: 1.6;
 }
 
-/* ===================== HORNÁ LIŠTA ===================== */
+/* ===================== TOP BAR ===================== */
 .header {
     position: sticky;
     top: 0;
@@ -38,7 +38,7 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    /* ľavý okraj zarovnaný s textom v sidebare */
+    /* left edge aligned with the sidebar text */
     padding: 0 1.5rem 0 calc(var(--pst-left-offset) + var(--pst-link-padding) - 8px);
     height: var(--pst-header-height);
     background-color: var(--pst-color-bg-header);
@@ -69,7 +69,7 @@ body {
     display: block;
 }
 
-/* NAVIGÁCIA V HLAVIČKE */
+/* HEADER NAVIGATION */
 .header-nav {
     display: flex;
     gap: 1.5rem;
@@ -94,7 +94,7 @@ body {
     border-bottom: 3px solid var(--pst-color-primary);
 }
 
-/* VYHĽADÁVANIE */
+/* SEARCH */
 .search-container {
     display: flex;
     align-items: center;
@@ -133,7 +133,7 @@ body {
     font-family: inherit;
 }
 
-/* VÝBER VERZIE */
+/* VERSION PICKER */
 .version-dropdown {
     background: transparent;
     color: var(--pst-color-text-main);
@@ -149,7 +149,7 @@ body {
 
 .version-dropdown:hover { border-color: #5c6b80; }
 
-/* IKONY */
+/* ICONS */
 .icon-group {
     display: flex;
     align-items: center;
@@ -175,13 +175,13 @@ body {
 
 .icon-group svg { width: 20px; height: 20px; fill: currentColor; }
 
-/* ===================== ROZLOŽENIE ===================== */
+/* ===================== LAYOUT ===================== */
 .layout {
     display: flex;
     align-items: flex-start;
 }
 
-/* ===================== ĽAVÝ SIDEBAR ===================== */
+/* ===================== LEFT SIDEBAR ===================== */
 .sidebar {
     position: sticky;
     top: var(--pst-header-height);
@@ -197,24 +197,24 @@ body {
     width: 11px;
 }
 
-/* Dráha pod posuvníkom */
+/* Scrollbar track */
 .sidebar::-webkit-scrollbar-track {
     background: #2c2c2c;
 }
 
-/* Posuvník (základný stav) */
+/* Scrollbar thumb (default state) */
 .sidebar::-webkit-scrollbar-thumb {
     background: #9f9f9f;
     border-radius: 6px;
     border: 2px solid #2c2c2c;
 }
 
-/* Posuvník po prejdení myšou */
+/* Scrollbar thumb on hover */
 .sidebar::-webkit-scrollbar-thumb:hover {
     background: #d1d1d1;
 }
 
-/* Firefox – len farby, hover nepodporuje */
+/* Firefox – colors only, no hover support */
 @supports (-moz-appearance: none) {
     .sidebar {
         scrollbar-width: thin;
@@ -240,7 +240,7 @@ body {
 }
 
 .sidebar-nav a:hover {
-    color: #a970ff; /* rovnaká fialová ako odkazy v obsahu */
+    color: #a970ff; /* same purple as the links in the content */
     text-decoration: underline 3px;
     text-decoration-skip-ink: none; 
 }
@@ -251,7 +251,7 @@ body {
     border-left-color: var(--pst-color-primary);
 }
 
-/* ===================== HLAVNÝ OBSAH ===================== */
+/* ===================== MAIN CONTENT ===================== */
 .content {
     flex: 1;
     min-width: 0;
@@ -261,7 +261,7 @@ body {
     line-height: 1.65;
 }
 
-/* Drobčeková navigácia nad nadpisom */
+/* Breadcrumbs above the title */
 .breadcrumbs {
     display: flex;
     align-items: center;
@@ -317,7 +317,7 @@ body {
 
 .content dt { font-weight: 700; color: var(--pst-color-text-strong); }
 
-/* Odkazy v obsahu sekcií */
+/* Links in the section content */
 .content a {
     color: #3FB1BB;
     text-decoration: underline;
@@ -326,7 +326,7 @@ body {
 
 .content a:hover { color: #a970ff; }
 
-/* Inline kód v texte, napr. <code>Series</code> */
+/* Inline code in text, e.g. <code>Series</code> */
 .content :not(pre) > code {
     padding: 0.1em 0.3em;
     border: 1px solid #424a56;
@@ -336,10 +336,10 @@ body {
     font-size: 0.875em;
 }
 
-/* Kód vnútri odkazu preberá farbu odkazu */
+/* Code inside a link takes the link color */
 .content a > code { color: inherit; font-weight: 600; }
-/* ===================== PRÍKLADY KÓDU ===================== */
-/* Jedno okno pre celý príklad (vstupy aj výstupy), ako v IPython konzole */
+/* ===================== CODE EXAMPLES ===================== */
+/* One box for the whole example (inputs and outputs), like in the IPython console */
 #content-body { counter-reset: vstup; }
 
 .code-block {
@@ -363,15 +363,15 @@ body {
     border: none;
 }
 
-/* Prázdny riadok medzi jednotlivými vstupmi/výstupmi */
+/* Empty line between the individual inputs/outputs */
 .code-block > pre + pre,
 .code-block > * + * { margin-top: 1.6em; }
 
-/* Prompt "In [n]:" – generuje CSS, takže sa nekopíruje spolu s kódom.
-   Flex drží viacriadkový kód zarovnaný za promptom. */
+/* Prompt "In [n]:" – generated by CSS, so it is not copied together with the code.
+   Flex keeps multi-line code aligned after the prompt. */
 .code-block .code-in {
     display: flex;
-    padding-right: 2.5rem; /* miesto pre tlačidlo */
+    padding-right: 2.5rem; /* room for the button */
     counter-increment: vstup;
 }
 
@@ -382,7 +382,7 @@ body {
     color: #c9d1d9;
 }
 
-/* Výstup – prompt "Out[n]:" na samostatnom riadku, text jemnejší */
+/* Output – prompt "Out[n]:" on its own line, softer text */
 .code-block .code-out { color: #c9d1d9; }
 
 .code-block .code-out::before {
@@ -391,7 +391,7 @@ body {
     color: #c9d1d9;
 }
 
-/* Tlačidlo Kopírovať */
+/* Copy button */
 .copy-btn {
     position: absolute;
     top: -0.3rem;
@@ -427,12 +427,12 @@ body {
     border-color: #4ade80;
 }
 
-/* Na dotykových zariadeniach nie je hover – tlačidlo vždy viditeľné */
+/* Touch devices have no hover – the button is always visible */
 @media (hover: none) {
     .copy-btn { opacity: 1; }
 }
 
-/* ===================== POZNÁMKY (Note) ===================== */
+/* ===================== NOTES (Note) ===================== */
 .admonition {
     margin: 1.25rem 0;
     padding: 0.75rem 1rem;
@@ -449,7 +449,7 @@ body {
 
 .admonition p:last-child { margin-bottom: 0; }
 
-/* ===================== PRAVÝ PANEL "ON THIS PAGE" ===================== */
+/* ===================== RIGHT PANEL "ON THIS PAGE" ===================== */
 .toc {
     position: sticky;
     top: var(--pst-header-height);
@@ -500,14 +500,14 @@ body {
     border-left-color: var(--pst-color-primary);
 }
 
-/* ===================== CVIČENIA (z Jupyter notebookov) ===================== */
-/* Ukážka kódu v texte zadania – bez promptu "In [n]:" */
+/* ===================== EXERCISES (from Jupyter notebooks) ===================== */
+/* Code sample in the assignment text – without the "In [n]:" prompt */
 .code-block .code-snippet { color: #e6edf3; }
 
-/* Výpis cez print() – v Jupyteri nemá prompt "Out[n]:" */
+/* Output of print() – in Jupyter it has no "Out[n]:" prompt */
 .code-block .code-out.stream::before { content: none; }
 
-/* Graf vygenerovaný v notebooku */
+/* Chart generated in the notebook */
 .code-block .code-img {
     display: block;
     max-width: 100%;
@@ -551,7 +551,7 @@ body {
 
 .content img { max-width: 100%; height: auto; }
 
-/* Riešenie úlohy – zelený pruh vľavo a štítok "Riešenie" */
+/* Task solution – green bar on the left and a "Solution" label */
 .code-block.riesenie {
     position: relative;
     border-left: 4px solid #3fb950;
@@ -559,7 +559,7 @@ body {
 }
 
 .code-block.riesenie::before {
-    content: "Riešenie";
+    content: "Solution";
     position: absolute;
     top: 0.4rem;
     left: 1.25rem;
@@ -576,14 +576,14 @@ body {
     border-left: 4px solid #3fb950;
 }
 
-/* Odkazy na súbory k cvičeniu */
+/* Links to the exercise files */
 .content .subory {
     padding: 0.75rem 1rem;
     border: 1px solid var(--pst-color-border);
     border-radius: 4px;
 }
 
-/* ===================== RESPONZIVITA ===================== */
+/* ===================== RESPONSIVENESS ===================== */
 @media (max-width: 1300px) {
     .toc { display: none; }
 }
