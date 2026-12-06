@@ -1,288 +1,72 @@
 <!-- ===== Prehľad: základné funkcie pandas ===== -->
 <section id="prehlad-zakladne-funkcie-pandas" class="sekcia" hidden>
 
-<p class="subory">Súbory na stiahnutie: <a href="cvicenia/prehlad_funkcii.ipynb" download><code>prehlad_funkcii.ipynb</code></a> (notebook so všetkými ukážkami), <a href="cvicenia/mtcars.csv" download><code>mtcars.csv</code></a></p>
+<p class="subory">Súbory na stiahnutie: <a href="cvicenia/prehlad_funkcii.ipynb" download><code>prehlad_funkcii.ipynb</code></a> (notebook so všetkými ukážkami), <a href="cvicenia/winequality-red.csv" download><code>winequality-red.csv</code></a> (dáta k testu)</p>
 
-<p>Na jednom mieste je tu všetko základné, čo sme na cvičeniach robili s tabuľkami – od načítania dát cez pridávanie a mazanie stĺpcov, čistenie chybných a chýbajúcich hodnôt až po zoskupovanie, grafy a modely. Každá časť má najprv <strong>ťahák</strong> (funkcia → čo robí) a pod ním krátku ukážku s výstupom.</p>
-<p>Ukážky pracujú s malou tabuľkou <code>df</code>, ktorá má schválne niekoľko chýb (duplicitný riadok, chýbajúce hodnoty, zápornú cenu, český názov produktu, medzeru v názve mesta…).</p>
+<p>Len funkcie, ktoré sa použili v riešeniach cvičení 3, 6, 7, 8 a ktoré treba na test. Na konci je celé riešenie testu (víno) s výstupmi.</p>
 
 <div class="code-block">
 <pre class="code-in"><code>import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
-import seaborn as sns
-
-df = pd.DataFrame({
-    &quot;datum&quot;:   [&quot;2024-01-15&quot;, &quot;2024-02-03&quot;, &quot;2024-02-03&quot;, &quot;2024-03-20&quot;, &quot;2024-04-11&quot;, &quot;2024-05-30&quot;, &quot;2024-06-08&quot;],
-    &quot;mesto&quot;:   [&quot;Košice&quot;, &quot;Bratislava&quot;, &quot;Bratislava&quot;, &quot; nitra&quot;, &quot;Košice&quot;, &quot;Bratislava&quot;, &quot;Brno&quot;],
-    &quot;produkt&quot;: [&quot;Mlieko&quot;, &quot;Laptop&quot;, &quot;Laptop&quot;, &quot;Chlieb&quot;, None, &quot;Mobil&quot;, &quot;Mleko&quot;],
-    &quot;kusy&quot;:    [3, 1, 1, 5, 2, np.nan, 4],
-    &quot;cena&quot;:    [1.2, 540, 540, 2.0, 25, 230, -1],
-})
-df</code></pre>
-<pre class="code-out"><code>        datum       mesto produkt  kusy   cena
-0  2024-01-15      Košice  Mlieko   3.0    1.2
-1  2024-02-03  Bratislava  Laptop   1.0  540.0
-2  2024-02-03  Bratislava  Laptop   1.0  540.0
-3  2024-03-20       nitra  Chlieb   5.0    2.0
-4  2024-04-11      Košice    None   2.0   25.0
-5  2024-05-30  Bratislava   Mobil   NaN  230.0
-6  2024-06-08        Brno   Mleko   4.0   -1.0</code></pre>
+import seaborn as sns</code></pre>
 </div>
 
 <hr />
-<h2>Načítanie a uloženie dát</h2>
+<h2>Načítanie a prvý pohľad</h2>
 <table>
 <thead>
 <tr>
-<th>Funkcia</th>
+<th>Zápis</th>
 <th>Čo robí</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>pd.DataFrame({...})</code></td>
-<td>vytvorí tabuľku zo slovníka (kľúč = názov stĺpca)</td>
-</tr>
-<tr>
 <td><code>pd.read_csv("subor.csv")</code></td>
-<td>načíta CSV súbor</td>
+<td>načíta CSV (aj priamo zo <code>.zip</code>)</td>
 </tr>
 <tr>
-<td><code>pd.read_csv("subor.csv", sep=";", decimal=",")</code></td>
-<td>CSV oddelené bodkočiarkou, desatinná čiarka</td>
+<td><code>pd.read_csv("subor.csv", sep=";")</code></td>
+<td>CSV oddelené bodkočiarkou</td>
 </tr>
 <tr>
 <td><code>pd.read_csv("subor.csv", index_col=0)</code></td>
-<td>prvý stĺpec použije ako index (názvy riadkov)</td>
+<td>prvý stĺpec ako index (názvy riadkov)</td>
 </tr>
 <tr>
-<td><code>pd.read_csv("subor.zip")</code></td>
-<td>načíta CSV priamo zo ZIP-u (ak je v ňom jeden súbor)</td>
-</tr>
-<tr>
-<td><code>pd.read_excel("subor.xlsx")</code></td>
-<td>načíta Excel</td>
+<td><code>pd.concat([df1, df2], ignore_index=True)</code></td>
+<td>spojí tabuľky pod seba</td>
 </tr>
 <tr>
 <td><code>df.to_csv("subor.csv", index=False)</code></td>
-<td>uloží tabuľku do CSV (bez stĺpca s indexom)</td>
+<td>uloží tabuľku</td>
 </tr>
 <tr>
-<td><code>df.to_excel("subor.xlsx", index=False)</code></td>
-<td>uloží tabuľku do Excelu</td>
-</tr>
-</tbody>
-</table>
-
-<div class="code-block">
-<pre class="code-in"><code># prvý stĺpec v mtcars.csv je názov auta -&gt; použijeme ho ako index
-mtcars = pd.read_csv(&quot;mtcars.csv&quot;, index_col=0)
-mtcars.head(3)</code></pre>
-<pre class="code-out"><code>                mpg  cyl   disp   hp  drat     wt   qsec  vs  am  gear  carb
-Mazda RX4      21.0    6  160.0  110  3.90  2.620  16.46   0   1     4     4
-Mazda RX4 Wag  21.0    6  160.0  110  3.90  2.875  17.02   0   1     4     4
-Datsun 710     22.8    4  108.0   93  3.85  2.320  18.61   1   1     4     1</code></pre>
-</div>
-
-<hr />
-<h2>Prvý pohľad na dáta</h2>
-<table>
-<thead>
-<tr>
-<th>Funkcia</th>
-<th>Čo robí</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>df.head()</code>, <code>df.tail()</code></td>
-<td>prvých / posledných 5 riadkov (<code>head(10)</code> = 10 riadkov)</td>
+<td><code>df.head()</code>, <code>df.tail()</code>, <code>df.sample(5)</code></td>
+<td>prvé / posledné / náhodné riadky</td>
 </tr>
 <tr>
-<td><code>df.sample(5)</code></td>
-<td>5 náhodných riadkov</td>
-</tr>
-<tr>
-<td><code>df.shape</code></td>
-<td>(počet riadkov, počet stĺpcov)</td>
-</tr>
-<tr>
-<td><code>len(df)</code></td>
-<td>počet riadkov</td>
-</tr>
-<tr>
-<td><code>df.columns</code></td>
-<td>názvy stĺpcov</td>
-</tr>
-<tr>
-<td><code>df.dtypes</code></td>
-<td>dátové typy stĺpcov</td>
-</tr>
-<tr>
-<td><code>df.info()</code></td>
-<td>stĺpce, typy a počet vyplnených (nie prázdnych) hodnôt</td>
+<td><code>df.shape</code>, <code>df.columns</code>, <code>df.info()</code></td>
+<td>rozmery, názvy stĺpcov, typy a nenulové hodnoty</td>
 </tr>
 <tr>
 <td><code>df.describe()</code></td>
-<td>štatistiky číselných stĺpcov (priemer, min, max, kvartily…)</td>
+<td>štatistiky číselných stĺpcov</td>
 </tr>
 <tr>
-<td><code>df["stlpec"].value_counts()</code></td>
-<td>koľkokrát sa vyskytuje každá hodnota</td>
+<td><code>df["x"].value_counts()</code>, <code>df["x"].unique()</code></td>
+<td>početnosti, jedinečné hodnoty</td>
 </tr>
 <tr>
-<td><code>df["stlpec"].unique()</code></td>
-<td>zoznam rôznych hodnôt</td>
-</tr>
-<tr>
-<td><code>df["stlpec"].nunique()</code></td>
-<td>počet rôznych hodnôt</td>
-</tr>
-<tr>
-<td><code>df["stlpec"].min()</code>, <code>.max()</code>, <code>.mean()</code>, <code>.median()</code>, <code>.sum()</code>, <code>.std()</code></td>
-<td>základné štatistiky stĺpca</td>
+<td><code>df.isna().sum()</code></td>
+<td>počet chýbajúcich hodnôt v stĺpcoch</td>
 </tr>
 </tbody>
 </table>
 
-<div class="code-block">
-<pre class="code-in"><code>print(df.shape)
-df.info()</code></pre>
-<pre class="code-out stream"><code>(7, 5)
-&lt;class &#x27;pandas.core.frame.DataFrame&#x27;&gt;
-RangeIndex: 7 entries, 0 to 6
-Data columns (total 5 columns):
- #   Column   Non-Null Count  Dtype  
----  ------   --------------  -----  
- 0   datum    7 non-null      object 
- 1   mesto    7 non-null      object 
- 2   produkt  6 non-null      object 
- 3   kusy     6 non-null      float64
- 4   cena     7 non-null      float64
-dtypes: float64(2), object(3)
-memory usage: 412.0+ bytes</code></pre>
-</div>
-
-<div class="code-block">
-<pre class="code-in"><code>df.describe()</code></pre>
-<pre class="code-out"><code>           kusy        cena
-count  6.000000    7.000000
-mean   2.666667  191.028571
-std    1.632993  252.087298
-min    1.000000   -1.000000
-25%    1.250000    1.600000
-50%    2.500000   25.000000
-75%    3.750000  385.000000
-max    5.000000  540.000000</code></pre>
-</div>
-
-<div class="code-block">
-<pre class="code-in"><code>print(df[&quot;mesto&quot;].value_counts())
-print(df[&quot;produkt&quot;].unique())
-print(&quot;Priemerná cena:&quot;, df[&quot;cena&quot;].mean())</code></pre>
-<pre class="code-out stream"><code>mesto
-Bratislava    3
-Košice        2
- nitra        1
-Brno          1
-Name: count, dtype: int64
-[&#x27;Mlieko&#x27; &#x27;Laptop&#x27; &#x27;Chlieb&#x27; None &#x27;Mobil&#x27; &#x27;Mleko&#x27;]
-Priemerná cena: 191.02857142857144</code></pre>
-</div>
-
 <hr />
-<h2>Výber stĺpcov a riadkov</h2>
-<table>
-<thead>
-<tr>
-<th>Zápis</th>
-<th>Čo vyberie</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>df["cena"]</code></td>
-<td>jeden stĺpec (Series)</td>
-</tr>
-<tr>
-<td><code>df[["mesto", "cena"]]</code></td>
-<td>viac stĺpcov (DataFrame) – pozor na dvojité zátvorky</td>
-</tr>
-<tr>
-<td><code>df.loc[3]</code></td>
-<td>riadok s indexom 3</td>
-</tr>
-<tr>
-<td><code>df.loc[0:2, ["mesto", "cena"]]</code></td>
-<td>riadky 0 až 2 (vrátane) a vybrané stĺpce – <strong>podľa názvu</strong></td>
-</tr>
-<tr>
-<td><code>df.iloc[0:3, 0:2]</code></td>
-<td>prvé 3 riadky a prvé 2 stĺpce – <strong>podľa poradia</strong></td>
-</tr>
-<tr>
-<td><code>df[df["cena"] &gt; 100]</code></td>
-<td>riadky, ktoré spĺňajú podmienku</td>
-</tr>
-<tr>
-<td><code>df[(podm1) &amp; (podm2)]</code></td>
-<td>obe podmienky naraz (a zároveň)</td>
-</tr>
-<tr>
-<td><code>df[(podm1) | (podm2)]</code></td>
-<td>aspoň jedna podmienka (alebo)</td>
-</tr>
-<tr>
-<td><code>df[~podmienka]</code></td>
-<td>opak podmienky (negácia)</td>
-</tr>
-<tr>
-<td><code>df[df["mesto"].isin(["Košice", "Brno"])]</code></td>
-<td>hodnota je v zozname</td>
-</tr>
-<tr>
-<td><code>df[df["cena"].between(10, 300)]</code></td>
-<td>hodnota je v rozsahu (vrátane hraníc)</td>
-</tr>
-</tbody>
-</table>
-
-<div class="code-block">
-<pre class="code-in"><code>df[[&quot;mesto&quot;, &quot;cena&quot;]].head(3)</code></pre>
-<pre class="code-out"><code>        mesto   cena
-0      Košice    1.2
-1  Bratislava  540.0
-2  Bratislava  540.0</code></pre>
-</div>
-
-<div class="code-block">
-<pre class="code-in"><code>df.loc[0:2, [&quot;mesto&quot;, &quot;produkt&quot;]]</code></pre>
-<pre class="code-out"><code>        mesto produkt
-0      Košice  Mlieko
-1  Bratislava  Laptop
-2  Bratislava  Laptop</code></pre>
-</div>
-
-<div class="code-block">
-<pre class="code-in"><code># drahé produkty predané v Bratislave
-df[(df[&quot;cena&quot;] &gt; 100) &amp; (df[&quot;mesto&quot;] == &quot;Bratislava&quot;)]</code></pre>
-<pre class="code-out"><code>        datum       mesto produkt  kusy   cena
-1  2024-02-03  Bratislava  Laptop   1.0  540.0
-2  2024-02-03  Bratislava  Laptop   1.0  540.0
-5  2024-05-30  Bratislava   Mobil   NaN  230.0</code></pre>
-</div>
-
-<div class="code-block">
-<pre class="code-in"><code>df[df[&quot;mesto&quot;].isin([&quot;Košice&quot;, &quot;Brno&quot;])]</code></pre>
-<pre class="code-out"><code>        datum   mesto produkt  kusy  cena
-0  2024-01-15  Košice  Mlieko   3.0   1.2
-4  2024-04-11  Košice    None   2.0  25.0
-6  2024-06-08    Brno   Mleko   4.0  -1.0</code></pre>
-</div>
-
-<hr />
-<h2>Pridanie a úprava stĺpcov</h2>
+<h2>Úprava dát</h2>
 <table>
 <thead>
 <tr>
@@ -292,173 +76,78 @@ df[(df[&quot;cena&quot;] &gt; 100) &amp; (df[&quot;mesto&quot;] == &quot;Bratisl
 </thead>
 <tbody>
 <tr>
-<td><code>df["krajina"] = "SR"</code></td>
-<td>nový stĺpec s rovnakou hodnotou vo všetkých riadkoch</td>
-</tr>
-<tr>
-<td><code>df["trzba"] = df["kusy"] * df["cena"]</code></td>
-<td>nový stĺpec vypočítaný z iných stĺpcov</td>
-</tr>
-<tr>
-<td><code>df["cena"] = df["cena"] * 1.2</code></td>
-<td>prepíše existujúci stĺpec</td>
-</tr>
-<tr>
-<td><code>df["typ"] = np.where(df["cena"] &gt; 100, "drahé", "lacné")</code></td>
-<td>hodnota podľa podmienky (ak – inak)</td>
-</tr>
-<tr>
-<td><code>df["kategoria"] = df["produkt"].map(slovnik)</code></td>
-<td>priradí hodnoty podľa slovníka</td>
-</tr>
-<tr>
-<td><code>df["x"] = df["stlpec"].apply(funkcia)</code></td>
-<td>použije vlastnú funkciu na každú hodnotu</td>
-</tr>
-<tr>
-<td><code>df.loc[podmienka, "stlpec"] = hodnota</code></td>
-<td>zmení hodnotu len v riadkoch, ktoré spĺňajú podmienku</td>
-</tr>
-<tr>
-<td><code>df.insert(1, "id", hodnoty)</code></td>
-<td>vloží stĺpec na konkrétnu pozíciu (tu ako 2. stĺpec)</td>
-</tr>
-<tr>
-<td><code>df["cena"].round(2)</code></td>
-<td>zaokrúhlenie</td>
-</tr>
-</tbody>
-</table>
-<blockquote>
-<p>💡 Ak si z tabuľky vyberieš časť a chceš ju ďalej upravovať, urob si kópiu: <code>nova = df[...].copy()</code>. Inak pandas vypíše varovanie <code>SettingWithCopyWarning</code>.</p>
-</blockquote>
-
-<div class="code-block">
-<pre class="code-in"><code>tab = df.copy()
-
-tab[&quot;krajina&quot;] = &quot;SR&quot;
-tab[&quot;trzba&quot;] = tab[&quot;kusy&quot;] * tab[&quot;cena&quot;]
-tab[&quot;typ&quot;] = np.where(tab[&quot;cena&quot;] &gt; 100, &quot;drahé&quot;, &quot;lacné&quot;)
-
-kategorie = {&quot;Mlieko&quot;: &quot;Potraviny&quot;, &quot;Chlieb&quot;: &quot;Potraviny&quot;, &quot;Laptop&quot;: &quot;Elektronika&quot;, &quot;Mobil&quot;: &quot;Elektronika&quot;}
-tab[&quot;kategoria&quot;] = tab[&quot;produkt&quot;].map(kategorie)
-
-# Brno je v ČR
-tab.loc[tab[&quot;mesto&quot;] == &quot;Brno&quot;, &quot;krajina&quot;] = &quot;ČR&quot;
-tab</code></pre>
-<pre class="code-out"><code>        datum       mesto produkt  kusy   cena krajina  trzba    typ    kategoria
-0  2024-01-15      Košice  Mlieko   3.0    1.2      SR    3.6  lacné    Potraviny
-1  2024-02-03  Bratislava  Laptop   1.0  540.0      SR  540.0  drahé  Elektronika
-2  2024-02-03  Bratislava  Laptop   1.0  540.0      SR  540.0  drahé  Elektronika
-3  2024-03-20       nitra  Chlieb   5.0    2.0      SR   10.0  lacné    Potraviny
-4  2024-04-11      Košice    None   2.0   25.0      SR   50.0  lacné          NaN
-5  2024-05-30  Bratislava   Mobil   NaN  230.0      SR    NaN  drahé  Elektronika
-6  2024-06-08        Brno   Mleko   4.0   -1.0      ČR   -4.0  lacné          NaN</code></pre>
-</div>
-
-<hr />
-<h2>Premenovanie a poradie stĺpcov</h2>
-<table>
-<thead>
-<tr>
-<th>Zápis</th>
-<th>Čo robí</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>df.rename(columns={"stary": "novy"})</code></td>
-<td>premenuje vybrané stĺpce</td>
-</tr>
-<tr>
-<td><code>df.columns = ["a", "b", "c"]</code></td>
-<td>prepíše všetky názvy naraz (počet musí sedieť)</td>
+<td><code>df2 = df.copy()</code></td>
+<td>kópia tabuľky (<code>df2 = df</code> kópia <strong>nie je</strong>)</td>
 </tr>
 <tr>
 <td><code>df.columns = df.columns.str.strip()</code></td>
-<td>odstráni medzery na začiatku a konci názvov</td>
+<td>odstráni medzery z názvov stĺpcov</td>
 </tr>
 <tr>
-<td><code>df.columns = df.columns.str.lower()</code></td>
-<td>názvy malými písmenami</td>
+<td><code>df.rename(columns={"stary": "novy"})</code></td>
+<td>premenuje stĺpec</td>
 </tr>
 <tr>
-<td><code>df.columns.str.replace(".", "_")</code></td>
-<td>nahradí znak v názvoch (napr. <code>Life.Exp</code> → <code>Life_Exp</code>)</td>
+<td><code>df.replace(".", np.nan)</code></td>
+<td>skryté chýbajúce hodnoty na <code>NaN</code></td>
 </tr>
 <tr>
-<td><code>df = df[["c", "a", "b"]]</code></td>
-<td>zmení poradie stĺpcov – stačí ich vypísať v novom poradí</td>
+<td><code>df["x"].replace("Mleko", "Mlieko")</code></td>
+<td>oprava hodnoty</td>
 </tr>
-</tbody>
-</table>
-
-<div class="code-block">
-<pre class="code-in"><code>tab = df.rename(columns={&quot;datum&quot;: &quot;datum_predaja&quot;, &quot;kusy&quot;: &quot;pocet_kusov&quot;})
-tab = tab[[&quot;mesto&quot;, &quot;produkt&quot;, &quot;pocet_kusov&quot;, &quot;cena&quot;, &quot;datum_predaja&quot;]]
-tab.head(3)</code></pre>
-<pre class="code-out"><code>        mesto produkt  pocet_kusov   cena datum_predaja
-0      Košice  Mlieko          3.0    1.2    2024-01-15
-1  Bratislava  Laptop          1.0  540.0    2024-02-03
-2  Bratislava  Laptop          1.0  540.0    2024-02-03</code></pre>
-</div>
-
-<hr />
-<h2>Odstránenie stĺpcov a riadkov</h2>
-<table>
-<thead>
 <tr>
-<th>Zápis</th>
-<th>Čo robí</th>
+<td><code>df["x"].astype(float)</code>, <code>astype(int)</code>, <code>astype("category")</code></td>
+<td>zmena typu</td>
 </tr>
-</thead>
-<tbody>
+<tr>
+<td><code>df["x"].astype("category").cat.codes</code></td>
+<td>kategórie na čísla 0, 1, 2…</td>
+</tr>
+<tr>
+<td><code>pd.to_datetime(df["d"])</code>, <code>format="%y%m%d"</code></td>
+<td>text na dátum</td>
+</tr>
+<tr>
+<td><code>df["d"].dt.year</code>, <code>.dt.month</code>, <code>.dt.quarter</code></td>
+<td>časti dátumu</td>
+</tr>
+<tr>
+<td><code>df["z"] = df["x"] * df["y"]</code></td>
+<td>nový stĺpec výpočtom</td>
+</tr>
+<tr>
+<td><code>np.where(df["x"] &lt; 0, "West", "East")</code></td>
+<td>nový stĺpec podľa podmienky</td>
+</tr>
+<tr>
+<td><code>df["x"].map(slovnik)</code></td>
+<td>nahradí hodnoty podľa slovníka</td>
+</tr>
 <tr>
 <td><code>df.drop(columns=["a", "b"])</code></td>
 <td>zmaže stĺpce</td>
 </tr>
 <tr>
-<td><code>df.drop(index=[0, 5])</code></td>
-<td>zmaže riadky podľa indexu</td>
-</tr>
-<tr>
-<td><code>df[df["cena"] &gt; 0]</code></td>
-<td>ponechá len riadky, ktoré spĺňajú podmienku (ostatné „zmaže“)</td>
-</tr>
-<tr>
 <td><code>df.dropna()</code></td>
-<td>zmaže riadky s chýbajúcou hodnotou (viac nižšie)</td>
+<td>zmaže riadky s chýbajúcimi hodnotami</td>
 </tr>
 <tr>
-<td><code>df.drop_duplicates()</code></td>
-<td>zmaže duplicitné riadky (viac nižšie)</td>
+<td><code>df["x"].fillna(df["x"].mean())</code>, <code>.median()</code></td>
+<td>doplní chýbajúce priemerom / mediánom</td>
 </tr>
 <tr>
-<td><code>df.reset_index(drop=True)</code></td>
-<td>po mazaní znova očísluje riadky 0, 1, 2, …</td>
+<td><code>df[df["x"] &gt; 0]</code>, <code>df[df["x"].isin([...])]</code></td>
+<td>filter riadkov</td>
+</tr>
+<tr>
+<td><code>df.sort_values("x", ascending=False)</code>, <code>nlargest(10)</code></td>
+<td>triedenie, najväčšie hodnoty</td>
 </tr>
 </tbody>
 </table>
-<blockquote>
-<p>💡 Funkcie ako <code>drop</code>, <code>rename</code>, <code>dropna</code>… pôvodnú tabuľku <strong>nemenia</strong>, vracajú novú. Výsledok treba uložiť: <code>df = df.drop(columns=["a"])</code>.</p>
-</blockquote>
-
-<div class="code-block">
-<pre class="code-in"><code>tab = df.drop(columns=[&quot;datum&quot;])
-tab = tab.drop(index=[6])
-tab = tab.reset_index(drop=True)
-tab</code></pre>
-<pre class="code-out"><code>        mesto produkt  kusy   cena
-0      Košice  Mlieko   3.0    1.2
-1  Bratislava  Laptop   1.0  540.0
-2  Bratislava  Laptop   1.0  540.0
-3       nitra  Chlieb   5.0    2.0
-4      Košice    None   2.0   25.0
-5  Bratislava   Mobil   NaN  230.0</code></pre>
-</div>
 
 <hr />
-<h2>Chýbajúce hodnoty</h2>
+<h2>Zoskupovanie</h2>
 <table>
 <thead>
 <tr>
@@ -468,86 +157,26 @@ tab</code></pre>
 </thead>
 <tbody>
 <tr>
-<td><code>df.isna()</code></td>
-<td>True tam, kde hodnota chýba (<code>NaN</code>, <code>None</code>)</td>
+<td><code>df.groupby("a")["x"].mean()</code></td>
+<td>priemer <code>x</code> pre každú skupinu <code>a</code> (aj <code>sum</code>, <code>count</code>)</td>
 </tr>
 <tr>
-<td><code>df.isna().sum()</code></td>
-<td>počet chýbajúcich hodnôt v každom stĺpci</td>
+<td><code>pd.pivot_table(df, index="a", columns="b", values="x", aggfunc="mean")</code></td>
+<td>kontingenčná tabuľka</td>
 </tr>
 <tr>
-<td><code>df.isna().sum().sum()</code></td>
-<td>počet chýbajúcich hodnôt v celej tabuľke</td>
+<td><code>pd.crosstab(df["a"], df["b"])</code></td>
+<td>početnosti kombinácií (aj confusion matrix)</td>
 </tr>
 <tr>
-<td><code>df[df["kusy"].isna()]</code></td>
-<td>riadky, kde chýba hodnota v stĺpci</td>
-</tr>
-<tr>
-<td><code>df.replace(".", np.nan)</code></td>
-<td>ak sú chýbajúce hodnoty zapísané napr. ako <code>"."</code>, <code>"?"</code>, <code>"-"</code> – premení ich na <code>NaN</code></td>
-</tr>
-<tr>
-<td><code>df.dropna()</code></td>
-<td>zmaže riadky, kde chýba <strong>akákoľvek</strong> hodnota</td>
-</tr>
-<tr>
-<td><code>df.dropna(subset=["produkt"])</code></td>
-<td>zmaže riadky, kde chýba hodnota v konkrétnom stĺpci</td>
-</tr>
-<tr>
-<td><code>df.dropna(axis=1)</code></td>
-<td>zmaže stĺpce s chýbajúcimi hodnotami</td>
-</tr>
-<tr>
-<td><code>df["kusy"].fillna(0)</code></td>
-<td>doplní konkrétnu hodnotu</td>
-</tr>
-<tr>
-<td><code>df["kusy"].fillna(df["kusy"].mean())</code></td>
-<td>doplní priemer stĺpca</td>
-</tr>
-<tr>
-<td><code>df["kusy"].fillna(df["kusy"].median())</code></td>
-<td>doplní medián stĺpca</td>
-</tr>
-<tr>
-<td><code>df["produkt"].fillna("neznámy")</code></td>
-<td>doplní text</td>
+<td><code>df.pivot(index="a", columns="b", values="x")</code></td>
+<td>preskupenie tabuľky bez agregácie</td>
 </tr>
 </tbody>
 </table>
 
-<div class="code-block">
-<pre class="code-in"><code>print(df.isna().sum())
-df[df.isna().any(axis=1)]   # riadky, kde niečo chýba</code></pre>
-<pre class="code-out stream"><code>datum      0
-mesto      0
-produkt    1
-kusy       1
-cena       0
-dtype: int64</code></pre>
-<pre class="code-out"><code>        datum       mesto produkt  kusy   cena
-4  2024-04-11      Košice    None   2.0   25.0
-5  2024-05-30  Bratislava   Mobil   NaN  230.0</code></pre>
-</div>
-
-<div class="code-block">
-<pre class="code-in"><code>tab = df.copy()
-tab[&quot;kusy&quot;] = tab[&quot;kusy&quot;].fillna(tab[&quot;kusy&quot;].median())
-tab = tab.dropna(subset=[&quot;produkt&quot;])
-tab</code></pre>
-<pre class="code-out"><code>        datum       mesto produkt  kusy   cena
-0  2024-01-15      Košice  Mlieko   3.0    1.2
-1  2024-02-03  Bratislava  Laptop   1.0  540.0
-2  2024-02-03  Bratislava  Laptop   1.0  540.0
-3  2024-03-20       nitra  Chlieb   5.0    2.0
-5  2024-05-30  Bratislava   Mobil   2.5  230.0
-6  2024-06-08        Brno   Mleko   4.0   -1.0</code></pre>
-</div>
-
 <hr />
-<h2>Duplicity</h2>
+<h2>Diskretizácia a normalizácia</h2>
 <table>
 <thead>
 <tr>
@@ -557,537 +186,43 @@ tab</code></pre>
 </thead>
 <tbody>
 <tr>
-<td><code>df.duplicated()</code></td>
-<td>True pre riadok, ktorý je kópiou niektorého predchádzajúceho</td>
+<td><code>pd.cut(x, bins=3)</code></td>
+<td><strong>ekvidištančná</strong> – rovnako široké intervaly</td>
 </tr>
 <tr>
-<td><code>df.duplicated().sum()</code></td>
-<td>počet duplicitných riadkov</td>
+<td><code>pd.cut(x, bins=[18, 24, 28, 32], labels=[1, 2, 3])</code></td>
+<td>vlastné hranice a názvy</td>
 </tr>
 <tr>
-<td><code>df[df.duplicated()]</code></td>
-<td>zobrazí duplicitné riadky</td>
+<td><code>pd.qcut(x, q=3)</code></td>
+<td><strong>ekvifrekvenčná</strong> – rovnako početné intervaly</td>
 </tr>
 <tr>
-<td><code>df.drop_duplicates()</code></td>
-<td>zmaže duplicitné riadky (prvý výskyt ostane)</td>
-</tr>
-<tr>
-<td><code>df.drop_duplicates(subset=["mesto", "produkt"])</code></td>
-<td>za duplicitu považuje zhodu len v týchto stĺpcoch</td>
-</tr>
-</tbody>
-</table>
-
-<div class="code-block">
-<pre class="code-in"><code>print(&quot;Duplicitných riadkov:&quot;, df.duplicated().sum())
-tab = df.drop_duplicates()
-tab</code></pre>
-<pre class="code-out stream"><code>Duplicitných riadkov: 1</code></pre>
-<pre class="code-out"><code>        datum       mesto produkt  kusy   cena
-0  2024-01-15      Košice  Mlieko   3.0    1.2
-1  2024-02-03  Bratislava  Laptop   1.0  540.0
-3  2024-03-20       nitra  Chlieb   5.0    2.0
-4  2024-04-11      Košice    None   2.0   25.0
-5  2024-05-30  Bratislava   Mobil   NaN  230.0
-6  2024-06-08        Brno   Mleko   4.0   -1.0</code></pre>
-</div>
-
-<hr />
-<h2>Oprava chybných hodnôt</h2>
-<table>
-<thead>
-<tr>
-<th>Zápis</th>
-<th>Čo robí</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>df["produkt"].replace("Mleko", "Mlieko")</code></td>
-<td>nahradí jednu hodnotu inou</td>
-</tr>
-<tr>
-<td><code>df["produkt"].replace({"Mleko": "Mlieko", "Chleb": "Chlieb"})</code></td>
-<td>nahradí viac hodnôt naraz</td>
-</tr>
-<tr>
-<td><code>df["mesto"].str.strip()</code></td>
-<td>odstráni medzery na začiatku a konci textu</td>
-</tr>
-<tr>
-<td><code>df["mesto"].str.capitalize()</code></td>
-<td>prvé písmeno veľké (<code>nitra</code> → <code>Nitra</code>)</td>
-</tr>
-<tr>
-<td><code>df[df["cena"] &gt; 0]</code></td>
-<td>zahodí riadky s nezmyselnou hodnotou (napr. záporná cena)</td>
-</tr>
-<tr>
-<td><code>df.loc[df["cena"] &lt; 0, "cena"] = np.nan</code></td>
-<td>nezmyselnú hodnotu označí ako chýbajúcu</td>
-</tr>
-<tr>
-<td><code>df["cena"].clip(lower=0)</code></td>
-<td>hodnoty menšie ako 0 nahradí nulou</td>
-</tr>
-</tbody>
-</table>
-<p><strong>Odľahlé hodnoty (outliers)</strong> – typicky hodnoty mimo <code>Q1 − 1,5·IQR</code> až <code>Q3 + 1,5·IQR</code> (rovnako ich ukazuje boxplot):</p>
-
-<div class="code-block">
-<pre class="code-in"><code>tab = df.copy()
-tab[&quot;produkt&quot;] = tab[&quot;produkt&quot;].replace({&quot;Mleko&quot;: &quot;Mlieko&quot;, &quot;Chleb&quot;: &quot;Chlieb&quot;})
-tab[&quot;mesto&quot;] = tab[&quot;mesto&quot;].str.strip().str.capitalize()
-tab = tab[tab[&quot;cena&quot;] &gt; 0]
-tab</code></pre>
-<pre class="code-out"><code>        datum       mesto produkt  kusy   cena
-0  2024-01-15      Košice  Mlieko   3.0    1.2
-1  2024-02-03  Bratislava  Laptop   1.0  540.0
-2  2024-02-03  Bratislava  Laptop   1.0  540.0
-3  2024-03-20       Nitra  Chlieb   5.0    2.0
-4  2024-04-11      Košice    None   2.0   25.0
-5  2024-05-30  Bratislava   Mobil   NaN  230.0</code></pre>
-</div>
-
-<div class="code-block">
-<pre class="code-in"><code># odľahlé hodnoty v stĺpci hp (mtcars)
-q1 = mtcars[&quot;hp&quot;].quantile(0.25)
-q3 = mtcars[&quot;hp&quot;].quantile(0.75)
-iqr = q3 - q1
-odlahle = mtcars[(mtcars[&quot;hp&quot;] &lt; q1 - 1.5 * iqr) | (mtcars[&quot;hp&quot;] &gt; q3 + 1.5 * iqr)]
-odlahle[[&quot;hp&quot;]]</code></pre>
-<pre class="code-out"><code>                hp
-Maserati Bora  335</code></pre>
-</div>
-
-<hr />
-<h2>Dátové typy</h2>
-<table>
-<thead>
-<tr>
-<th>Zápis</th>
-<th>Čo robí</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>df.dtypes</code></td>
-<td>typy všetkých stĺpcov (<code>int64</code>, <code>float64</code>, <code>object</code> = text, <code>datetime64</code>, <code>category</code>, <code>bool</code>)</td>
-</tr>
-<tr>
-<td><code>df["kusy"].astype(int)</code></td>
-<td>prevod na celé číslo (stĺpec nesmie obsahovať <code>NaN</code>)</td>
-</tr>
-<tr>
-<td><code>df["x"].astype(float)</code></td>
-<td>prevod na desatinné číslo</td>
-</tr>
-<tr>
-<td><code>df["x"].astype(str)</code></td>
-<td>prevod na text</td>
-</tr>
-<tr>
-<td><code>df["mesto"].astype("category")</code></td>
-<td>prevod na kategorický typ</td>
-</tr>
-<tr>
-<td><code>pd.to_numeric(df["x"], errors="coerce")</code></td>
-<td>prevod na číslo, čo sa nedá previesť, bude <code>NaN</code></td>
-</tr>
-<tr>
-<td><code>pd.to_datetime(df["datum"])</code></td>
-<td>prevod textu na dátum</td>
-</tr>
-<tr>
-<td><code>pd.to_datetime(df["datum"], format="%d.%m.%Y")</code></td>
-<td>dátum v konkrétnom formáte (napr. <code>15.01.2024</code>)</td>
-</tr>
-</tbody>
-</table>
-
-<div class="code-block">
-<pre class="code-in"><code>tab = df.copy()
-tab[&quot;datum&quot;] = pd.to_datetime(tab[&quot;datum&quot;])
-tab[&quot;mesto&quot;] = tab[&quot;mesto&quot;].astype(&quot;category&quot;)
-tab[&quot;kusy&quot;] = tab[&quot;kusy&quot;].fillna(0).astype(int)
-tab.dtypes</code></pre>
-<pre class="code-out"><code>datum      datetime64[ns]
-mesto            category
-produkt            object
-kusy                int64
-cena              float64
-dtype: object</code></pre>
-</div>
-
-<div class="code-block">
-<pre class="code-in"><code># text s chybou -&gt; NaN namiesto chyby
-pd.to_numeric(pd.Series([&quot;10&quot;, &quot;2.5&quot;, &quot;abc&quot;, &quot;.&quot;]), errors=&quot;coerce&quot;)</code></pre>
-<pre class="code-out"><code>0    10.0
-1     2.5
-2     NaN
-3     NaN
-dtype: float64</code></pre>
-</div>
-
-<hr />
-<h2>Práca s dátumom</h2>
-<p>Stĺpec musí mať typ <code>datetime</code> (<code>pd.to_datetime</code>), potom cez <code>.dt</code> získame jeho časti:</p>
-<table>
-<thead>
-<tr>
-<th>Zápis</th>
-<th>Výsledok</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>df["datum"].dt.year</code></td>
-<td>rok</td>
-</tr>
-<tr>
-<td><code>df["datum"].dt.quarter</code></td>
-<td>kvartál (1–4)</td>
-</tr>
-<tr>
-<td><code>df["datum"].dt.month</code></td>
-<td>mesiac (1–12)</td>
-</tr>
-<tr>
-<td><code>df["datum"].dt.day</code></td>
-<td>deň v mesiaci</td>
-</tr>
-<tr>
-<td><code>df["datum"].dt.day_name()</code></td>
-<td>názov dňa (Monday, …)</td>
-</tr>
-<tr>
-<td><code>df["datum"].dt.dayofweek</code></td>
-<td>deň v týždni (0 = pondelok)</td>
-</tr>
-<tr>
-<td><code>df[df["datum"] &gt;= "2024-03-01"]</code></td>
-<td>filter podľa dátumu</td>
-</tr>
-</tbody>
-</table>
-
-<div class="code-block">
-<pre class="code-in"><code>tab = df.copy()
-tab[&quot;datum&quot;] = pd.to_datetime(tab[&quot;datum&quot;])
-tab[&quot;rok&quot;] = tab[&quot;datum&quot;].dt.year
-tab[&quot;kvartal&quot;] = tab[&quot;datum&quot;].dt.quarter
-tab[&quot;mesiac&quot;] = tab[&quot;datum&quot;].dt.month
-tab[&quot;den&quot;] = tab[&quot;datum&quot;].dt.day_name()
-tab[[&quot;datum&quot;, &quot;rok&quot;, &quot;kvartal&quot;, &quot;mesiac&quot;, &quot;den&quot;]]</code></pre>
-<pre class="code-out"><code>       datum   rok  kvartal  mesiac        den
-0 2024-01-15  2024        1       1     Monday
-1 2024-02-03  2024        1       2   Saturday
-2 2024-02-03  2024        1       2   Saturday
-3 2024-03-20  2024        1       3  Wednesday
-4 2024-04-11  2024        2       4   Thursday
-5 2024-05-30  2024        2       5   Thursday
-6 2024-06-08  2024        2       6   Saturday</code></pre>
-</div>
-
-<hr />
-<h2>Práca s textom</h2>
-<p>Textové funkcie sa volajú cez <code>.str</code>:</p>
-<table>
-<thead>
-<tr>
-<th>Zápis</th>
-<th>Čo robí</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>df["x"].str.lower()</code>, <code>.str.upper()</code></td>
-<td>malé / veľké písmená</td>
-</tr>
-<tr>
-<td><code>df["x"].str.strip()</code></td>
-<td>odstráni medzery na okrajoch</td>
-</tr>
-<tr>
-<td><code>df["x"].str.replace("a", "b")</code></td>
-<td>nahradí časť textu</td>
-</tr>
-<tr>
-<td><code>df["x"].str.contains("lap", case=False)</code></td>
-<td>obsahuje text? (True/False) – vhodné na filter</td>
-</tr>
-<tr>
-<td><code>df["x"].str.startswith("B")</code></td>
-<td>začína na…?</td>
-</tr>
-<tr>
-<td><code>df["x"].str.len()</code></td>
-<td>dĺžka textu</td>
-</tr>
-<tr>
-<td><code>df["x"].str.split(" ")</code></td>
-<td>rozdelí text podľa oddeľovača</td>
-</tr>
-</tbody>
-</table>
-
-<div class="code-block">
-<pre class="code-in"><code>df[df[&quot;mesto&quot;].str.contains(&quot;bra&quot;, case=False)]</code></pre>
-<pre class="code-out"><code>        datum       mesto produkt  kusy   cena
-1  2024-02-03  Bratislava  Laptop   1.0  540.0
-2  2024-02-03  Bratislava  Laptop   1.0  540.0
-5  2024-05-30  Bratislava   Mobil   NaN  230.0</code></pre>
-</div>
-
-<hr />
-<h2>Triedenie</h2>
-<table>
-<thead>
-<tr>
-<th>Zápis</th>
-<th>Čo robí</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>df.sort_values("cena")</code></td>
-<td>zoradí vzostupne podľa stĺpca</td>
-</tr>
-<tr>
-<td><code>df.sort_values("cena", ascending=False)</code></td>
-<td>zostupne</td>
-</tr>
-<tr>
-<td><code>df.sort_values(["mesto", "cena"], ascending=[True, False])</code></td>
-<td>podľa viacerých stĺpcov</td>
-</tr>
-<tr>
-<td><code>df.sort_index()</code></td>
-<td>podľa indexu</td>
-</tr>
-<tr>
-<td><code>df.nlargest(3, "cena")</code>, <code>df.nsmallest(3, "cena")</code></td>
-<td>3 najväčšie / najmenšie hodnoty</td>
-</tr>
-</tbody>
-</table>
-
-<div class="code-block">
-<pre class="code-in"><code>df.sort_values([&quot;mesto&quot;, &quot;cena&quot;], ascending=[True, False])</code></pre>
-<pre class="code-out"><code>        datum       mesto produkt  kusy   cena
-3  2024-03-20       nitra  Chlieb   5.0    2.0
-1  2024-02-03  Bratislava  Laptop   1.0  540.0
-2  2024-02-03  Bratislava  Laptop   1.0  540.0
-5  2024-05-30  Bratislava   Mobil   NaN  230.0
-6  2024-06-08        Brno   Mleko   4.0   -1.0
-4  2024-04-11      Košice    None   2.0   25.0
-0  2024-01-15      Košice  Mlieko   3.0    1.2</code></pre>
-</div>
-
-<hr />
-<h2>Zoskupovanie a súhrnné tabuľky</h2>
-<table>
-<thead>
-<tr>
-<th>Zápis</th>
-<th>Čo robí</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>df.groupby("mesto")["cena"].sum()</code></td>
-<td>súčet cien za každé mesto</td>
-</tr>
-<tr>
-<td><code>df.groupby("mesto")["cena"].mean()</code></td>
-<td>priemer za každé mesto (aj <code>count</code>, <code>min</code>, <code>max</code>, <code>median</code>)</td>
-</tr>
-<tr>
-<td><code>df.groupby("mesto")["cena"].agg(["sum", "mean", "count"])</code></td>
-<td>viac štatistík naraz</td>
-</tr>
-<tr>
-<td><code>df.groupby(["mesto", "produkt"])["kusy"].sum()</code></td>
-<td>zoskupenie podľa viacerých stĺpcov</td>
-</tr>
-<tr>
-<td><code>pd.pivot_table(df, index="mesto", columns="produkt", values="kusy", aggfunc="sum", fill_value=0)</code></td>
-<td>kontingenčná (pivot) tabuľka ako v Exceli (prázdne bunky = 0)</td>
-</tr>
-<tr>
-<td><code>pd.crosstab(df["mesto"], df["produkt"])</code></td>
-<td>počty kombinácií dvoch stĺpcov (aj confusion matrix)</td>
-</tr>
-<tr>
-<td><code>df["mesto"].value_counts(normalize=True)</code></td>
-<td>podiel (percentá) jednotlivých hodnôt</td>
-</tr>
-</tbody>
-</table>
-
-<div class="code-block">
-<pre class="code-in"><code>df.groupby(&quot;mesto&quot;)[&quot;cena&quot;].agg([&quot;sum&quot;, &quot;mean&quot;, &quot;count&quot;])</code></pre>
-<pre class="code-out"><code>               sum        mean  count
-mesto                                
- nitra         2.0    2.000000      1
-Bratislava  1310.0  436.666667      3
-Brno          -1.0   -1.000000      1
-Košice        26.2   13.100000      2</code></pre>
-</div>
-
-<div class="code-block">
-<pre class="code-in"><code>pd.pivot_table(df, index=&quot;mesto&quot;, columns=&quot;produkt&quot;, values=&quot;kusy&quot;, aggfunc=&quot;sum&quot;, fill_value=0)</code></pre>
-<pre class="code-out"><code>produkt     Chlieb  Laptop  Mleko  Mlieko  Mobil
-mesto                                           
- nitra         5.0     0.0    0.0     0.0    0.0
-Bratislava     0.0     2.0    0.0     0.0    0.0
-Brno           0.0     0.0    4.0     0.0    0.0
-Košice         0.0     0.0    0.0     3.0    0.0</code></pre>
-</div>
-
-<div class="code-block">
-<pre class="code-in"><code>pd.crosstab(df[&quot;mesto&quot;], df[&quot;produkt&quot;])</code></pre>
-<pre class="code-out"><code>produkt     Chlieb  Laptop  Mleko  Mlieko  Mobil
-mesto                                           
- nitra           1       0      0       0      0
-Bratislava       0       2      0       0      1
-Brno             0       0      1       0      0
-Košice           0       0      0       1      0</code></pre>
-</div>
-
-<hr />
-<h2>Spájanie tabuliek</h2>
-<table>
-<thead>
-<tr>
-<th>Zápis</th>
-<th>Čo robí</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>pd.concat([df1, df2], ignore_index=True)</code></td>
-<td>zlepí tabuľky <strong>pod seba</strong> (rovnaké stĺpce)</td>
-</tr>
-<tr>
-<td><code>pd.concat([df1, df2], axis=1)</code></td>
-<td>zlepí tabuľky <strong>vedľa seba</strong></td>
-</tr>
-<tr>
-<td><code>pd.merge(df1, df2, on="kluc")</code></td>
-<td>spojí tabuľky podľa spoločného stĺpca (ako JOIN v SQL)</td>
-</tr>
-<tr>
-<td><code>pd.merge(df1, df2, on="kluc", how="left")</code></td>
-<td>ponechá všetky riadky z ľavej tabuľky (<code>how</code>: <code>inner</code>, <code>left</code>, <code>right</code>, <code>outer</code>)</td>
-</tr>
-</tbody>
-</table>
-
-<div class="code-block">
-<pre class="code-in"><code>ke = pd.DataFrame({&quot;mesto&quot;: [&quot;Košice&quot;, &quot;Košice&quot;], &quot;produkt&quot;: [&quot;Mlieko&quot;, &quot;Tablet&quot;]})
-ba = pd.DataFrame({&quot;mesto&quot;: [&quot;Bratislava&quot;], &quot;produkt&quot;: [&quot;Mobil&quot;]})
-spolu = pd.concat([ke, ba], ignore_index=True)
-spolu</code></pre>
-<pre class="code-out"><code>        mesto produkt
-0      Košice  Mlieko
-1      Košice  Tablet
-2  Bratislava   Mobil</code></pre>
-</div>
-
-<div class="code-block">
-<pre class="code-in"><code>mesta = pd.DataFrame({&quot;mesto&quot;: [&quot;Košice&quot;, &quot;Bratislava&quot;], &quot;krajina&quot;: [&quot;SR&quot;, &quot;SR&quot;]})
-pd.merge(spolu, mesta, on=&quot;mesto&quot;, how=&quot;left&quot;)</code></pre>
-<pre class="code-out"><code>        mesto produkt krajina
-0      Košice  Mlieko      SR
-1      Košice  Tablet      SR
-2  Bratislava   Mobil      SR</code></pre>
-</div>
-
-<hr />
-<h2>Diskretizácia, normalizácia a kódovanie</h2>
-<table>
-<thead>
-<tr>
-<th>Zápis</th>
-<th>Čo robí</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>pd.cut(df["x"], bins=4)</code></td>
-<td><strong>ekvidištančná</strong> diskretizácia – 4 rovnako široké intervaly</td>
-</tr>
-<tr>
-<td><code>pd.cut(df["x"], bins=[0, 10, 100, 1000], labels=[1, 2, 3])</code></td>
-<td>intervaly s <strong>pevnými hranicami</strong> a vlastnými názvami</td>
-</tr>
-<tr>
-<td><code>pd.qcut(df["x"], q=4)</code></td>
-<td><strong>ekvifrekvenčná</strong> – 4 intervaly s rovnakým počtom záznamov</td>
-</tr>
-<tr>
-<td><code>(x - x.mean()) / x.std()</code></td>
-<td><strong>štandardizácia</strong> (z-skóre): priemer 0, odchýlka 1</td>
+<td><code>labels=["bad", "medium", "great"]</code></td>
+<td>názvy kategórií, <strong>od najnižších hodnôt</strong></td>
 </tr>
 <tr>
 <td><code>(x - x.min()) / (x.max() - x.min())</code></td>
-<td><strong>min-max</strong> normalizácia na <code>&lt;0, 1&gt;</code></td>
+<td>min-max na <code>&lt;0, 1&gt;</code></td>
 </tr>
 <tr>
-<td><code>scale(x)</code>, <code>minmax_scale(x, feature_range=(-1, 1))</code></td>
-<td>to isté pomocou <code>sklearn.preprocessing</code></td>
+<td><code>2 * (x - x.min()) / (x.max() - x.min()) - 1</code></td>
+<td>min-max na <code>&lt;-1, 1&gt;</code></td>
 </tr>
 <tr>
-<td><code>pd.get_dummies(df, columns=["mesto"])</code></td>
-<td><strong>one-hot encoding</strong> – z textového stĺpca urobí stĺpce 0/1</td>
+<td><code>minmax_scale(x, feature_range=(-1, 1))</code></td>
+<td>to isté cez sklearn</td>
+</tr>
+<tr>
+<td><code>(x - x.mean()) / x.std()</code>, <code>scale(x)</code></td>
+<td>štandardizácia (priemer 0, odchýlka 1)</td>
+</tr>
+<tr>
+<td><code>pd.get_dummies(X)</code></td>
+<td>textové stĺpce na stĺpce 0/1 (pred modelom)</td>
 </tr>
 </tbody>
 </table>
-
-<div class="code-block">
-<pre class="code-in"><code>tab = mtcars[[&quot;hp&quot;]].copy()
-tab[&quot;hp_cut&quot;] = pd.cut(tab[&quot;hp&quot;], bins=3)
-tab[&quot;hp_trieda&quot;] = pd.cut(tab[&quot;hp&quot;], bins=[0, 100, 200, 400], labels=[&quot;slabé&quot;, &quot;stredné&quot;, &quot;silné&quot;])
-tab[&quot;hp_qcut&quot;] = pd.qcut(tab[&quot;hp&quot;], q=3)
-tab[&quot;hp_std&quot;] = (tab[&quot;hp&quot;] - tab[&quot;hp&quot;].mean()) / tab[&quot;hp&quot;].std()
-tab[&quot;hp_minmax&quot;] = (tab[&quot;hp&quot;] - tab[&quot;hp&quot;].min()) / (tab[&quot;hp&quot;].max() - tab[&quot;hp&quot;].min())
-tab.head()</code></pre>
-<pre class="code-out"><code>                    hp              hp_cut hp_trieda            hp_qcut    hp_std  hp_minmax
-Mazda RX4          110   (51.717, 146.333]   stredné   (109.333, 175.0] -0.535093   0.204947
-Mazda RX4 Wag      110   (51.717, 146.333]   stredné   (109.333, 175.0] -0.535093   0.204947
-Datsun 710          93   (51.717, 146.333]     slabé  (51.999, 109.333] -0.783040   0.144876
-Hornet 4 Drive     110   (51.717, 146.333]   stredné   (109.333, 175.0] -0.535093   0.204947
-Hornet Sportabout  175  (146.333, 240.667]   stredné   (109.333, 175.0]  0.412942   0.434629</code></pre>
-</div>
-
-<div class="code-block">
-<pre class="code-in"><code>print(tab[&quot;hp_cut&quot;].value_counts().sort_index())
-print(tab[&quot;hp_qcut&quot;].value_counts().sort_index())</code></pre>
-<pre class="code-out stream"><code>hp_cut
-(51.717, 146.333]     17
-(146.333, 240.667]    11
-(240.667, 335.0]       4
-Name: count, dtype: int64
-hp_qcut
-(51.999, 109.333]    11
-(109.333, 175.0]     11
-(175.0, 335.0]       10
-Name: count, dtype: int64</code></pre>
-</div>
-
-<div class="code-block">
-<pre class="code-in"><code>pd.get_dummies(df[[&quot;mesto&quot;, &quot;cena&quot;]], columns=[&quot;mesto&quot;])</code></pre>
-<pre class="code-out"><code>    cena  mesto_ nitra  mesto_Bratislava  mesto_Brno  mesto_Košice
-0    1.2         False             False       False          True
-1  540.0         False              True       False         False
-2  540.0         False              True       False         False
-3    2.0          True             False       False         False
-4   25.0         False             False       False          True
-5  230.0         False              True       False         False
-6   -1.0         False             False        True         False</code></pre>
-</div>
 
 <hr />
 <h2>Grafy</h2>
@@ -1100,71 +235,47 @@ Name: count, dtype: int64</code></pre>
 </thead>
 <tbody>
 <tr>
-<td><code>df["x"].value_counts().plot(kind="bar")</code></td>
-<td>stĺpcový graf (barplot) početností</td>
+<td><code>df["x"].value_counts().sort_index().plot(kind="bar")</code></td>
+<td>stĺpcový graf početností</td>
 </tr>
 <tr>
-<td><code>plt.hist(df["x"], bins=20)</code></td>
+<td><code>plt.hist(df["x"], bins=30)</code></td>
 <td>histogram</td>
 </tr>
 <tr>
-<td><code>plt.boxplot(df["x"])</code>, <code>showfliers=False</code></td>
-<td>boxplot (bez odľahlých hodnôt)</td>
+<td><code>plt.boxplot(df["x"])</code></td>
+<td>boxplot vrátane extrémov; <code>showfliers=False</code> ich skryje</td>
 </tr>
 <tr>
-<td><code>df.boxplot(column="x", by="skupina")</code></td>
-<td>boxplot pre každú skupinu</td>
-</tr>
-<tr>
-<td><code>plt.scatter(df["x"], df["y"])</code></td>
-<td>bodový graf (scatterplot)</td>
+<td><code>plt.scatter(df["x"], df["y"], c=zhluky)</code></td>
+<td>bodový graf, farby podľa zhlukov</td>
 </tr>
 <tr>
 <td><code>pd.plotting.scatter_matrix(df[stlpce])</code></td>
 <td>matica bodových grafov</td>
 </tr>
 <tr>
-<td><code>df[stlpce].corr()</code></td>
-<td>korelačná matica</td>
+<td><code>sns.heatmap(df[stlpce].corr(), annot=True, cmap="coolwarm")</code></td>
+<td>korelogram</td>
 </tr>
 <tr>
-<td><code>sns.heatmap(df.corr(), annot=True)</code></td>
-<td>korelogram (heatmapa korelácií)</td>
+<td><code>plot_tree(strom, feature_names=..., class_names=..., filled=True)</code></td>
+<td>rozhodovací strom (<code>export_text</code> ako text)</td>
+</tr>
+<tr>
+<td><code>shc.dendrogram(shc.linkage(df, method="average"))</code></td>
+<td>dendrogram</td>
 </tr>
 <tr>
 <td><code>plt.title()</code>, <code>plt.xlabel()</code>, <code>plt.ylabel()</code>, <code>plt.show()</code></td>
-<td>nadpis, popisy osí, zobrazenie</td>
+<td>nadpis, osi, zobrazenie</td>
 </tr>
 </tbody>
 </table>
 
-<div class="code-block">
-<pre class="code-in"><code>mtcars[&quot;cyl&quot;].value_counts().sort_index().plot(kind=&quot;bar&quot;)
-plt.title(&quot;Počet áut podľa počtu valcov&quot;)
-plt.xlabel(&quot;cyl&quot;)
-plt.ylabel(&quot;počet áut&quot;)
-plt.show()</code></pre>
-<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-1.png" alt="graf 1">
-</div>
-
-<div class="code-block">
-<pre class="code-in"><code>mtcars.boxplot(column=&quot;mpg&quot;, by=&quot;cyl&quot;)
-plt.title(&quot;Spotreba (mpg) podľa počtu valcov&quot;)
-plt.suptitle(&quot;&quot;)
-plt.show()</code></pre>
-<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-2.png" alt="graf 2">
-</div>
-
-<div class="code-block">
-<pre class="code-in"><code>sns.heatmap(mtcars[[&quot;mpg&quot;, &quot;hp&quot;, &quot;wt&quot;, &quot;qsec&quot;, &quot;drat&quot;]].corr(), annot=True, fmt=&quot;.2f&quot;, cmap=&quot;coolwarm&quot;, vmin=-1, vmax=1)
-plt.title(&quot;Korelogram – mtcars&quot;)
-plt.show()</code></pre>
-<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-3.png" alt="graf 3">
-</div>
-
 <hr />
-<h2>Modely – rýchly prehľad</h2>
-<p>Postup je pri všetkých modeloch zo <code>scikit-learn</code> rovnaký: <strong>rozdeliť dáta → <code>fit</code> (natrénovať) → <code>predict</code> (predikovať) → vyhodnotiť.</strong></p>
+<h2>Modely</h2>
+<p>Vždy rovnako: **rozdeliť → <code>fit</code> na trénovacej → <code>predict</code> na testovacej → vyhodnotiť.**</p>
 <table>
 <thead>
 <tr>
@@ -1175,145 +286,281 @@ plt.show()</code></pre>
 </thead>
 <tbody>
 <tr>
-<td>rozdelenie dát</td>
-<td><code>train_test_split(X, y, test_size=0.3, random_state=1)</code></td>
-<td>–</td>
+<td>rozdelenie</td>
+<td><code>train_test_split(X, y, test_size=0.2, random_state=1)</code></td>
+<td>90:10 → <code>0.1</code>, 80:20 → <code>0.2</code>, 70:30 → <code>0.3</code></td>
 </tr>
 <tr>
-<td>lineárna / viacnásobná regresia</td>
+<td>lineárna regresia</td>
 <td><code>LinearRegression()</code></td>
-<td><code>r2_score</code>, <code>mean_absolute_error</code>, <code>mean_squared_error</code></td>
+<td><code>r2_score</code>, <code>mean_absolute_error</code>, <code>mean_squared_error</code>, RMSE = <code>np.sqrt(mse)</code></td>
 </tr>
 <tr>
 <td>rozhodovací strom</td>
-<td><code>DecisionTreeClassifier()</code></td>
-<td><code>pd.crosstab</code>, <code>classification_report</code></td>
+<td><code>DecisionTreeClassifier(max_depth=3)</code></td>
+<td><code>accuracy_score</code>, <code>precision_score</code>, <code>recall_score</code>, <code>f1_score</code> (<code>average="macro"</code>)</td>
 </tr>
 <tr>
 <td>naivný Bayes</td>
-<td><code>GaussianNB()</code> (čísla), <code>CategoricalNB()</code> (kategórie)</td>
-<td><code>pd.crosstab</code>, <code>classification_report</code></td>
+<td><code>GaussianNB()</code>, <code>CategoricalNB()</code></td>
+<td><code>confusion_matrix</code> alebo <code>pd.crosstab(y_test, y_pred)</code></td>
 </tr>
 <tr>
-<td>k-najbližších susedov</td>
-<td><code>KNeighborsClassifier(n_neighbors=k)</code></td>
-<td><code>pd.crosstab</code>, <code>classification_report</code></td>
+<td>k-NN</td>
+<td><code>KNeighborsClassifier(n_neighbors=5)</code></td>
+<td><code>classification_report(y_test, y_pred)</code> – všetko naraz</td>
 </tr>
 <tr>
-<td>K-means</td>
-<td><code>KMeans(n_clusters=k)</code> → <code>.labels_</code>, <code>.cluster_centers_</code></td>
+<td>k-means</td>
+<td><code>KMeans(n_clusters=3)</code> → <code>.labels_</code>, <code>.cluster_centers_</code></td>
 <td><code>pd.crosstab</code> so skutočnými triedami</td>
 </tr>
 <tr>
 <td>hierarchické zhlukovanie</td>
-<td><code>AgglomerativeClustering(n_clusters=k, linkage="average")</code></td>
-<td>dendrogram <code>shc.dendrogram(shc.linkage(...))</code></td>
+<td><code>AgglomerativeClustering(n_clusters=3, linkage="average")</code></td>
+<td>dendrogram</td>
 </tr>
 <tr>
 <td>asociačné pravidlá</td>
-<td><code>apriori(df, min_support=…)</code> → <code>association_rules(…, metric="confidence")</code></td>
+<td><code>TransactionEncoder</code> → <code>apriori(df, min_support=0.2, use_colnames=True)</code> → <code>association_rules(..., metric="confidence")</code></td>
 <td><code>support</code>, <code>confidence</code>, <code>lift</code></td>
 </tr>
 </tbody>
 </table>
 
+<hr />
+<h2>Test: víno – riešenie</h2>
+<p>Dataset <code>winequality-red.csv</code>, cieľový atribút <code>quality</code> (známka 0–10). Varianty testu sa líšia len pomerom rozdelenia, typom diskretizácie / normalizácie a modelom.</p>
+<table>
+<thead>
+<tr>
+<th>V zadaní</th>
+<th>Stĺpec</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>kyseliny</td>
+<td><code>fixed acidity</code>, <code>volatile acidity</code>, <code>citric acid</code></td>
+</tr>
+<tr>
+<td>množstvo SO₂</td>
+<td><code>free sulfur dioxide</code>, <code>total sulfur dioxide</code></td>
+</tr>
+<tr>
+<td>zostatkový cukor, soli, hustota</td>
+<td><code>residual sugar</code>, <code>chlorides</code>, <code>density</code></td>
+</tr>
+<tr>
+<td>sulfáty, alkohol</td>
+<td><code>sulphates</code>, <code>alcohol</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>1. Načítanie</strong> – oddeľovač je <code>;</code>, <code>quality</code> je známka → kategória.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>wine = pd.read_csv(&quot;winequality-red.csv&quot;, sep=&quot;;&quot;)
+wine[&quot;quality&quot;] = wine[&quot;quality&quot;].astype(&quot;category&quot;)
+wine.info()</code></pre>
+<pre class="code-out stream"><code>&lt;class &#x27;pandas.core.frame.DataFrame&#x27;&gt;
+RangeIndex: 1599 entries, 0 to 1598
+Data columns (total 12 columns):
+ #   Column                Non-Null Count  Dtype   
+---  ------                --------------  -----   
+ 0   fixed acidity         1599 non-null   float64 
+ 1   volatile acidity      1599 non-null   float64 
+ 2   citric acid           1599 non-null   float64 
+ 3   residual sugar        1599 non-null   float64 
+ 4   chlorides             1599 non-null   float64 
+ 5   free sulfur dioxide   1599 non-null   float64 
+ 6   total sulfur dioxide  1599 non-null   float64 
+ 7   density               1599 non-null   float64 
+ 8   pH                    1599 non-null   float64 
+ 9   sulphates             1599 non-null   float64 
+ 10  alcohol               1599 non-null   float64 
+ 11  quality               1599 non-null   category
+dtypes: category(1), float64(11)
+memory usage: 139.3 KB</code></pre>
+</div>
+
+<p><strong>2. Stĺpcový graf kvality a boxplot pH</strong> (extrémy sa zobrazia ako krúžky).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>wine[&quot;quality&quot;].value_counts().sort_index().plot(kind=&quot;bar&quot;)
+plt.title(&quot;Početnosť známok kvality&quot;)
+plt.show()
+
+plt.boxplot(wine[&quot;pH&quot;])
+plt.title(&quot;pH&quot;)
+plt.show()</code></pre>
+<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-1.png" alt="graf 1">
+<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-2.png" alt="graf 2">
+</div>
+
+<p><strong>3.–4. Kópia, cieľový atribút na číslo a normalizácia</strong> (<code>quality_scaled</code> na <code>&lt;-1, 1&gt;</code>).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>wine1 = wine.copy()
+wine1[&quot;quality&quot;] = wine1[&quot;quality&quot;].astype(int)
+q = wine1[&quot;quality&quot;]
+wine1[&quot;quality_01&quot;] = (q - q.min()) / (q.max() - q.min())               # &lt;0, 1&gt;
+wine1[&quot;quality_scaled&quot;] = 2 * (q - q.min()) / (q.max() - q.min()) - 1   # &lt;-1, 1&gt;
+wine1[[&quot;quality&quot;, &quot;quality_01&quot;, &quot;quality_scaled&quot;]].drop_duplicates().sort_values(&quot;quality&quot;)</code></pre>
+<pre class="code-out"><code>     quality  quality_01  quality_scaled
+459        3         0.0            -1.0
+18         4         0.2            -0.6
+0          5         0.4            -0.2
+3          6         0.6             0.2
+7          7         0.8             0.6
+267        8         1.0             1.0</code></pre>
+</div>
+
+<p><strong>5. Korelogram a najviac korelované atribúty</strong> – podľa absolútnej hodnoty, bez samotného atribútu.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>stlpce = [&quot;fixed acidity&quot;, &quot;volatile acidity&quot;, &quot;citric acid&quot;,
+          &quot;free sulfur dioxide&quot;, &quot;total sulfur dioxide&quot;, &quot;pH&quot;]
+kor = wine1[stlpce].corr()
+sns.heatmap(kor, annot=True, fmt=&quot;.2f&quot;, cmap=&quot;coolwarm&quot;, vmin=-1, vmax=1)
+plt.show()
+
+najviac = kor[&quot;citric acid&quot;].drop(&quot;citric acid&quot;).abs().sort_values(ascending=False)
+vybrane = [&quot;citric acid&quot;] + list(najviac.index[:2])
+print(vybrane)</code></pre>
+<pre class="code-out stream"><code>[&#x27;citric acid&#x27;, &#x27;fixed acidity&#x27;, &#x27;volatile acidity&#x27;]</code></pre>
+<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-3.png" alt="graf 3">
+</div>
+
+<p><strong>6.–8. Lineárna regresia (90:10) a MAE, MSE, RMSE</strong></p>
+
 <div class="code-block">
 <pre class="code-in"><code>from sklearn.model_selection import train_test_split
 from sklearn.linear_model import LinearRegression
-from sklearn.metrics import r2_score, mean_absolute_error
+from sklearn.metrics import mean_absolute_error, mean_squared_error
 
-# regresia: spotreba mpg podľa výkonu a hmotnosti
-X = mtcars[[&quot;hp&quot;, &quot;wt&quot;]]
-y = mtcars[&quot;mpg&quot;]
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
-
+X_train, X_test, y_train, y_test = train_test_split(wine1[vybrane], wine1[&quot;quality_scaled&quot;],
+                                                    test_size=0.1, random_state=1)
 model = LinearRegression()
 model.fit(X_train, y_train)
 y_pred = model.predict(X_test)
 
-print(&quot;R2: &quot;, round(r2_score(y_test, y_pred), 3))
-print(&quot;MAE:&quot;, round(mean_absolute_error(y_test, y_pred), 3))</code></pre>
-<pre class="code-out stream"><code>R2:  0.711
-MAE: 3.828</code></pre>
+mse = mean_squared_error(y_test, y_pred)
+print(&quot;MAE: &quot;, round(mean_absolute_error(y_test, y_pred), 4))
+print(&quot;MSE: &quot;, round(mse, 4))
+print(&quot;RMSE:&quot;, round(np.sqrt(mse), 4))</code></pre>
+<pre class="code-out stream"><code>MAE:  0.1952
+MSE:  0.0585
+RMSE: 0.2418</code></pre>
 </div>
 
+<p><strong>9.–10. Diskretizácia do 3 kategórií</strong> – <code>cut</code> = ekvidištančná, <code>qcut</code> = ekvifrekvenčná. Kategóriu treba najprv vrátiť na číslo.</p>
+
 <div class="code-block">
-<pre class="code-in"><code>from sklearn.tree import DecisionTreeClassifier
-from sklearn.metrics import classification_report
+<pre class="code-in"><code>wine2 = wine.copy()
+kvalita = wine2[&quot;quality&quot;].astype(int)
+wine2[&quot;kat&quot;] = pd.cut(kvalita, bins=3, labels=[&quot;bad&quot;, &quot;medium&quot;, &quot;great&quot;])       # ekvidištančná
+wine2[&quot;kat_q&quot;] = pd.qcut(kvalita, q=3, labels=[&quot;bad&quot;, &quot;medium&quot;, &quot;great&quot;])       # ekvifrekvenčná
+print(wine2[&quot;kat&quot;].value_counts(sort=False))
+print(wine2[&quot;kat_q&quot;].value_counts(sort=False))</code></pre>
+<pre class="code-out stream"><code>kat
+bad         63
+medium    1319
+great      217
+Name: count, dtype: int64
+kat_q
+bad       744
+medium    638
+great     217
+Name: count, dtype: int64</code></pre>
+</div>
 
-# klasifikácia: prevodovka am (0 = automat, 1 = manuál)
-X = mtcars[[&quot;hp&quot;, &quot;wt&quot;, &quot;qsec&quot;]]
-y = mtcars[&quot;am&quot;]
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
+<p><strong>11.–13. Rozhodovací strom (80:20) s hĺbkou 3 a jeho vykreslenie</strong></p>
 
-strom = DecisionTreeClassifier(max_depth=2, random_state=1)
+<div class="code-block">
+<pre class="code-in"><code>from sklearn.tree import DecisionTreeClassifier, plot_tree
+
+X = wine2[[&quot;alcohol&quot;, &quot;pH&quot;, &quot;sulphates&quot;, &quot;residual sugar&quot;]]
+X_train, X_test, y_train, y_test = train_test_split(X, wine2[&quot;kat&quot;], test_size=0.2, random_state=1)
+strom = DecisionTreeClassifier(max_depth=3, random_state=1)
 strom.fit(X_train, y_train)
 y_pred = strom.predict(X_test)
 
-print(pd.crosstab(y_test, y_pred, rownames=[&quot;skutočnosť&quot;], colnames=[&quot;predikcia&quot;]))
-print(classification_report(y_test, y_pred))</code></pre>
-<pre class="code-out stream"><code>predikcia   0  1
-skutočnosť      
-0           5  0
-1           3  2
-              precision    recall  f1-score   support
-
-           0       0.62      1.00      0.77         5
-           1       1.00      0.40      0.57         5
-
-    accuracy                           0.70        10
-   macro avg       0.81      0.70      0.67        10
-weighted avg       0.81      0.70      0.67        10</code></pre>
+plt.figure(figsize=(18, 8))
+plot_tree(strom, feature_names=list(X.columns), class_names=list(strom.classes_), filled=True, fontsize=9)
+plt.show()</code></pre>
+<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-4.png" alt="graf 4">
 </div>
+
+<p><strong>14. Vyhodnotenie – accuracy, precision, recall, F1, confusion matrix</strong> (pri 3 triedach <code>average="macro"</code>).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+
+print(&quot;accuracy: &quot;, round(accuracy_score(y_test, y_pred), 3))
+print(&quot;precision:&quot;, round(precision_score(y_test, y_pred, average=&quot;macro&quot;, zero_division=0), 3))
+print(&quot;recall:   &quot;, round(recall_score(y_test, y_pred, average=&quot;macro&quot;, zero_division=0), 3))
+print(&quot;F1:       &quot;, round(f1_score(y_test, y_pred, average=&quot;macro&quot;, zero_division=0), 3))
+print(pd.crosstab(y_test, y_pred, rownames=[&quot;skutočnosť&quot;], colnames=[&quot;predikcia&quot;]))</code></pre>
+<pre class="code-out stream"><code>accuracy:  0.847
+precision: 0.428
+recall:    0.394
+F1:        0.4
+predikcia   great  medium
+skutočnosť               
+bad             0      14
+medium         10     264
+great           7      25</code></pre>
+</div>
+
+<p><strong>Variant: štandardizácia + k-NN (80:20)</strong> – soli = <code>chlorides</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from sklearn.neighbors import KNeighborsClassifier
+
+wine1 = wine.copy()
+wine1[&quot;kvalita&quot;] = pd.cut(wine1[&quot;quality&quot;].astype(int), bins=3, labels=[&quot;zle&quot;, &quot;dobre&quot;, &quot;skvele&quot;])
+stlpce = [&quot;alcohol&quot;, &quot;sulphates&quot;, &quot;density&quot;, &quot;chlorides&quot;]
+wine1[stlpce] = (wine1[stlpce] - wine1[stlpce].mean()) / wine1[stlpce].std()
+
+X_train, X_test, y_train, y_test = train_test_split(wine1[stlpce], wine1[&quot;kvalita&quot;], test_size=0.2, random_state=1)
+knn = KNeighborsClassifier(n_neighbors=5)
+knn.fit(X_train, y_train)
+y_pred = knn.predict(X_test)
+print(&quot;accuracy:&quot;, round(accuracy_score(y_test, y_pred), 3))
+print(pd.crosstab(y_test, y_pred, rownames=[&quot;skutočnosť&quot;], colnames=[&quot;predikcia&quot;]))</code></pre>
+<pre class="code-out stream"><code>accuracy: 0.828
+predikcia   dobre  skvele  zle
+skutočnosť                    
+zle            14       0    0
+dobre         254      19    1
+skvele         21      11    0</code></pre>
+</div>
+
+<p><strong>Variant: k-means (k=3)</strong> – 3 atribúty najviac korelované s <code>free sulfur dioxide</code>, normalizácia na <code>&lt;-1, 1&gt;</code>, graf hustoty a zostatkového cukru. Centrá v pôvodných jednotkách = priemery zhlukov cez <code>groupby</code>.</p>
 
 <div class="code-block">
 <pre class="code-in"><code>from sklearn.cluster import KMeans
 
-# zhlukovanie: 2 zhluky podľa mpg a hp
-kmeans = KMeans(n_clusters=2, random_state=42)
-kmeans.fit(mtcars[[&quot;mpg&quot;, &quot;hp&quot;]])
-pd.crosstab(mtcars[&quot;am&quot;], kmeans.labels_, rownames=[&quot;am&quot;], colnames=[&quot;zhluk&quot;])</code></pre>
-<pre class="code-out"><code>zhluk   0   1
-am           
-0      12   7
-1       3  10</code></pre>
-</div>
+wine2 = wine.copy()
+kor = wine2.drop(columns=&quot;quality&quot;).corr()
+top3 = kor[&quot;free sulfur dioxide&quot;].drop(&quot;free sulfur dioxide&quot;).abs().sort_values(ascending=False).head(3)
+stlpce = [&quot;free sulfur dioxide&quot;] + list(top3.index)
+print(stlpce)
 
-<hr />
-<h2>Typický postup čistenia tabuľky</h2>
-<p>Zhrnutie krokov, ktoré sa opakovali na všetkých cvičeniach:</p>
-<ol>
-<li><strong>Načítať</strong> dáta – <code>read_csv</code>, prípadne spojiť viac súborov – <code>concat</code>.</li>
-<li><strong>Pozrieť sa</strong> na ne – <code>head</code>, <code>shape</code>, <code>info</code>, <code>describe</code>, <code>value_counts</code>, <code>unique</code>.</li>
-<li><strong>Upraviť názvy stĺpcov</strong> – <code>columns.str.strip()</code>, <code>rename</code>.</li>
-<li><strong>Nájsť chýbajúce hodnoty</strong> – <code>isna().sum()</code>, skryté chýbajúce hodnoty (<code>"."</code>) nahradiť <code>replace(".", np.nan)</code>.</li>
-<li><strong>Opraviť dátové typy</strong> – <code>astype</code>, <code>to_numeric</code>, <code>to_datetime</code>.</li>
-<li><strong>Zjednotiť hodnoty</strong> – <code>replace</code>, <code>str.strip</code>, <code>str.lower</code>, prepočet jednotiek alebo mien.</li>
-<li><strong>Odstrániť chybné riadky</strong> – duplicity <code>drop_duplicates</code>, nezmyselné hodnoty filtrom, chýbajúce <code>dropna</code> alebo doplniť <code>fillna</code>.</li>
-<li><strong>Pridať nové stĺpce</strong> – výpočtom, <code>np.where</code>, <code>map</code>, <code>dt.year</code> / <code>dt.month</code>, <code>cut</code> / <code>qcut</code>.</li>
-<li><strong>Zmazať nepotrebné stĺpce</strong> – <code>drop(columns=...)</code>.</li>
-<li><strong>Skontrolovať a uložiť</strong> – <code>info</code>, <code>groupby</code> / <code>pivot_table</code>, <code>to_csv</code>.</li>
-</ol>
+X = 2 * (wine2[stlpce] - wine2[stlpce].min()) / (wine2[stlpce].max() - wine2[stlpce].min()) - 1
+kmeans = KMeans(n_clusters=3, random_state=1, n_init=10)
+wine2[&quot;zhluk&quot;] = kmeans.fit(X).labels_
 
-<div class="code-block">
-<pre class="code-in"><code># celý postup na našej tabuľke df
-cista = df.copy()
-cista = cista.drop_duplicates()                                              # duplicity
-cista[&quot;mesto&quot;] = cista[&quot;mesto&quot;].str.strip().str.capitalize()                 # medzery, veľké písmeno
-cista[&quot;produkt&quot;] = cista[&quot;produkt&quot;].replace({&quot;Mleko&quot;: &quot;Mlieko&quot;})             # zjednotenie názvov
-cista = cista[cista[&quot;cena&quot;] &gt; 0]                                              # chybné ceny
-cista = cista.dropna(subset=[&quot;produkt&quot;])                                      # chýbajúci produkt
-cista[&quot;kusy&quot;] = cista[&quot;kusy&quot;].fillna(cista[&quot;kusy&quot;].median()).astype(int)     # chýbajúce kusy
-cista[&quot;datum&quot;] = pd.to_datetime(cista[&quot;datum&quot;])                               # dátum
-cista[&quot;mesiac&quot;] = cista[&quot;datum&quot;].dt.month                                     # nový stĺpec
-cista[&quot;trzba&quot;] = cista[&quot;kusy&quot;] * cista[&quot;cena&quot;]                                # nový stĺpec
-cista = cista.reset_index(drop=True)
-cista</code></pre>
-<pre class="code-out"><code>       datum       mesto produkt  kusy   cena  mesiac  trzba
-0 2024-01-15      Košice  Mlieko     3    1.2       1    3.6
-1 2024-02-03  Bratislava  Laptop     1  540.0       2  540.0
-2 2024-03-20       Nitra  Chlieb     5    2.0       3   10.0
-3 2024-05-30  Bratislava   Mobil     3  230.0       5  690.0</code></pre>
+centra = wine2.groupby(&quot;zhluk&quot;)[[&quot;density&quot;, &quot;residual sugar&quot;]].mean()
+plt.scatter(wine2[&quot;density&quot;], wine2[&quot;residual sugar&quot;], c=wine2[&quot;zhluk&quot;], s=10, alpha=0.6)
+plt.scatter(centra[&quot;density&quot;], centra[&quot;residual sugar&quot;], c=&quot;red&quot;, marker=&quot;X&quot;, s=200, label=&quot;centrá&quot;)
+plt.xlabel(&quot;density&quot;)
+plt.ylabel(&quot;residual sugar&quot;)
+plt.legend()
+plt.show()</code></pre>
+<pre class="code-out stream"><code>[&#x27;free sulfur dioxide&#x27;, &#x27;total sulfur dioxide&#x27;, &#x27;residual sugar&#x27;, &#x27;fixed acidity&#x27;]</code></pre>
+<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-5.png" alt="graf 5">
 </div>
 
 </section>
