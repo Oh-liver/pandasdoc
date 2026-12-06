@@ -34,7 +34,8 @@ const sections = [
     "Exercise 6: Data understanding and preparation",
     "Exercise 7: Predictive DM methods",
     "Exercise 8: Descriptive DM methods",
-    "Overview: basic pandas functions"
+    "Overview: basic pandas functions",
+    "Exam templates: typical tasks"
 ];
 
 // "IO tools (text, CSV, HDF5, …)" -> "io-tools-text-csv-hdf5"
@@ -154,11 +155,291 @@ function loadContent(fileName) {
             content.querySelectorAll("[hidden]").forEach(el => el.removeAttribute("hidden"));
             addCopyButtons();
             buildPageToc();
+            // opened from a search result -> jump to the found place
+            if (pendingHit && pendingHit.slug === fileName) showHit();
         })
         .catch(() => {
             content.innerHTML = "<p>The section content could not be loaded.</p>";
             buildPageToc();
         });
+}
+
+// ===================== SEARCH =====================
+// On the first open all sections are downloaded and split into parts by h2/h3 headings.
+// Every part is one search result: "Section › Heading" + a text snippet.
+const searchModal = document.getElementById("search-modal");
+const searchInput = document.getElementById("search-input");
+const searchStatus = document.getElementById("search-status");
+const searchResults = document.getElementById("search-results");
+const MAX_RESULTS = 50;
+
+let searchIndex = null;   // Promise with the list of parts
+let pendingHit = null;    // result to show after the section is loaded
+let selected = 0;         // highlighted result (arrow keys)
+
+// "Príprava Dát" -> "priprava dat"; one char -> one char, so indexes match the original text
+function fold(text) {
+    let out = "";
+    for (const ch of text.split("")) {
+        const f = ch.normalize("NFD").charAt(0).toLowerCase();
+        out += f.length === 1 ? f : ch;
+    }
+    return out;
+}
+
+const escapeHtml = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// Split one section into parts by h2/h3 headings
+function indexSection(name, html) {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const parts = [{ section: name, slug: slug(name), heading: "", headingIndex: -1, text: "" }];
+    let headingIndex = -1;
+
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (node.nodeType === Node.ELEMENT_NODE) {
+            if (node.tagName === "H2" || node.tagName === "H3") {
+                headingIndex++;
+                parts.push({
+                    section: name, slug: slug(name),
+                    heading: node.textContent.trim(), headingIndex, text: ""
+                });
+            } else {
+                parts[parts.length - 1].text += " ";
+            }
+        } else if (!node.parentElement.closest("h2, h3")) {
+            parts[parts.length - 1].text += node.nodeValue;
+        }
+    }
+
+    return parts.map(p => {
+        p.text = p.text.replace(/\s+/g, " ").trim();
+        p.foldedText = fold(p.text);
+        p.foldedTitle = fold(p.section + " " + p.heading);
+        return p;
+    });
+}
+
+function loadSearchIndex() {
+    if (!searchIndex) {
+        searchIndex = Promise.all(sections.map(name =>
+            fetch("sekcie/" + slug(name) + ".html")
+                .then(res => res.ok ? res.text() : "")
+                .then(html => indexSection(name, html))
+                .catch(() => [])
+        )).then(lists => lists.flat());
+    }
+    return searchIndex;
+}
+
+// Positions [start, end] of all searched words in the text, sorted
+function findRanges(text, words) {
+    const folded = fold(text);
+    const ranges = [];
+    words.forEach(w => {
+        let i = folded.indexOf(w);
+        while (i !== -1) {
+            ranges.push([i, i + w.length]);
+            i = folded.indexOf(w, i + w.length);
+        }
+    });
+    return ranges.sort((a, b) => a[0] - b[0]);
+}
+
+// Wrap the searched words in <mark> (text is escaped)
+function highlight(text, words) {
+    let out = "", pos = 0;
+    findRanges(text, words).forEach(([start, end]) => {
+        if (start < pos) start = pos;
+        if (start >= end) return;
+        out += escapeHtml(text.slice(pos, start)) + "<mark>" + escapeHtml(text.slice(start, end)) + "</mark>";
+        pos = end;
+    });
+    return out + escapeHtml(text.slice(pos));
+}
+
+// Short piece of text around the first found word
+function snippet(part, words) {
+    let first = part.foldedText.length;
+    words.forEach(w => {
+        const i = part.foldedText.indexOf(w);
+        if (i !== -1 && i < first) first = i;
+    });
+    if (first === part.foldedText.length) first = 0;
+
+    const start = Math.max(0, first - 60);
+    const end = Math.min(part.text.length, first + 160);
+    return (start > 0 ? "… " : "") + part.text.slice(start, end) + (end < part.text.length ? " …" : "");
+}
+
+function countOf(haystack, word) {
+    let n = 0, i = haystack.indexOf(word);
+    while (i !== -1 && n < 20) { n++; i = haystack.indexOf(word, i + word.length); }
+    return n;
+}
+
+function runSearch() {
+    const query = searchInput.value.trim();
+    const words = fold(query).split(/\s+/).filter(Boolean);
+    searchResults.innerHTML = "";
+    selected = 0;
+
+    if (!words.length) {
+        searchStatus.textContent = "Type a function, method or topic, e.g. to_datetime, fillna, groupby, apriori.";
+        return;
+    }
+
+    loadSearchIndex().then(parts => {
+        if (searchInput.value.trim() !== query) return;   // the user kept typing
+
+        const hits = [];
+        parts.forEach(p => {
+            const all = p.foldedTitle + " " + p.foldedText;
+            if (!words.every(w => all.includes(w))) return;
+            let score = 0;
+            words.forEach(w => {
+                if (fold(p.heading).includes(w)) score += 10;
+                if (fold(p.section).includes(w)) score += 4;
+                score += countOf(p.foldedText, w);
+            });
+            if (p.foldedText.includes(fold(query))) score += 5;   // whole phrase
+            hits.push({ part: p, score });
+        });
+        hits.sort((a, b) => b.score - a.score);
+
+        searchStatus.textContent = hits.length
+            ? `${hits.length} result${hits.length === 1 ? "" : "s"}` + (hits.length > MAX_RESULTS ? ` – showing the first ${MAX_RESULTS}` : "")
+            : "No results. Try a shorter or different word.";
+
+        hits.slice(0, MAX_RESULTS).forEach(({ part }, i) => {
+            const li = document.createElement("li");
+            const a = document.createElement("a");
+            a.href = "#" + part.slug;
+            a.className = i === 0 ? "selected" : "";
+            a.innerHTML =
+                `<span class="search-result-title">${highlight(part.section, words)}` +
+                (part.heading ? ` <span class="search-result-sep">›</span> ${highlight(part.heading, words)}` : "") +
+                `</span><span class="search-result-text">${highlight(snippet(part, words), words)}</span>`;
+            a.addEventListener("click", e => {
+                e.preventDefault();
+                openHit(part, words);
+            });
+            a.addEventListener("mousemove", () => select(i));
+            li.appendChild(a);
+            searchResults.appendChild(li);
+        });
+    });
+}
+
+function select(i) {
+    const links = searchResults.querySelectorAll("a");
+    if (!links.length) return;
+    selected = (i + links.length) % links.length;
+    links.forEach((a, j) => a.classList.toggle("selected", j === selected));
+    links[selected].scrollIntoView({ block: "nearest" });
+}
+
+function openSearch() {
+    searchModal.hidden = false;
+    document.body.classList.add("search-open");
+    searchInput.focus();
+    searchInput.select();
+    runSearch();
+    loadSearchIndex();
+}
+
+function closeSearch() {
+    searchModal.hidden = true;
+    document.body.classList.remove("search-open");
+}
+
+function openHit(part, words) {
+    closeSearch();
+    pendingHit = { slug: part.slug, headingIndex: part.headingIndex, words };
+    if (location.hash.slice(1) === part.slug ||
+        (!location.hash && part.slug === slug(sections[0]))) {
+        showHit();                       // the section is already open
+    } else {
+        location.hash = part.slug;       // loadContent calls showHit after loading
+    }
+}
+
+// Highlight the searched words in the content and scroll to the first one in the found part
+function showHit() {
+    const hit = pendingHit;
+    pendingHit = null;
+
+    content.querySelectorAll("mark.search-hit").forEach(m => m.replaceWith(...m.childNodes));
+    content.normalize();
+
+    const marks = [];
+    const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+
+    nodes.forEach(node => {
+        const text = node.nodeValue;
+        const ranges = findRanges(text, hit.words);
+        if (!ranges.length) return;
+
+        const frag = document.createDocumentFragment();
+        let pos = 0;
+        ranges.forEach(([start, end]) => {
+            if (start < pos) start = pos;
+            if (start >= end) return;
+            frag.append(text.slice(pos, start));
+            const mark = document.createElement("mark");
+            mark.className = "search-hit";
+            mark.textContent = text.slice(start, end);
+            frag.append(mark);
+            marks.push(mark);
+            pos = end;
+        });
+        frag.append(text.slice(pos));
+        node.replaceWith(frag);
+    });
+
+    const heading = hit.headingIndex >= 0 ? content.querySelectorAll("h2, h3")[hit.headingIndex] : null;
+    const target = marks.find(m => !heading || heading.contains(m) ||
+        (heading.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING)) || heading || marks[0];
+
+    if (target) {
+        target.scrollIntoView({ block: "center" });
+        if (target.matches("mark")) target.classList.add("current");
+    }
+}
+
+// Opening and closing
+document.getElementById("search-open").addEventListener("click", openSearch);
+searchModal.addEventListener("click", e => { if (e.target === searchModal) closeSearch(); });
+searchInput.addEventListener("input", runSearch);
+
+searchInput.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown") { e.preventDefault(); select(selected + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); select(selected - 1); }
+    else if (e.key === "Enter") {
+        const a = searchResults.querySelectorAll("a")[selected];
+        if (a) { e.preventDefault(); a.click(); }
+    }
+});
+
+document.addEventListener("keydown", e => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchModal.hidden ? openSearch() : closeSearch();
+    } else if (e.key === "/" && !typing && searchModal.hidden) {
+        e.preventDefault();
+        openSearch();
+    } else if (e.key === "Escape" && !searchModal.hidden) {
+        closeSearch();
+    }
+});
+
+// Shortcut label: ⌘ on Mac, Ctrl elsewhere
+if (!/Mac|iPhone|iPad/.test(navigator.platform)) {
+    document.getElementById("search-kbd-mod").textContent = "Ctrl";
 }
 
 // Generate the sidebar items

@@ -31,13 +31,13 @@
         <div class="header-right">
 
             <!-- Search -->
-            <div class="search-container">
+            <button type="button" class="search-container" id="search-open" title="Search (Ctrl + K)">
                 <svg viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"></path></svg>
                 <span class="search-text">Search</span>
                 <span class="search-shortcut">
-                    <kbd>⌘</kbd> + <kbd>K</kbd>
+                    <kbd id="search-kbd-mod">⌘</kbd> + <kbd>K</kbd>
                 </span>
-            </div>
+            </button>
 
             <!-- Version picker -->
             <div class="version-dropdown">
@@ -102,6 +102,19 @@
             </p>
             <ul class="toc-nav" id="toc-nav"></ul>
         </aside>
+    </div>
+
+    <!-- SEARCH DIALOG (opened by the Search button, Ctrl + K or /) -->
+    <div class="search-modal" id="search-modal" hidden>
+        <div class="search-dialog" role="dialog" aria-modal="true" aria-label="Search">
+            <div class="search-input-wrap">
+                <svg viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"></path></svg>
+                <input id="search-input" type="search" placeholder="Search the docs ..." autocomplete="off" spellcheck="false">
+                <kbd>Esc</kbd>
+            </div>
+            <p class="search-status" id="search-status"></p>
+            <ul class="search-results" id="search-results"></ul>
+        </div>
     </div>
 
     <script src="script.js"></script>

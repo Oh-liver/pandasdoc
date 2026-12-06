@@ -1,0 +1,724 @@
+<p>Ready-made <strong>skeletons of typical tasks</strong> from the exercises. Copy the block,
+change the lines marked <code># ← change</code> (file name, target column, column names) and run it
+cell by cell. Every template was run on the datasets from the <code>cvicenia/</code> folder.</p>
+
+<h2>Which template do I need?</h2>
+<table>
+<thead><tr><th>Task says…</th><th>Template</th><th>Key functions</th></tr></thead>
+<tbody>
+<tr><td>load, describe, how many rows / missing values</td><td>0 – First look</td><td><code>read_csv</code>, <code>info</code>, <code>describe</code>, <code>isna().sum()</code></td></tr>
+<tr><td>combine files, unify, convert currency, save</td><td>1 – ETL</td><td><code>concat</code>, <code>replace</code>, <code>np.where</code>, <code>map</code>, <code>to_csv</code></td></tr>
+<tr><td>missing values, outliers, charts, normalize, discretize</td><td>2 – Data preparation</td><td><code>fillna</code>, <code>quantile</code>, <code>scale</code>, <code>cut</code>, <code>qcut</code></td></tr>
+<tr><td>predict a <strong>number</strong> (salary, life expectancy)</td><td>3 – Regression</td><td><code>LinearRegression</code>, <code>r2_score</code></td></tr>
+<tr><td>predict a <strong>category</strong> (type, class, yes/no)</td><td>4 – Classification</td><td><code>DecisionTreeClassifier</code>, <code>GaussianNB</code>, <code>KNeighborsClassifier</code></td></tr>
+<tr><td>find groups, no target variable</td><td>5 – Clustering</td><td><code>KMeans</code>, <code>dendrogram</code>, <code>crosstab</code></td></tr>
+<tr><td>shopping baskets, "who buys X also buys Y"</td><td>6 – Apriori</td><td><code>apriori</code>, <code>association_rules</code></td></tr>
+</tbody>
+</table>
+
+<h2>Template 0: First look at any dataset</h2>
+<p>Start <strong>every</strong> task with this block. Change only the file name and the
+<code>read_csv</code> parameters. It tells you the number of rows and columns, data types,
+missing values and which columns are text.</p>
+
+<h3>Load and inspect</h3>
+
+<ul>
+<li><code>sep=";"</code> – the file uses semicolons (e.g. <code>winequality-red.csv</code>)</li>
+<li><code>index_col=0</code> – the first column is just a row number / row name (e.g. <code>state.csv</code>, <code>mtcars.csv</code>)</li>
+<li><code>encoding="cp1250"</code> – Slovak/Czech characters are broken</li>
+<li>a <code>.zip</code> with one CSV inside can be read directly</li>
+</ul>
+
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+FILE = &quot;CO2.csv&quot;                          # ← change
+
+df = pd.read_csv(FILE, index_col=0)       # sep=&quot;;&quot; | index_col=0 | encoding=&quot;cp1250&quot;
+df.columns = df.columns.str.strip()       # remove spaces around column names
+
+print(df.shape)                           # (rows, columns)
+df.info()                                 # data types + non-null counts
+print(df.head())
+print(df.describe().round(2))             # statistics of numeric columns
+
+print(df.isna().sum())                    # missing values per column
+print(df.duplicated().sum())              # number of duplicate rows
+
+# text columns – how many and which values
+for col in df.select_dtypes(&quot;object&quot;).columns:
+    print(col, df[col].nunique(), df[col].unique()[:10])</code></pre>
+</div>
+
+<h3>Hidden missing values and wrong types</h3>
+
+<p>If <code>isna().sum()</code> shows only zeros but a numeric column has type <code>object</code>,
+missing values are written as text (<code>"."</code>, <code>"?"</code>, <code>"NA"</code>, …).</p>
+
+<div class="code-block">
+<pre class="code-in"><code># how many times each &quot;fake&quot; missing value occurs
+print((df == &quot;.&quot;).sum().sum(), (df == &quot;?&quot;).sum().sum())
+
+# replace them with real NaN and convert the columns to numbers
+df = df.replace([&quot;.&quot;, &quot;?&quot;, &quot;&quot;], np.nan)
+num_cols = [&quot;conc&quot;, &quot;uptake&quot;]             # ← change: columns that should be numbers
+df[num_cols] = df[num_cols].apply(pd.to_numeric, errors=&quot;coerce&quot;)
+
+# text -&gt; date (see Overview: basic pandas functions → Changing column types)
+# df[&quot;Date&quot;] = pd.to_datetime(df[&quot;Date&quot;], format=&quot;%Y-%m-%d&quot;)</code></pre>
+</div>
+
+<h2>Template 1: ETL (Extract – Transform – Load)</h2>
+<p>Typical task from <strong>Exercise 3</strong>: several files with the same columns
+(branches, cities, years) → one clean table → saved to CSV. The code below works on the
+<code>pobocky.zip</code> files; for other data change the dictionaries and the column names.</p>
+
+<h3>Extract – load and combine the files</h3>
+
+<p>Instead of five <code>read_csv</code> calls use a loop: each file gets columns that say where it came from.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+files = {                                  # ← change: city -&gt; file
+    &quot;Bratislava&quot;: &quot;bratislava.csv&quot;,
+    &quot;Kosice&quot;: &quot;kosice.csv&quot;,
+    &quot;Nitra&quot;: &quot;nitra.csv&quot;,
+    &quot;Brno&quot;: &quot;brno.csv&quot;,
+    &quot;Ostrava&quot;: &quot;ostrava.csv&quot;,
+}
+country = {&quot;Bratislava&quot;: &quot;SR&quot;, &quot;Kosice&quot;: &quot;SR&quot;, &quot;Nitra&quot;: &quot;SR&quot;,
+           &quot;Brno&quot;: &quot;ČR&quot;, &quot;Ostrava&quot;: &quot;ČR&quot;}
+
+parts = []
+for city, file in files.items():
+    part = pd.read_csv(file)
+    part[&quot;mesto&quot;] = city
+    part[&quot;krajina&quot;] = country[city]
+    parts.append(part)
+
+df = pd.concat(parts, ignore_index=True)   # rows under each other
+print(df.shape)
+df.info()
+print(df.isna().sum())</code></pre>
+</div>
+
+<h3>Transform – clean and unify</h3>
+
+<p>Usual steps: drop useless columns, unify texts, convert types and units, handle missing values.</p>
+
+<div class="code-block">
+<pre class="code-in"><code># 1. drop useless columns (row numbers from the CSV)
+df = df.drop(columns=[&quot;Unnamed: 0&quot;])
+
+# 2. unify texts (Czech -&gt; Slovak names, spaces, capital letters)
+df[&quot;produkt&quot;] = df[&quot;produkt&quot;].str.strip()
+df[&quot;produkt&quot;] = df[&quot;produkt&quot;].replace({&quot;Mleko&quot;: &quot;Mlieko&quot;, &quot;Chleb&quot;: &quot;Chlieb&quot;,
+                                       &quot;Triko&quot;: &quot;Tricko&quot;, &quot;Svetr&quot;: &quot;Sveter&quot;})
+print(df[&quot;produkt&quot;].unique())
+
+# 3. types – text -&gt; date
+df[&quot;cas_nakupu&quot;] = pd.to_datetime(df[&quot;cas_nakupu&quot;])
+
+# 4. units – CZK -&gt; EUR only for rows from ČR
+df[&quot;cena_eur&quot;] = np.where(df[&quot;krajina&quot;] == &quot;ČR&quot;, df[&quot;cena&quot;] / 27.28, df[&quot;cena&quot;]).round(2)
+
+# 5. missing values
+df = df.dropna()                          # or df[&quot;col&quot;] = df[&quot;col&quot;].fillna(...)
+# df = df.drop_duplicates()               # only if duplicates are really errors!</code></pre>
+</div>
+
+<h3>Transform – dimensions (time, product, place)</h3>
+
+<p>New attributes for the data warehouse dimensions: parts of the date and a category via a dictionary.</p>
+
+<div class="code-block">
+<pre class="code-in"><code># time dimension
+df[&quot;rok&quot;] = df[&quot;cas_nakupu&quot;].dt.year
+df[&quot;kvartal&quot;] = df[&quot;cas_nakupu&quot;].dt.quarter
+df[&quot;mesiac&quot;] = df[&quot;cas_nakupu&quot;].dt.month
+df[&quot;den_v_tyzdni&quot;] = df[&quot;cas_nakupu&quot;].dt.day_name()
+
+# product dimension – category through a dictionary
+kategorie = {&quot;Mlieko&quot;: &quot;Potraviny&quot;, &quot;Chlieb&quot;: &quot;Potraviny&quot;,
+             &quot;Tricko&quot;: &quot;Oblečenie&quot;, &quot;Sveter&quot;: &quot;Oblečenie&quot;,
+             &quot;Mobil&quot;: &quot;Elektronika&quot;, &quot;Tablet&quot;: &quot;Elektronika&quot;, &quot;Laptop&quot;: &quot;Elektronika&quot;}
+df[&quot;kategoria&quot;] = df[&quot;produkt&quot;].map(kategorie)
+print(df[&quot;kategoria&quot;].isna().sum())       # 0 = every product got a category
+
+# check – average price per product and country
+print(pd.pivot_table(df, index=&quot;produkt&quot;, columns=&quot;krajina&quot;,
+                     values=&quot;cena_eur&quot;, aggfunc=&quot;mean&quot;).round(2))
+
+# example analysis – revenue by city and category
+print(pd.pivot_table(df, index=&quot;mesto&quot;, columns=&quot;kategoria&quot;,
+                     values=&quot;cena_eur&quot;, aggfunc=&quot;sum&quot;).round(0))</code></pre>
+</div>
+
+<h3>Optional – dimension table with IDs + fact table</h3>
+
+<p>If the task asks for a <strong>star schema</strong>: each dimension gets its own table with an ID,
+the fact table keeps only the IDs and the measures.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>dim_produkt = df[[&quot;produkt&quot;, &quot;kategoria&quot;]].drop_duplicates().reset_index(drop=True)
+dim_produkt[&quot;produkt_id&quot;] = dim_produkt.index + 1
+
+dim_miesto = df[[&quot;mesto&quot;, &quot;krajina&quot;]].drop_duplicates().reset_index(drop=True)
+dim_miesto[&quot;miesto_id&quot;] = dim_miesto.index + 1
+
+fakty = (df.merge(dim_produkt, on=[&quot;produkt&quot;, &quot;kategoria&quot;])
+           .merge(dim_miesto, on=[&quot;mesto&quot;, &quot;krajina&quot;])
+           [[&quot;produkt_id&quot;, &quot;miesto_id&quot;, &quot;rok&quot;, &quot;kvartal&quot;, &quot;mesiac&quot;, &quot;cena_eur&quot;]])
+print(dim_produkt)
+print(fakty.head())</code></pre>
+</div>
+
+<h3>Load – save the result</h3>
+
+<div class="code-block">
+<pre class="code-in"><code>df.to_csv(&quot;predaje.csv&quot;, index=False)     # index=False – no extra column with row numbers
+# df.to_excel(&quot;predaje.xlsx&quot;, index=False) # needs the openpyxl package
+print(df.shape)</code></pre>
+</div>
+
+<h2>Template 2: Data understanding and preparation</h2>
+<p>Typical task from <strong>Exercise 6</strong>: fix types, missing values and outliers,
+draw charts, create new attributes, normalize and discretize. Shown on <code>elnino.zip</code>.</p>
+
+<h3>Load and fix types</h3>
+
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+df = pd.read_csv(&quot;elnino.zip&quot;)
+df.columns = df.columns.str.strip()
+
+df = df.replace(&quot;.&quot;, np.nan)              # missing values were written as &quot;.&quot;
+num_cols = [&quot;Zonal Winds&quot;, &quot;Meridional Winds&quot;, &quot;Humidity&quot;,
+            &quot;Air Temp&quot;, &quot;Sea Surface Temp&quot;]                   # ← change
+df[num_cols] = df[num_cols].astype(float)
+df[&quot;Date&quot;] = pd.to_datetime(df[&quot;Date&quot;].astype(str), format=&quot;%y%m%d&quot;)
+df.info()</code></pre>
+</div>
+
+<h3>Missing values</h3>
+
+<p>Option A – drop rows, option B – fill. Numbers: <code>mean()</code> (symmetric data) or
+<code>median()</code> (outliers present). Text/category: the most frequent value <code>mode()[0]</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>print(df.isna().sum())
+print((df.isna().mean() * 100).round(1))          # % missing per column
+
+df_a = df.dropna().copy()                         # A) drop rows with any NaN
+# df.dropna(subset=[&quot;Air Temp&quot;])                  #    only by selected columns
+
+df_b = df.copy()                                  # B) fill
+for col in num_cols:
+    df_b[col] = df_b[col].fillna(df_b[col].median())   # or .mean()
+# df_b[&quot;text_col&quot;] = df_b[&quot;text_col&quot;].fillna(df_b[&quot;text_col&quot;].mode()[0])
+# df_b = df_b.drop(columns=[&quot;Sea Surface Temp&quot;])  # C) drop a column with too many NaN
+print(df_a.shape, df_b.isna().sum().sum())</code></pre>
+</div>
+
+<h3>Outliers (IQR rule)</h3>
+
+<p>Outlier = value below <code>Q1 − 1.5·IQR</code> or above <code>Q3 + 1.5·IQR</code>, the same rule the boxplot uses.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>col = &quot;Air Temp&quot;                                  # ← change
+q1 = df_a[col].quantile(0.25)
+q3 = df_a[col].quantile(0.75)
+iqr = q3 - q1
+low, high = q1 - 1.5 * iqr, q3 + 1.5 * iqr
+
+outliers = df_a[(df_a[col] &lt; low) | (df_a[col] &gt; high)]
+print(&quot;bounds:&quot;, round(low, 2), round(high, 2), &quot; outliers:&quot;, len(outliers))
+
+df_clean = df_a[(df_a[col] &gt;= low) &amp; (df_a[col] &lt;= high)]   # remove them
+# df_a[col] = df_a[col].clip(low, high)                     # or cap them</code></pre>
+</div>
+
+<h3>Charts</h3>
+
+<div class="code-block">
+<pre class="code-in"><code># bar chart – counts of a category
+df[&quot;Month&quot;].value_counts().sort_index().plot(kind=&quot;bar&quot;, title=&quot;Records per month&quot;)
+plt.show()
+
+# histogram – distribution of a number
+plt.hist(df_a[&quot;Sea Surface Temp&quot;], bins=30)
+plt.title(&quot;Sea Surface Temp&quot;); plt.xlabel(&quot;°C&quot;); plt.ylabel(&quot;count&quot;)
+plt.show()
+
+# boxplot – outliers (showfliers=False hides them)
+plt.boxplot(df_a[&quot;Air Temp&quot;])
+plt.title(&quot;Air Temp&quot;)
+plt.show()
+
+# boxplot by groups
+sns.boxplot(data=df_a, x=&quot;Year&quot;, y=&quot;Air Temp&quot;)
+plt.show()
+
+# scatter plot – relationship between two numbers
+sns.scatterplot(data=df_a, x=&quot;Air Temp&quot;, y=&quot;Sea Surface Temp&quot;, s=5)
+plt.show()
+
+# correlations
+corr = df_a[num_cols].corr()
+sns.heatmap(corr, annot=True, fmt=&quot;.2f&quot;, cmap=&quot;coolwarm&quot;, vmin=-1, vmax=1)
+plt.show()
+# pd.plotting.scatter_matrix(df_a[num_cols], figsize=(10, 10), s=2)</code></pre>
+</div>
+
+<h3>New attributes</h3>
+
+<div class="code-block">
+<pre class="code-in"><code># condition -&gt; two values
+df_a[&quot;zon_winds_1&quot;] = np.where(df_a[&quot;Zonal Winds&quot;] &lt; 0, &quot;West&quot;, &quot;East&quot;)
+
+# more conditions -&gt; more values
+df_a[&quot;humidity_lvl&quot;] = np.select(
+    [df_a[&quot;Humidity&quot;] &lt; 70, df_a[&quot;Humidity&quot;] &lt; 85],
+    [&quot;low&quot;, &quot;medium&quot;], default=&quot;high&quot;)
+
+# category type
+df_a[&quot;zon_winds_1&quot;] = df_a[&quot;zon_winds_1&quot;].astype(&quot;category&quot;)
+
+# calculation from other columns
+df_a[&quot;temp_diff&quot;] = df_a[&quot;Air Temp&quot;] - df_a[&quot;Sea Surface Temp&quot;]
+
+# change column order – just list them
+df_a = df_a[[&quot;Date&quot;, &quot;zon_winds_1&quot;, &quot;Zonal Winds&quot;, &quot;humidity_lvl&quot;, &quot;Humidity&quot;,
+             &quot;Air Temp&quot;, &quot;Sea Surface Temp&quot;, &quot;temp_diff&quot;]]
+print(df_a.head())</code></pre>
+</div>
+
+<h3>Normalization and standardization</h3>
+
+<p><strong>Standardization (z-score)</strong>: mean 0, standard deviation 1.
+<strong>Min-max</strong>: values in the range 0–1 (or any range via <code>feature_range</code>).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>from sklearn.preprocessing import scale, minmax_scale
+
+df_a[&quot;humidity_std&quot;] = scale(df_a[&quot;Humidity&quot;])
+df_a[&quot;air_minmax&quot;] = minmax_scale(df_a[&quot;Air Temp&quot;])                        # 0..1
+df_a[&quot;air_minmax_2&quot;] = minmax_scale(df_a[&quot;Air Temp&quot;], feature_range=(-1, 1))
+
+# the same with pandas only
+x = df_a[&quot;Air Temp&quot;]
+df_a[&quot;air_minmax_pd&quot;] = (x - x.min()) / (x.max() - x.min())
+df_a[&quot;air_std_pd&quot;] = (x - x.mean()) / x.std()     # pandas std uses ddof=1, sklearn ddof=0
+
+print(df_a[[&quot;humidity_std&quot;, &quot;air_minmax&quot;, &quot;air_minmax_2&quot;]].describe().round(2))</code></pre>
+</div>
+
+<h3>Discretization (number → intervals)</h3>
+
+<p><code>pd.cut</code> = intervals of the <strong>same width</strong> or your own boundaries;
+<code>pd.qcut</code> = intervals with the <strong>same number of records</strong>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>sst = df_a[&quot;Sea Surface Temp&quot;]
+
+df_a[&quot;sst_1&quot;] = pd.cut(sst, bins=4)                                   # 4 equally wide
+df_a[&quot;sst_2&quot;] = pd.cut(sst, bins=[18, 24, 28, 32],
+                       labels=[&quot;cold&quot;, &quot;warm&quot;, &quot;hot&quot;])                # own boundaries
+df_a[&quot;sst_3&quot;] = pd.qcut(sst, q=5)                                     # 5 equally frequent
+df_a[&quot;sst_4&quot;] = pd.qcut(sst, q=3, labels=[&quot;low&quot;, &quot;mid&quot;, &quot;high&quot;])
+
+print(df_a[&quot;sst_1&quot;].value_counts().sort_index())
+print(df_a[&quot;sst_3&quot;].value_counts().sort_index())</code></pre>
+</div>
+
+<h3>Categories → numbers (for models)</h3>
+
+<div class="code-block">
+<pre class="code-in"><code># one-hot encoding: each value gets its own 0/1 column
+encoded = pd.get_dummies(df_a, columns=[&quot;zon_winds_1&quot;, &quot;humidity_lvl&quot;], drop_first=True)
+print(encoded.columns.tolist())
+
+# ordinal encoding with your own order
+df_a[&quot;humidity_code&quot;] = df_a[&quot;humidity_lvl&quot;].map({&quot;low&quot;: 0, &quot;medium&quot;: 1, &quot;high&quot;: 2})</code></pre>
+</div>
+
+<h2>Template 3: Regression (predicting a number)</h2>
+<p><strong>Exercise 7</strong> – simple and multiple linear regression. The 5 MUST HAVE steps are the
+same for every model: <strong>X, y → split → fit → predict → evaluate</strong>.</p>
+
+<h3>Steps 1–4: X, y, split, fit, predict</h3>
+
+<p>Simple regression: <code>X = df[["YearsExperience"]]</code> – <strong>double brackets</strong>, X must be a table.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import r2_score, mean_absolute_error, mean_squared_error
+
+df = pd.read_csv(&quot;state.csv&quot;, index_col=0)
+TARGET = &quot;Life.Exp&quot;                               # ← change
+
+X = df.drop(columns=[TARGET])                     # all other columns (multiple regression)
+# X = df[[&quot;Murder&quot;]]                              # one column (simple regression)
+y = df[TARGET]
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
+
+model = LinearRegression()
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)</code></pre>
+</div>
+
+<h3>Step 5: evaluate</h3>
+
+<p><strong>R²</strong> close to 1 = good; <strong>MAE / RMSE</strong> = average error in the units of y (smaller = better).</p>
+
+<div class="code-block">
+<pre class="code-in"><code>print(&quot;intercept:&quot;, round(model.intercept_, 4))
+print(pd.Series(model.coef_, index=X.columns).round(4))      # coefficient of each column
+
+print(&quot;R2:  &quot;, round(r2_score(y_test, y_pred), 3))
+print(&quot;MAE: &quot;, round(mean_absolute_error(y_test, y_pred), 3))
+print(&quot;MSE: &quot;, round(mean_squared_error(y_test, y_pred), 3))
+print(&quot;RMSE:&quot;, round(np.sqrt(mean_squared_error(y_test, y_pred)), 3))
+
+# table actual vs predicted
+result = pd.DataFrame({&quot;actual&quot;: y_test, &quot;predicted&quot;: y_pred.round(2)})
+print(result.head())
+
+# actual vs predicted – points near the red line = good model
+plt.scatter(y_test, y_pred)
+plt.plot([y.min(), y.max()], [y.min(), y.max()], &quot;r--&quot;)
+plt.xlabel(&quot;actual&quot;); plt.ylabel(&quot;predicted&quot;)
+plt.show()</code></pre>
+</div>
+
+<h3>Simple regression – regression line and a new prediction</h3>
+
+<div class="code-block">
+<pre class="code-in"><code>salary = pd.read_csv(&quot;Salary_Data.csv&quot;)
+X = salary[[&quot;YearsExperience&quot;]]
+y = salary[&quot;Salary&quot;]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
+
+lr = LinearRegression().fit(X_train, y_train)
+print(f&quot;Salary = {lr.intercept_:.2f} + {lr.coef_[0]:.2f} * YearsExperience&quot;)
+
+plt.scatter(X_train, y_train, label=&quot;train&quot;)
+plt.scatter(X_test, y_test, label=&quot;test&quot;)
+plt.plot(X, lr.predict(X), color=&quot;red&quot;, label=&quot;regression line&quot;)
+plt.legend()
+plt.show()
+
+# prediction for a new value – column name must be the same as in X
+print(lr.predict(pd.DataFrame({&quot;YearsExperience&quot;: [5, 10]})))</code></pre>
+</div>
+
+<h2>Template 4: Classification (decision tree, Naive Bayes, k-NN)</h2>
+<p><strong>Exercise 7</strong> – predicting a category. The steps are the same as in regression,
+only the model and the metrics change. Shown on <code>CO2.csv</code> (target <code>Type</code>).</p>
+
+<h3>Steps 1–2: X, y and split</h3>
+
+<p>Models need numbers → text columns in X go through <code>pd.get_dummies</code>.
+<code>stratify=y</code> keeps the same class ratio in train and test.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier, plot_tree, export_text
+from sklearn.naive_bayes import GaussianNB
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import (accuracy_score, confusion_matrix,
+                             classification_report, ConfusionMatrixDisplay)
+
+df = pd.read_csv(&quot;CO2.csv&quot;, index_col=0)
+TARGET = &quot;Type&quot;                                   # ← change
+
+X = df.drop(columns=[TARGET, &quot;Plant&quot;])            # drop the target + ID-like columns
+X = pd.get_dummies(X, drop_first=True)            # text -&gt; 0/1 columns
+y = df[TARGET]
+print(y.value_counts())
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.3, random_state=1, stratify=y)
+
+# a numeric target can be turned into classes first, e.g.:
+# y = pd.cut(df[&quot;quality&quot;], bins=[0, 5, 6, 10], labels=[&quot;poor&quot;, &quot;good&quot;, &quot;great&quot;])</code></pre>
+</div>
+
+<h3>Steps 3–5: model, prediction, evaluation</h3>
+
+<p>Choose one model line – the rest of the code stays the same.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>model = DecisionTreeClassifier(max_depth=3, random_state=1)
+# model = GaussianNB()
+# model = KNeighborsClassifier(n_neighbors=5)    # for k-NN scale X first (below)
+
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+
+print(&quot;accuracy:&quot;, round(accuracy_score(y_test, y_pred), 3))
+print(confusion_matrix(y_test, y_pred))           # rows = actual, columns = predicted
+print(classification_report(y_test, y_pred))     # precision, recall, f1 per class
+
+ConfusionMatrixDisplay.from_predictions(y_test, y_pred)
+plt.show()
+
+# confusion matrix as a readable table
+print(pd.crosstab(y_test, y_pred, rownames=[&quot;actual&quot;], colnames=[&quot;predicted&quot;]))</code></pre>
+</div>
+
+<h3>Decision tree – draw and read the rules</h3>
+
+<div class="code-block">
+<pre class="code-in"><code>plt.figure(figsize=(14, 7))
+plot_tree(model, feature_names=list(X.columns), class_names=list(model.classes_),
+          filled=True, rounded=True)
+plt.show()
+
+print(export_text(model, feature_names=list(X.columns)))
+
+# which columns the tree uses most
+print(pd.Series(model.feature_importances_, index=X.columns).sort_values(ascending=False))</code></pre>
+</div>
+
+<h3>k-NN – scaling and choosing k</h3>
+
+<p>k-NN measures distances, so columns with large values (e.g. <code>conc</code> up to 1000)
+would dominate → <strong>standardize</strong>. Fit the scaler only on the training data.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>scaler = StandardScaler()
+X_train_s = scaler.fit_transform(X_train)
+X_test_s = scaler.transform(X_test)
+
+for k in range(1, 16, 2):
+    knn = KNeighborsClassifier(n_neighbors=k).fit(X_train_s, y_train)
+    print(k, round(accuracy_score(y_test, knn.predict(X_test_s)), 3))</code></pre>
+</div>
+
+<h3>Compare all models at once</h3>
+
+<div class="code-block">
+<pre class="code-in"><code>models = {
+    &quot;Decision tree&quot;: DecisionTreeClassifier(max_depth=3, random_state=1),
+    &quot;Naive Bayes&quot;: GaussianNB(),
+    &quot;k-NN (k=5)&quot;: KNeighborsClassifier(n_neighbors=5),
+}
+for name, m in models.items():
+    m.fit(X_train_s, y_train)
+    print(f&quot;{name:15} {accuracy_score(y_test, m.predict(X_test_s)):.3f}&quot;)
+
+# prediction for a new sample – same columns as X
+new = pd.DataFrame([X.iloc[0]])                   # ← or build your own row
+print(model.predict(new))</code></pre>
+</div>
+
+<h2>Template 5: Clustering (K-means, hierarchical)</h2>
+<p><strong>Exercise 8</strong> – no target, no train/test split. The known class (if any) is removed
+from X and used only at the end for comparison (external validation).</p>
+
+<h3>Data and the elbow method</h3>
+
+<p>The elbow chart helps choose <code>k</code>: take the point where the curve stops falling steeply.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.cluster import KMeans, AgglomerativeClustering
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import silhouette_score
+import scipy.cluster.hierarchy as shc
+
+df = sns.load_dataset(&quot;iris&quot;)                     # without internet: sklearn.datasets.load_iris
+X = df.drop(columns=[&quot;species&quot;])                  # only numeric attributes
+y = df[&quot;species&quot;]                                 # used only for comparison
+# X = StandardScaler().fit_transform(X)           # if columns have very different ranges
+
+inertia = []
+for k in range(1, 11):
+    inertia.append(KMeans(n_clusters=k, n_init=10, random_state=1).fit(X).inertia_)
+plt.plot(range(1, 11), inertia, &quot;o-&quot;)
+plt.xlabel(&quot;k&quot;); plt.ylabel(&quot;inertia&quot;)
+plt.show()</code></pre>
+</div>
+
+<h3>K-means – fit, compare, describe</h3>
+
+<p>Cluster numbers are arbitrary (0, 1, 2) – compare them with the real classes using <code>pd.crosstab</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>kmeans = KMeans(n_clusters=3, n_init=10, random_state=1)
+df[&quot;cluster&quot;] = kmeans.fit_predict(X)
+
+print(pd.crosstab(df[&quot;species&quot;], df[&quot;cluster&quot;]))                 # external validation
+print(&quot;silhouette:&quot;, round(silhouette_score(X, df[&quot;cluster&quot;]), 3))  # -1..1, higher = better
+
+# profile of each cluster (centroids)
+print(df.groupby(&quot;cluster&quot;)[X.columns].mean().round(2))
+print(df[&quot;cluster&quot;].value_counts())</code></pre>
+</div>
+
+<h3>K-means – chart with centroids</h3>
+
+<div class="code-block">
+<pre class="code-in"><code>centers = pd.DataFrame(kmeans.cluster_centers_, columns=X.columns)
+
+sns.scatterplot(data=df, x=&quot;petal_length&quot;, y=&quot;petal_width&quot;, hue=&quot;cluster&quot;, palette=&quot;Set1&quot;)
+plt.scatter(centers[&quot;petal_length&quot;], centers[&quot;petal_width&quot;],
+            c=&quot;black&quot;, marker=&quot;X&quot;, s=200, label=&quot;centroids&quot;)
+plt.legend()
+plt.show()</code></pre>
+</div>
+
+<h3>Hierarchical clustering – dendrogram</h3>
+
+<p>Cut the dendrogram where the vertical lines are longest – the number of crossed lines = number of clusters.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>plt.figure(figsize=(12, 5))
+shc.dendrogram(shc.linkage(X, method=&quot;ward&quot;))
+plt.title(&quot;Dendrogram&quot;)
+plt.show()
+
+hc = AgglomerativeClustering(n_clusters=3, linkage=&quot;ward&quot;)
+df[&quot;hc&quot;] = hc.fit_predict(X)
+print(pd.crosstab(df[&quot;species&quot;], df[&quot;hc&quot;]))
+print(df.groupby(&quot;hc&quot;)[X.columns].mean().round(2))</code></pre>
+</div>
+
+<h2>Template 6: Association rules (Apriori)</h2>
+<p><strong>Exercise 8</strong> – the <code>mlxtend</code> library. The input must be a
+<strong>True/False table</strong>: one row = one transaction (basket), one column = one item.</p>
+
+<h3>Prepare the True/False table</h3>
+
+<p>Pick the variant according to how the data looks.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from mlxtend.preprocessing import TransactionEncoder
+from mlxtend.frequent_patterns import apriori, association_rules
+
+# A) the file is already a True/False table
+basket = pd.read_csv(&quot;Market_Basket_OneHot.csv&quot;)
+
+# B) a list of transactions
+transactions = [[&quot;milk&quot;, &quot;bread&quot;], [&quot;milk&quot;, &quot;diapers&quot;, &quot;beer&quot;],
+                [&quot;bread&quot;, &quot;diapers&quot;, &quot;beer&quot;], [&quot;milk&quot;, &quot;bread&quot;, &quot;diapers&quot;, &quot;beer&quot;]]
+te = TransactionEncoder()
+small = pd.DataFrame(te.fit_transform(transactions), columns=te.columns_)
+print(small)
+
+# C) a long table (transaction id, item) -&gt; True/False
+long = pd.DataFrame({&quot;id&quot;: [1, 1, 2, 2, 2], &quot;item&quot;: [&quot;milk&quot;, &quot;bread&quot;, &quot;milk&quot;, &quot;beer&quot;, &quot;bread&quot;]})
+print(pd.crosstab(long[&quot;id&quot;], long[&quot;item&quot;]).astype(bool))
+
+# the most frequent single items (support of each item)
+print(basket.mean().sort_values(ascending=False).head(10))</code></pre>
+</div>
+
+<h3>Frequent itemsets and rules</h3>
+
+<p>If you get no rules, lower <code>min_support</code> or <code>min_threshold</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code>frequent = apriori(basket, min_support=0.02, use_colnames=True)
+frequent[&quot;length&quot;] = frequent[&quot;itemsets&quot;].apply(len)
+print(frequent.sort_values(&quot;support&quot;, ascending=False).head(10))
+print(frequent[frequent[&quot;length&quot;] &gt;= 2].sort_values(&quot;support&quot;, ascending=False).head())
+
+rules = association_rules(frequent, metric=&quot;confidence&quot;, min_threshold=0.3)
+rules = rules.sort_values(&quot;lift&quot;, ascending=False)
+print(len(rules))
+print(rules[[&quot;antecedents&quot;, &quot;consequents&quot;, &quot;support&quot;, &quot;confidence&quot;, &quot;lift&quot;]].head(10).round(3))</code></pre>
+</div>
+
+<h3>Filter, readable output, chart</h3>
+
+<div class="code-block">
+<pre class="code-in"><code># strong rules
+strong = rules[(rules[&quot;lift&quot;] &gt; 1.5) &amp; (rules[&quot;confidence&quot;] &gt; 0.35)]
+print(len(strong))
+
+# rules with a given item on the left side
+print(rules[rules[&quot;antecedents&quot;].apply(lambda s: &quot;ground beef&quot; in s)].head())
+
+# readable text &quot;A, B → C&quot;
+rules[&quot;rule&quot;] = (rules[&quot;antecedents&quot;].apply(lambda s: &quot;, &quot;.join(sorted(s)))
+                 + &quot; → &quot; + rules[&quot;consequents&quot;].apply(lambda s: &quot;, &quot;.join(sorted(s))))
+print(rules[[&quot;rule&quot;, &quot;support&quot;, &quot;confidence&quot;, &quot;lift&quot;]].head().round(3).to_string(index=False))
+
+sns.scatterplot(data=rules, x=&quot;support&quot;, y=&quot;confidence&quot;, size=&quot;lift&quot;, hue=&quot;lift&quot;)
+plt.show()</code></pre>
+</div>
+
+<h2>Interpreting the results</h2>
+<table>
+<thead><tr><th>Metric</th><th>Where</th><th>Meaning</th><th>Good value</th></tr></thead>
+<tbody>
+<tr><td><strong>R²</strong></td><td>regression</td><td>share of the variability of y explained by the model</td><td>close to 1</td></tr>
+<tr><td><strong>MAE</strong></td><td>regression</td><td>average absolute error, in units of y</td><td>small</td></tr>
+<tr><td><strong>MSE / RMSE</strong></td><td>regression</td><td>squared error (punishes big errors); RMSE is in units of y</td><td>small</td></tr>
+<tr><td><strong>coefficient</strong></td><td>regression</td><td>change of y when the column grows by 1 (others unchanged)</td><td>sign = direction</td></tr>
+<tr><td><strong>accuracy</strong></td><td>classification</td><td>share of correctly classified records</td><td>close to 1</td></tr>
+<tr><td><strong>precision</strong></td><td>classification</td><td>of the records predicted as class A, how many really are A</td><td>close to 1</td></tr>
+<tr><td><strong>recall</strong></td><td>classification</td><td>of the real class A records, how many the model found</td><td>close to 1</td></tr>
+<tr><td><strong>f1-score</strong></td><td>classification</td><td>harmonic mean of precision and recall</td><td>close to 1</td></tr>
+<tr><td><strong>inertia</strong></td><td>K-means</td><td>sum of squared distances of points to their centroid</td><td>look for the elbow</td></tr>
+<tr><td><strong>silhouette</strong></td><td>clustering</td><td>how well points fit their own cluster vs. the nearest other one (−1..1)</td><td>close to 1</td></tr>
+<tr><td><strong>support</strong></td><td>Apriori</td><td>share of baskets containing the itemset</td><td>depends on data</td></tr>
+<tr><td><strong>confidence</strong></td><td>Apriori</td><td>P(consequent | antecedent) – how often the rule holds</td><td>high</td></tr>
+<tr><td><strong>lift</strong></td><td>Apriori</td><td>confidence / support of the consequent; &gt; 1 = items occur together more often than by chance</td><td>&gt; 1</td></tr>
+</tbody>
+</table>
+
+<blockquote>
+<p>💬 Example sentences: <em>"The model explains 74 % of the variability of life expectancy (R² = 0.74)."</em> ·
+<em>"The tree correctly classified 83 % of the test records."</em> ·
+<em>"Customers who buy X buy Y in 40 % of cases, 2.1× more often than average (lift 2.1)."</em></p>
+</blockquote>
+
+<h2>Common errors and fixes</h2>
+<table>
+<thead><tr><th>Error</th><th>Cause</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td><code>KeyError: 'col'</code></td><td>wrong column name, spaces in the name</td><td><code>print(df.columns)</code>, <code>df.columns = df.columns.str.strip()</code></td></tr>
+<tr><td><code>ValueError: could not convert string to float</code></td><td>text in a numeric column (<code>"."</code>, <code>","</code> as decimal point)</td><td><code>pd.to_numeric(..., errors="coerce")</code>, <code>read_csv(decimal=",")</code></td></tr>
+<tr><td>one column with everything separated by <code>;</code></td><td>wrong separator</td><td><code>pd.read_csv(file, sep=";")</code></td></tr>
+<tr><td><code>Expected 2D array, got 1D array</code></td><td><code>X = df["col"]</code> is a Series</td><td><code>X = df[["col"]]</code> – double brackets</td></tr>
+<tr><td><code>could not convert string to float</code> in <code>fit</code></td><td>text columns in X</td><td><code>X = pd.get_dummies(X, drop_first=True)</code></td></tr>
+<tr><td><code>Input contains NaN</code></td><td>missing values in X or y</td><td><code>dropna()</code> or <code>fillna()</code> before the split</td></tr>
+<tr><td><code>SettingWithCopyWarning</code></td><td>editing a filtered part of a table</td><td>add <code>.copy()</code>: <code>df2 = df[df["a"] &gt; 0].copy()</code></td></tr>
+<tr><td><code>Unnamed: 0</code> column</td><td>row numbers saved in the CSV</td><td><code>read_csv(..., index_col=0)</code> or <code>drop(columns=["Unnamed: 0"])</code></td></tr>
+<tr><td>date is <code>object</code>, <code>.dt</code> fails</td><td>date not converted</td><td><code>pd.to_datetime(df["d"], format=...)</code></td></tr>
+<tr><td>Apriori returns an empty table</td><td>thresholds too high</td><td>lower <code>min_support</code> / <code>min_threshold</code></td></tr>
+</tbody>
+</table>
