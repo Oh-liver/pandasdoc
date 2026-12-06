@@ -16,6 +16,81 @@ cell by cell. Every template was run on the datasets from the <code>cvicenia/</c
 </tbody>
 </table>
 
+<h2>Libraries and imports</h2>
+<p>Paste this cell at the <strong>top of every notebook</strong> – it contains every import used on this
+page, so any template below will run without a <code>NameError</code>.</p>
+
+<h3>All imports in one cell</h3>
+
+<div class="code-block">
+<pre class="code-in"><code># --- basics: tables, numbers, charts ---
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+# --- data preparation ---
+from sklearn.preprocessing import StandardScaler, MinMaxScaler, scale, minmax_scale
+
+# --- train/test split and cross-validation ---
+from sklearn.model_selection import train_test_split, cross_val_score
+
+# --- regression ---
+from sklearn.linear_model import LinearRegression
+
+# --- classification ---
+from sklearn.tree import DecisionTreeClassifier, plot_tree, export_text
+from sklearn.naive_bayes import GaussianNB
+from sklearn.neighbors import KNeighborsClassifier
+
+# --- clustering ---
+from sklearn.cluster import KMeans, AgglomerativeClustering
+import scipy.cluster.hierarchy as shc
+
+# --- evaluation metrics ---
+from sklearn.metrics import (
+    r2_score, mean_absolute_error, mean_squared_error,                 # regression
+    accuracy_score, precision_score, recall_score, f1_score,           # classification
+    confusion_matrix, classification_report, ConfusionMatrixDisplay,
+    silhouette_score, adjusted_rand_score)                             # clustering
+
+# --- association rules (Apriori) ---
+from mlxtend.preprocessing import TransactionEncoder
+from mlxtend.frequent_patterns import apriori, association_rules
+
+import warnings
+warnings.filterwarnings(&quot;ignore&quot;)         # hide FutureWarning noise in the output</code></pre>
+</div>
+
+<h3>What each library is for</h3>
+
+<table>
+<thead><tr><th>Library</th><th>Import as</th><th>Used for</th></tr></thead>
+<tbody>
+<tr><td><code>pandas</code></td><td><code>pd</code></td><td>tables (DataFrame): loading, cleaning, filtering, grouping, saving</td></tr>
+<tr><td><code>numpy</code></td><td><code>np</code></td><td>numbers and arrays, <code>np.nan</code>, <code>np.where</code>, <code>np.sqrt</code></td></tr>
+<tr><td><code>matplotlib.pyplot</code></td><td><code>plt</code></td><td>basic charts: <code>plt.hist</code>, <code>plt.scatter</code>, <code>plt.show</code></td></tr>
+<tr><td><code>seaborn</code></td><td><code>sns</code></td><td>nicer charts in one line: <code>boxplot</code>, <code>scatterplot</code>, <code>heatmap</code></td></tr>
+<tr><td><code>sklearn.preprocessing</code></td><td>–</td><td>scaling: <code>StandardScaler</code>, <code>MinMaxScaler</code>, <code>scale</code></td></tr>
+<tr><td><code>sklearn.model_selection</code></td><td>–</td><td><code>train_test_split</code>, <code>cross_val_score</code></td></tr>
+<tr><td><code>sklearn.linear_model</code></td><td>–</td><td><code>LinearRegression</code></td></tr>
+<tr><td><code>sklearn.tree</code> / <code>naive_bayes</code> / <code>neighbors</code></td><td>–</td><td>classifiers: decision tree, Naive Bayes, k-NN</td></tr>
+<tr><td><code>sklearn.cluster</code></td><td>–</td><td><code>KMeans</code>, <code>AgglomerativeClustering</code></td></tr>
+<tr><td><code>sklearn.metrics</code></td><td>–</td><td>evaluation: R², MAE, accuracy, precision, recall, F1, silhouette…</td></tr>
+<tr><td><code>scipy.cluster.hierarchy</code></td><td><code>shc</code></td><td>dendrogram for hierarchical clustering</td></tr>
+<tr><td><code>mlxtend</code></td><td>–</td><td>Apriori and association rules</td></tr>
+</tbody>
+</table>
+
+<h3>Installing missing libraries</h3>
+
+<p>Note: the package is called <code>scikit-learn</code>, but it is imported as <code>sklearn</code>.</p>
+
+<div class="code-block">
+<pre class="code-in"><code># in a Jupyter / Colab cell (only once, if an import fails with ModuleNotFoundError)
+!pip install pandas numpy matplotlib seaborn scikit-learn scipy mlxtend openpyxl</code></pre>
+</div>
+
 <h2>Template 0: First look at any dataset</h2>
 <p>Start <strong>every</strong> task with this block. Change only the file name and the
 <code>read_csv</code> parameters. It tells you the number of rows and columns, data types,
@@ -354,6 +429,80 @@ print(encoded.columns.tolist())
 df_a[&quot;humidity_code&quot;] = df_a[&quot;humidity_lvl&quot;].map({&quot;low&quot;: 0, &quot;medium&quot;: 1, &quot;high&quot;: 2})</code></pre>
 </div>
 
+<h2>Model workflow – step by step</h2>
+<p>Every prediction model (regression or classification) follows the same steps. Only the
+<strong>model line</strong> and the <strong>metrics</strong> change – the rest stays the same.</p>
+
+<table>
+<thead><tr><th>#</th><th>Step</th><th>What to do</th><th>Code</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Load</td><td>read the data, look at types and missing values</td><td><code>read_csv</code>, <code>info</code></td></tr>
+<tr><td>2</td><td>Clean</td><td>NaN, wrong types, outliers</td><td><code>dropna</code>, <code>fillna</code></td></tr>
+<tr><td>3</td><td>X, y</td><td>X = inputs (table), y = target (one column); text → numbers</td><td><code>drop</code>, <code>get_dummies</code></td></tr>
+<tr><td>4</td><td>Split</td><td>train set for learning, test set for evaluation</td><td><code>train_test_split</code></td></tr>
+<tr><td>5</td><td>Scale</td><td>only for distance-based models (k-NN, K-means)</td><td><code>StandardScaler</code></td></tr>
+<tr><td>6</td><td>Fit</td><td>the model learns from the <strong>train</strong> data</td><td><code>model.fit(X_train, y_train)</code></td></tr>
+<tr><td>7</td><td>Predict</td><td>predictions for the <strong>test</strong> data</td><td><code>model.predict(X_test)</code></td></tr>
+<tr><td>8</td><td>Evaluate</td><td>compare <code>y_test</code> with <code>y_pred</code></td><td>see <em>Writing evaluation metrics</em></td></tr>
+<tr><td>9</td><td>Interpret</td><td>overfitting check, coefficients / tree rules, sentence with the result</td><td><code>model.score</code></td></tr>
+</tbody>
+</table>
+
+<h3>The whole workflow in one cell</h3>
+
+<p>Runs on <code>CO2.csv</code>. For regression change the model to <code>LinearRegression()</code>,
+remove <code>stratify=y</code> and use the regression metrics.</p>
+
+<div class="code-block">
+<pre class="code-in"><code># 1. LOAD + first look
+df = pd.read_csv(&quot;CO2.csv&quot;, index_col=0)                # ← change
+df.info()
+print(df.isna().sum())
+
+# 2. CLEAN – missing values, types (see Template 0 and 2)
+df = df.dropna()
+
+# 3. X (inputs) and y (target)
+TARGET = &quot;Type&quot;                                          # ← change
+X = df.drop(columns=[TARGET, &quot;Plant&quot;])                   # drop the target + ID columns
+X = pd.get_dummies(X, drop_first=True)                   # text -&gt; 0/1 columns
+y = df[TARGET]
+
+# 4. SPLIT – 70 % train, 30 % test
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.3, random_state=1, stratify=y)     # stratify=y only for classification
+
+# 5. SCALE (only k-NN, K-means, ...) – fit on train, apply to test
+scaler = StandardScaler()
+X_train_s = scaler.fit_transform(X_train)
+X_test_s = scaler.transform(X_test)
+
+# 6. MODEL + FIT (learn on the training data)
+model = DecisionTreeClassifier(max_depth=3, random_state=1)
+model.fit(X_train, y_train)
+
+# 7. PREDICT on the test data
+y_pred = model.predict(X_test)
+
+# 8. EVALUATE – compare y_test (truth) with y_pred (model)
+print(&quot;accuracy:&quot;, round(accuracy_score(y_test, y_pred), 3))
+print(classification_report(y_test, y_pred))
+
+# 9. OVERFITTING CHECK – train much better than test = overfitting
+print(&quot;train:&quot;, round(model.score(X_train, y_train), 3),
+      &quot;test:&quot;, round(model.score(X_test, y_test), 3))</code></pre>
+</div>
+
+<h3>Rules to remember</h3>
+
+<ul>
+<li><code>fit</code> only on <strong>train</strong>, evaluate only on <strong>test</strong> – never the other way round</li>
+<li>the scaler: <code>fit_transform(X_train)</code>, but only <code>transform(X_test)</code></li>
+<li>always the same <code>random_state</code> → the same split and the same results every run</li>
+<li>train score much higher than test score (e.g. 0.95 vs 0.70) = <strong>overfitting</strong> → simpler model (smaller <code>max_depth</code>, larger <code>k</code>)</li>
+<li>clustering and Apriori have <strong>no</strong> y and no split – steps 3–4 are skipped</li>
+</ul>
+
 <h2>Template 3: Regression (predicting a number)</h2>
 <p><strong>Exercise 7</strong> – simple and multiple linear regression. The 5 MUST HAVE steps are the
 same for every model: <strong>X, y → split → fit → predict → evaluate</strong>.</p>
@@ -680,6 +829,159 @@ sns.scatterplot(data=rules, x=&quot;support&quot;, y=&quot;confidence&quot;, siz
 plt.show()</code></pre>
 </div>
 
+<h2>Writing evaluation metrics</h2>
+<p>Every metric compares the <strong>real values</strong> <code>y_test</code> with the
+<strong>predictions</strong> <code>y_pred</code> – always in this order:
+<code>metric(y_test, y_pred)</code>. Results on this page come from <code>state.csv</code>,
+<code>CO2.csv</code>, iris and <code>Market_Basket_OneHot.csv</code>.</p>
+
+<h3>Regression – R², MAE, MSE, RMSE, MAPE</h3>
+
+<div class="code-block">
+<pre class="code-in"><code># y_test = real values, y_pred = model.predict(X_test)
+r2 = r2_score(y_test, y_pred)
+mae = mean_absolute_error(y_test, y_pred)
+mse = mean_squared_error(y_test, y_pred)
+rmse = np.sqrt(mse)
+mape = np.mean(np.abs((y_test - y_pred) / y_test)) * 100      # error in %
+
+print(f&quot;R2   = {r2:.3f}&quot;)
+print(f&quot;MAE  = {mae:.3f}&quot;)
+print(f&quot;MSE  = {mse:.3f}&quot;)
+print(f&quot;RMSE = {rmse:.3f}&quot;)
+print(f&quot;MAPE = {mape:.1f} %&quot;)
+
+# model.score() for regression = R2
+print(model.score(X_test, y_test))
+
+# the same by formulas (if the task says &quot;compute manually&quot;)
+err = y_test - y_pred
+print(&quot;MAE &quot;, err.abs().mean())
+print(&quot;MSE &quot;, (err ** 2).mean())
+print(&quot;RMSE&quot;, np.sqrt((err ** 2).mean()))
+print(&quot;R2  &quot;, 1 - (err ** 2).sum() / ((y_test - y_test.mean()) ** 2).sum())</code></pre>
+</div>
+
+<h3>Classification – accuracy, precision, recall, F1</h3>
+
+<p>With more than 2 classes <code>precision_score</code>, <code>recall_score</code> and <code>f1_score</code>
+need <code>average=</code>, otherwise they end with an error.</p>
+
+<div class="code-block">
+<pre class="code-in"><code># y_test = real classes, y_pred = model.predict(X_test)
+acc = accuracy_score(y_test, y_pred)
+
+# more than 2 classes -&gt; average=&quot;macro&quot; (every class equal) or &quot;weighted&quot; (by class size)
+prec = precision_score(y_test, y_pred, average=&quot;macro&quot;)
+rec = recall_score(y_test, y_pred, average=&quot;macro&quot;)
+f1 = f1_score(y_test, y_pred, average=&quot;macro&quot;)
+
+# exactly 2 classes -&gt; say which class is &quot;positive&quot;
+# prec = precision_score(y_test, y_pred, pos_label=&quot;Quebec&quot;)
+
+print(f&quot;accuracy  = {acc:.3f}&quot;)
+print(f&quot;precision = {prec:.3f}&quot;)
+print(f&quot;recall    = {rec:.3f}&quot;)
+print(f&quot;f1        = {f1:.3f}&quot;)
+
+# everything per class at once
+print(classification_report(y_test, y_pred))
+
+# the report as a table (e.g. to pick one number)
+report = pd.DataFrame(classification_report(y_test, y_pred, output_dict=True)).T
+print(report.round(3))</code></pre>
+</div>
+
+<h3>Confusion matrix and metrics by hand</h3>
+
+<p>TP = correctly predicted positive, TN = correctly predicted negative, FP = predicted positive but
+it is negative, FN = predicted negative but it is positive.</p>
+
+<div class="code-block">
+<pre class="code-in"><code># confusion matrix with class names – rows = actual, columns = predicted
+cm = confusion_matrix(y_test, y_pred, labels=model.classes_)
+print(pd.DataFrame(cm, index=model.classes_, columns=model.classes_))
+
+ConfusionMatrixDisplay.from_predictions(y_test, y_pred, cmap=&quot;Blues&quot;)
+plt.show()
+
+# 2 classes: the four cells (the 2nd class in model.classes_ = positive)
+tn, fp, fn, tp = confusion_matrix(y_test, y_pred).ravel()
+print(&quot;TP&quot;, tp, &quot;TN&quot;, tn, &quot;FP&quot;, fp, &quot;FN&quot;, fn)
+
+accuracy = (tp + tn) / (tp + tn + fp + fn)
+precision = tp / (tp + fp)
+recall = tp / (tp + fn)                  # = sensitivity
+specificity = tn / (tn + fp)
+f1 = 2 * precision * recall / (precision + recall)
+print(round(accuracy, 3), round(precision, 3), round(recall, 3),
+      round(specificity, 3), round(f1, 3))</code></pre>
+</div>
+
+<h3>Cross-validation and comparing models</h3>
+
+<p>One train/test split can be lucky or unlucky; <code>cross_val_score</code> repeats it 5× and averages.</p>
+
+<div class="code-block">
+<pre class="code-in"><code># cross-validation: 5× train/test on different parts, then average
+scores = cross_val_score(DecisionTreeClassifier(max_depth=3, random_state=1),
+                         X, y, cv=5, scoring=&quot;accuracy&quot;)   # regression: scoring=&quot;r2&quot;
+print(scores.round(3), &quot;mean:&quot;, round(scores.mean(), 3), &quot;std:&quot;, round(scores.std(), 3))
+
+# compare several models in one table
+models = {
+    &quot;Decision tree&quot;: DecisionTreeClassifier(max_depth=3, random_state=1),
+    &quot;Naive Bayes&quot;: GaussianNB(),
+    &quot;k-NN (k=5)&quot;: KNeighborsClassifier(n_neighbors=5),
+}
+rows = []
+for name, m in models.items():
+    m.fit(X_train_s, y_train)
+    p = m.predict(X_test_s)
+    rows.append({&quot;model&quot;: name,
+                 &quot;train acc&quot;: m.score(X_train_s, y_train),
+                 &quot;test acc&quot;: accuracy_score(y_test, p),
+                 &quot;precision&quot;: precision_score(y_test, p, average=&quot;macro&quot;),
+                 &quot;recall&quot;: recall_score(y_test, p, average=&quot;macro&quot;),
+                 &quot;f1&quot;: f1_score(y_test, p, average=&quot;macro&quot;)})
+print(pd.DataFrame(rows).set_index(&quot;model&quot;).round(3).sort_values(&quot;f1&quot;, ascending=False))</code></pre>
+</div>
+
+<h3>Clustering – inertia, silhouette, ARI</h3>
+
+<div class="code-block">
+<pre class="code-in"><code>iris = sns.load_dataset(&quot;iris&quot;)
+Xc = iris.drop(columns=[&quot;species&quot;])
+kmeans = KMeans(n_clusters=3, n_init=10, random_state=1)
+labels = kmeans.fit_predict(Xc)
+
+print(&quot;inertia:   &quot;, round(kmeans.inertia_, 2))                    # smaller = tighter clusters
+print(&quot;silhouette:&quot;, round(silhouette_score(Xc, labels), 3))        # -1..1, higher = better
+# only if the real classes are known (external validation):
+print(&quot;ARI:       &quot;, round(adjusted_rand_score(iris[&quot;species&quot;], labels), 3))   # 0 = random, 1 = perfect
+print(pd.crosstab(iris[&quot;species&quot;], labels, colnames=[&quot;cluster&quot;]))
+
+# silhouette for several k -&gt; choose the highest
+for k in range(2, 7):
+    lab = KMeans(n_clusters=k, n_init=10, random_state=1).fit_predict(Xc)
+    print(k, round(silhouette_score(Xc, lab), 3))</code></pre>
+</div>
+
+<h3>Apriori – support, confidence, lift by hand</h3>
+
+<div class="code-block">
+<pre class="code-in"><code>basket = pd.read_csv(&quot;Market_Basket_OneHot.csv&quot;)
+A = basket[&quot;mineral water&quot;]                     # ← change: antecedent (left side)
+B = basket[&quot;spaghetti&quot;]                         # ← change: consequent (right side)
+
+support_A = A.mean()                            # share of baskets with A
+support_AB = (A &amp; B).mean()                     # share of baskets with A and B
+confidence = support_AB / support_A             # P(B | A)
+lift = confidence / B.mean()                    # &gt; 1 = bought together more than by chance
+
+print(f&quot;support = {support_AB:.3f}, confidence = {confidence:.3f}, lift = {lift:.2f}&quot;)</code></pre>
+</div>
+
 <h2>Interpreting the results</h2>
 <table>
 <thead><tr><th>Metric</th><th>Where</th><th>Meaning</th><th>Good value</th></tr></thead>
@@ -687,13 +989,17 @@ plt.show()</code></pre>
 <tr><td><strong>R²</strong></td><td>regression</td><td>share of the variability of y explained by the model</td><td>close to 1</td></tr>
 <tr><td><strong>MAE</strong></td><td>regression</td><td>average absolute error, in units of y</td><td>small</td></tr>
 <tr><td><strong>MSE / RMSE</strong></td><td>regression</td><td>squared error (punishes big errors); RMSE is in units of y</td><td>small</td></tr>
+<tr><td><strong>MAPE</strong></td><td>regression</td><td>average error in % of the real value</td><td>small</td></tr>
 <tr><td><strong>coefficient</strong></td><td>regression</td><td>change of y when the column grows by 1 (others unchanged)</td><td>sign = direction</td></tr>
 <tr><td><strong>accuracy</strong></td><td>classification</td><td>share of correctly classified records</td><td>close to 1</td></tr>
 <tr><td><strong>precision</strong></td><td>classification</td><td>of the records predicted as class A, how many really are A</td><td>close to 1</td></tr>
 <tr><td><strong>recall</strong></td><td>classification</td><td>of the real class A records, how many the model found</td><td>close to 1</td></tr>
 <tr><td><strong>f1-score</strong></td><td>classification</td><td>harmonic mean of precision and recall</td><td>close to 1</td></tr>
+<tr><td><strong>specificity</strong></td><td>classification</td><td>of the real negatives, how many the model marked as negative</td><td>close to 1</td></tr>
+<tr><td><strong>train vs test</strong></td><td>regression, classification</td><td>a big gap (train ≫ test) means overfitting</td><td>similar values</td></tr>
 <tr><td><strong>inertia</strong></td><td>K-means</td><td>sum of squared distances of points to their centroid</td><td>look for the elbow</td></tr>
 <tr><td><strong>silhouette</strong></td><td>clustering</td><td>how well points fit their own cluster vs. the nearest other one (−1..1)</td><td>close to 1</td></tr>
+<tr><td><strong>ARI</strong></td><td>clustering</td><td>agreement of clusters with the real classes (0 = random, 1 = identical)</td><td>close to 1</td></tr>
 <tr><td><strong>support</strong></td><td>Apriori</td><td>share of baskets containing the itemset</td><td>depends on data</td></tr>
 <tr><td><strong>confidence</strong></td><td>Apriori</td><td>P(consequent | antecedent) – how often the rule holds</td><td>high</td></tr>
 <tr><td><strong>lift</strong></td><td>Apriori</td><td>confidence / support of the consequent; &gt; 1 = items occur together more often than by chance</td><td>&gt; 1</td></tr>
