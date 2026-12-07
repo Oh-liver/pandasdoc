@@ -143,8 +143,39 @@ import seaborn as sns</code></pre>
 <td><code>df.sort_values("x", ascending=False)</code>, <code>nlargest(10)</code></td>
 <td>sorting, largest values</td>
 </tr>
+<tr>
+<td><code>df = df[["c", "a", "b"]]</code></td>
+<td>changes the order of columns (list all you want to keep)</td>
+</tr>
+<tr>
+<td><code>df = df[["x"] + [c for c in df.columns if c != "x"]]</code></td>
+<td>moves column <code>x</code> to the front, the rest keeps its order</td>
+</tr>
+<tr>
+<td><code>df.insert(2, "new", values)</code></td>
+<td>inserts a new column at position 2 (counted from 0), changes <code>df</code> directly</td>
+</tr>
+<tr>
+<td><code>df.insert(df.columns.get_loc("b") + 1, "new", values)</code></td>
+<td>inserts a new column right after column <code>b</code></td>
+</tr>
+<tr>
+<td><code>df.insert(0, "x", df.pop("x"))</code></td>
+<td>moves an existing column <code>x</code> to position 0</td>
+</tr>
+<tr>
+<td><code>df.reindex(columns=sorted(df.columns))</code></td>
+<td>columns in alphabetical order</td>
+</tr>
 </tbody>
 </table>
+
+<div class="code-block"><pre class="code-snippet"><code>df = pd.DataFrame({&quot;a&quot;: [1, 2], &quot;b&quot;: [3, 4], &quot;c&quot;: [5, 6]})
+
+df = df[[&quot;c&quot;, &quot;a&quot;, &quot;b&quot;]]                                 # c, a, b
+df.insert(df.columns.get_loc(&quot;a&quot;) + 1, &quot;sum&quot;, df[&quot;a&quot;] + df[&quot;b&quot;])   # c, a, sum, b
+df.insert(0, &quot;b&quot;, df.pop(&quot;b&quot;))                         # b, c, a, sum</code></pre></div>
+<p><code>insert</code> returns nothing (no <code>df = df.insert(...)</code>!) and raises an error if the column already exists (unless <code>allow_duplicates=True</code>).</p>
 
 <hr />
 <h2>Changing column types</h2>
@@ -567,6 +598,263 @@ dtype: datetime64[ns]</code></pre>
 </tr>
 </tbody>
 </table>
+
+<h3>Procedure step by step</h3>
+<ol>
+<li><strong>Copy the data</strong> – <code>df1 = df.copy()</code>, so each task starts from the original.</li>
+<li><strong>Prepare the target <code>y</code></strong> – regression needs a <em>number</em> (<code>astype(int)</code>, normalization), classification needs a <em>category</em> (<code>pd.cut</code> / <code>pd.qcut</code>).</li>
+<li><strong>Choose the inputs <code>X</code></strong> – <code>df[["a", "b"]]</code> (double brackets → DataFrame); text columns via <code>pd.get_dummies</code>.</li>
+<li><strong>Split</strong> – <code>train_test_split(X, y, test_size=..., random_state=1)</code>.</li>
+<li><strong>Create and train</strong> – <code>model = ...()</code>, <code>model.fit(X_train, y_train)</code>.</li>
+<li><strong>Predict on the test set</strong> – <code>y_pred = model.predict(X_test)</code>.</li>
+<li><strong>Evaluate</strong> – always <code>metric(y_test, y_pred)</code>: actual values first, predicted second.</li>
+</ol>
+
+<h3>Imports</h3>
+<div class="code-block"><pre class="code-snippet"><code>import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+# preparation
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import minmax_scale, scale
+
+# models
+from sklearn.linear_model import LinearRegression
+from sklearn.tree import DecisionTreeClassifier, plot_tree, export_text
+from sklearn.naive_bayes import GaussianNB, CategoricalNB
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.cluster import KMeans, AgglomerativeClustering
+import scipy.cluster.hierarchy as shc
+from mlxtend.frequent_patterns import apriori, association_rules
+from mlxtend.preprocessing import TransactionEncoder
+
+# evaluation – regression
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+# evaluation – classification
+from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_score,
+                             confusion_matrix, classification_report, ConfusionMatrixDisplay)
+# evaluation – clustering
+from sklearn.metrics import silhouette_score, adjusted_rand_score</code></pre></div>
+
+<h3>Regression – evaluation</h3>
+<p>The target is a <strong>number</strong>, so we measure how far the predictions are from the actual values.</p>
+<div class="code-block"><pre class="code-snippet"><code>X = data1[[&quot;fixed acidity&quot;, &quot;total sulfur dioxide&quot;]]
+y = data1[&quot;quality&quot;]                      # numeric (e.g. after minmax_scale)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.1, random_state=1)
+
+model = LinearRegression()
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+
+mae  = mean_absolute_error(y_test, y_pred)
+mse  = mean_squared_error(y_test, y_pred)
+rmse = np.sqrt(mse)
+r2   = r2_score(y_test, y_pred)
+print(&quot;MAE: &quot;, round(mae, 4))
+print(&quot;MSE: &quot;, round(mse, 4))
+print(&quot;RMSE:&quot;, round(rmse, 4))
+print(&quot;R2:  &quot;, round(r2, 4))
+
+# equation of the model: y = intercept + coef1*x1 + coef2*x2
+print(model.intercept_, dict(zip(X.columns, model.coef_)))
+
+# chart: actual vs. predicted – the closer to the diagonal, the better
+plt.scatter(y_test, y_pred)
+plt.plot([y_test.min(), y_test.max()], [y_test.min(), y_test.max()], &quot;r--&quot;)
+plt.xlabel(&quot;actual&quot;)
+plt.ylabel(&quot;predicted&quot;)
+plt.show()</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Function</th>
+<th>How to read it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MAE</td>
+<td><code>mean_absolute_error</code></td>
+<td>average absolute error, in units of <code>y</code>; <strong>lower = better</strong></td>
+</tr>
+<tr>
+<td>MSE</td>
+<td><code>mean_squared_error</code></td>
+<td>average squared error, penalizes large errors more; <strong>lower = better</strong></td>
+</tr>
+<tr>
+<td>RMSE</td>
+<td><code>np.sqrt(mse)</code></td>
+<td>MSE back in units of <code>y</code>; always ≥ MAE; <strong>lower = better</strong></td>
+</tr>
+<tr>
+<td>R²</td>
+<td><code>r2_score</code> (or <code>model.score(X_test, y_test)</code>)</td>
+<td>share of explained variability; <strong>1 = perfect</strong>, 0 = as good as predicting the mean, &lt; 0 = worse than the mean</td>
+</tr>
+</tbody>
+</table>
+<p>Errors depend on the scale of <code>y</code> – an RMSE of 0.24 on <code>&lt;-1, 1&gt;</code> is something different than on grades 3–8. Compare models only on the same target and the same split.</p>
+
+<h3>Classification – evaluation</h3>
+<p>The target is a <strong>category</strong>, so we count correct and wrong predictions. The same evaluation applies to a decision tree, naive Bayes and k-NN – only the model line changes.</p>
+<div class="code-block"><pre class="code-snippet"><code>data2 = data.copy()
+data2[&quot;quality&quot;] = pd.cut(data2[&quot;quality&quot;], bins=3, labels=[&quot;bad&quot;, &quot;medium&quot;, &quot;great&quot;])
+print(data2[&quot;quality&quot;].value_counts())
+
+X2 = data2[[&quot;alcohol&quot;, &quot;pH&quot;, &quot;sulphates&quot;, &quot;residual sugar&quot;]]
+y2 = data2[&quot;quality&quot;]
+X_train2, X_test2, y_train2, y_test2 = train_test_split(X2, y2, test_size=0.2, random_state=1)
+
+model2 = DecisionTreeClassifier(max_depth=3, random_state=0)   # or GaussianNB(), KNeighborsClassifier(n_neighbors=5)
+model2.fit(X_train2, y_train2)
+y_pred2 = model2.predict(X_test2)
+
+# 1. individual metrics (more than 2 classes → average=...)
+print(&quot;accuracy: &quot;, round(accuracy_score(y_test2, y_pred2), 3))
+print(&quot;precision:&quot;, round(precision_score(y_test2, y_pred2, average=&quot;macro&quot;, zero_division=0), 3))
+print(&quot;recall:   &quot;, round(recall_score(y_test2, y_pred2, average=&quot;macro&quot;, zero_division=0), 3))
+print(&quot;F1:       &quot;, round(f1_score(y_test2, y_pred2, average=&quot;macro&quot;, zero_division=0), 3))
+
+# 2. everything at once, per class
+print(classification_report(y_test2, y_pred2, zero_division=0))
+
+# 3. confusion matrix – rows = actual, columns = predicted
+print(pd.crosstab(y_test2, y_pred2, rownames=[&quot;actual&quot;], colnames=[&quot;predicted&quot;]))
+ConfusionMatrixDisplay.from_predictions(y_test2, y_pred2)
+plt.show()
+
+# 4. baseline – accuracy of always guessing the most frequent class
+print(&quot;baseline:&quot;, round(y_test2.value_counts(normalize=True).max(), 3))
+
+# 5. overfitting check – train vs. test
+print(&quot;train:&quot;, model2.score(X_train2, y_train2), &quot;test:&quot;, model2.score(X_test2, y_test2))</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Function</th>
+<th>How to read it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>accuracy</td>
+<td><code>accuracy_score</code></td>
+<td>share of correctly classified records; misleading when one class dominates → compare with the baseline</td>
+</tr>
+<tr>
+<td>precision</td>
+<td><code>precision_score</code></td>
+<td>of the records predicted as class X, how many really are X (few false alarms)</td>
+</tr>
+<tr>
+<td>recall</td>
+<td><code>recall_score</code></td>
+<td>of the records that really are X, how many the model found (few misses)</td>
+</tr>
+<tr>
+<td>F1</td>
+<td><code>f1_score</code></td>
+<td>harmonic mean of precision and recall – one number for imbalanced classes</td>
+</tr>
+<tr>
+<td>confusion matrix</td>
+<td><code>confusion_matrix</code>, <code>pd.crosstab</code></td>
+<td>diagonal = correct predictions, everything outside = mistakes (which class gets confused with which)</td>
+</tr>
+<tr>
+<td>report</td>
+<td><code>classification_report</code></td>
+<td>precision, recall, F1 and <code>support</code> (number of records) for each class + averages</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>average=&quot;macro&quot;</code></td>
+<td>plain average over classes – every class counts the same (small classes matter)</td>
+</tr>
+<tr>
+<td><code>average=&quot;weighted&quot;</code></td>
+<td>average weighted by class size – close to accuracy</td>
+</tr>
+<tr>
+<td><code>average=None</code></td>
+<td>one value per class (in the order of <code>model.classes_</code>)</td>
+</tr>
+<tr>
+<td><code>pos_label=&quot;yes&quot;</code></td>
+<td>2 classes only (default <code>average=&quot;binary&quot;</code>) – which class is “positive”</td>
+</tr>
+<tr>
+<td><code>zero_division=0</code></td>
+<td>no warning when the model never predicts some class</td>
+</tr>
+</tbody>
+</table>
+
+<h3>Comparing several models</h3>
+<div class="code-block"><pre class="code-snippet"><code>models = {
+    &quot;tree&quot;: DecisionTreeClassifier(max_depth=3, random_state=0),
+    &quot;naive Bayes&quot;: GaussianNB(),
+    &quot;k-NN&quot;: KNeighborsClassifier(n_neighbors=5),   # k-NN needs normalized / standardized X
+}
+results = []
+for name, m in models.items():
+    m.fit(X_train2, y_train2)
+    p = m.predict(X_test2)
+    results.append({&quot;model&quot;: name,
+                    &quot;accuracy&quot;: accuracy_score(y_test2, p),
+                    &quot;F1 macro&quot;: f1_score(y_test2, p, average=&quot;macro&quot;, zero_division=0)})
+print(pd.DataFrame(results).sort_values(&quot;F1 macro&quot;, ascending=False))</code></pre></div>
+
+<h3>Clustering – evaluation</h3>
+<p>There is no <code>y</code> and no split – the model is trained on all (normalized) data.</p>
+<div class="code-block"><pre class="code-snippet"><code>kmeans = KMeans(n_clusters=3, random_state=1, n_init=10)
+labels = kmeans.fit_predict(X)
+
+print(&quot;inertia:   &quot;, kmeans.inertia_)               # sum of distances to centers, lower = more compact
+print(&quot;silhouette:&quot;, silhouette_score(X, labels))   # -1 … 1, closer to 1 = better separated clusters
+
+# elbow method – choosing k: where the curve stops dropping sharply
+inertia = [KMeans(n_clusters=k, random_state=1, n_init=10).fit(X).inertia_ for k in range(1, 10)]
+plt.plot(range(1, 10), inertia, marker=&quot;o&quot;)
+plt.xlabel(&quot;k&quot;)
+plt.ylabel(&quot;inertia&quot;)
+plt.show()
+
+# if actual classes are known
+print(pd.crosstab(df[&quot;quality&quot;], labels))
+print(&quot;ARI:&quot;, adjusted_rand_score(df[&quot;quality&quot;], labels))   # 1 = matches the classes, 0 = random</code></pre></div>
+
+<h3>Association rules – evaluation</h3>
+<div class="code-block"><pre class="code-snippet"><code>freq = apriori(basket, min_support=0.2, use_colnames=True)
+rules = association_rules(freq, metric=&quot;confidence&quot;, min_threshold=0.6)
+rules = rules[rules[&quot;lift&quot;] &gt; 1].sort_values(&quot;lift&quot;, ascending=False)
+print(rules[[&quot;antecedents&quot;, &quot;consequents&quot;, &quot;support&quot;, &quot;confidence&quot;, &quot;lift&quot;]])</code></pre></div>
+<p><code>support</code> = how often the items occur together, <code>confidence</code> = P(consequent | antecedent), <code>lift</code> &gt; 1 = positive dependence, = 1 independence, &lt; 1 negative dependence.</p>
+
+<div class="admonition">
+<p class="admonition-title">Common mistakes</p>
+<ul>
+<li><code>labels</code> in <code>pd.cut</code> / <code>pd.qcut</code> go <strong>from the lowest values</strong> – <code>["bad", "medium", "great"]</code>, not the other way round.</li>
+<li>Evaluate on <code>X_test</code> / <code>y_test</code>, never on the training data (except the overfitting check).</li>
+<li>Argument order: <code>metric(y_test, y_pred)</code>.</li>
+<li>Regression → <code>LinearRegression</code> + MAE/MSE/RMSE/R²; classification → <code>...Classifier</code> + accuracy/precision/recall/F1. Accuracy on a regression (or RMSE on categories) makes no sense.</li>
+<li>For the same results on each run, set <code>random_state</code> in both <code>train_test_split</code> and the model.</li>
+</ul>
+</div>
 
 <hr />
 <h2>Test: wine – solution</h2>
