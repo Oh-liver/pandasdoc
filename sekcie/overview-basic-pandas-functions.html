@@ -553,6 +553,7 @@ dtype: datetime64[ns]</code></pre>
 <th>Task</th>
 <th>Class / function</th>
 <th>Evaluation</th>
+<th>Plot</th>
 </tr>
 </thead>
 <tbody>
@@ -560,41 +561,49 @@ dtype: datetime64[ns]</code></pre>
 <td>split</td>
 <td><code>train_test_split(X, y, test_size=0.2, random_state=1)</code></td>
 <td>90:10 → <code>0.1</code>, 80:20 → <code>0.2</code>, 70:30 → <code>0.3</code></td>
+<td>–</td>
 </tr>
 <tr>
 <td>linear regression</td>
 <td><code>LinearRegression()</code></td>
 <td><code>r2_score</code>, <code>mean_absolute_error</code>, <code>mean_squared_error</code>, RMSE = <code>np.sqrt(mse)</code></td>
+<td><code>plt.scatter(y_test, y_pred)</code> + ideal line <code>plt.plot([y.min(), y.max()], [y.min(), y.max()], "r--")</code> (actual vs. predicted)</td>
 </tr>
 <tr>
 <td>decision tree</td>
 <td><code>DecisionTreeClassifier(max_depth=3)</code></td>
 <td><code>accuracy_score</code>, <code>precision_score</code>, <code>recall_score</code>, <code>f1_score</code> (<code>average="macro"</code>)</td>
+<td><code>plt.figure(figsize=(20, 10))</code>, <code>plot_tree(model, feature_names=list(X.columns), class_names=[str(c) for c in model.classes_], filled=True)</code>; as text <code>print(export_text(model, feature_names=list(X.columns)))</code></td>
 </tr>
 <tr>
 <td>naive Bayes</td>
 <td><code>GaussianNB()</code>, <code>CategoricalNB()</code></td>
 <td><code>confusion_matrix</code> or <code>pd.crosstab(y_test, y_pred)</code></td>
+<td><code>ConfusionMatrixDisplay.from_predictions(y_test, y_pred)</code> or <code>sns.heatmap(pd.crosstab(y_test, y_pred), annot=True, fmt="d")</code></td>
 </tr>
 <tr>
 <td>k-NN</td>
 <td><code>KNeighborsClassifier(n_neighbors=5)</code></td>
 <td><code>classification_report(y_test, y_pred)</code> – everything at once</td>
+<td>confusion matrix as for naive Bayes; accuracy by k: <code>plt.plot(range(1, 21), scores, "o-")</code></td>
 </tr>
 <tr>
 <td>k-means</td>
 <td><code>KMeans(n_clusters=3)</code> → <code>.labels_</code>, <code>.cluster_centers_</code></td>
 <td><code>pd.crosstab</code> with the actual classes</td>
+<td><code>plt.scatter(df["x"], df["y"], c=labels)</code> + centers <code>plt.scatter(centers[:, 0], centers[:, 1], c="red", marker="X", s=200)</code>; elbow <code>plt.plot(range(1, 10), inertia, "o-")</code></td>
 </tr>
 <tr>
 <td>hierarchical clustering</td>
 <td><code>AgglomerativeClustering(n_clusters=3, linkage="average")</code></td>
 <td>dendrogram</td>
+<td><code>shc.dendrogram(shc.linkage(X, method="average"))</code> + <code>plt.scatter(df["x"], df["y"], c=model.labels_)</code></td>
 </tr>
 <tr>
 <td>association rules</td>
 <td><code>TransactionEncoder</code> → <code>apriori(df, min_support=0.2, use_colnames=True)</code> → <code>association_rules(..., metric="confidence")</code></td>
 <td><code>support</code>, <code>confidence</code>, <code>lift</code></td>
+<td><code>plt.scatter(rules["support"], rules["confidence"], c=rules["lift"])</code> + <code>plt.colorbar(label="lift")</code></td>
 </tr>
 </tbody>
 </table>
