@@ -612,7 +612,8 @@ dtype: datetime64[ns]</code></pre>
 </tbody>
 </table>
 
-<h3>Procedure step by step</h3>
+<h3>Procedure step by step – supervised learning (with a teacher)</h3>
+<p>Linear regression, decision tree, naive Bayes, k-NN – the data has a target column <code>y</code> that the model learns to predict.</p>
 <ol>
 <li><strong>Copy the data</strong> – <code>df1 = df.copy()</code>, so each task starts from the original.</li>
 <li><strong>Prepare the target <code>y</code></strong> – regression needs a <em>number</em> (<code>astype(int)</code>, normalization), classification needs a <em>category</em> (<code>pd.cut</code> / <code>pd.qcut</code>).</li>
@@ -623,6 +624,262 @@ dtype: datetime64[ns]</code></pre>
 <li><strong>Evaluate</strong> – always <code>metric(y_test, y_pred)</code>: actual values first, predicted second.</li>
 </ol>
 
+<h3>Short examples – unsupervised learning and naive Bayes</h3>
+<p>k-means, hierarchical clustering and association rules have <strong>no target <code>y</code></strong>, no <code>train_test_split</code> and no <code>predict</code> on a test set – the model looks for structure in all the data. Each example uses a small table with 3 attributes.</p>
+
+<h4>k-means</h4>
+<p>Normalize first (<code>scale</code>), otherwise <code>height</code> would outweigh <code>age</code>. Clusters are assigned to the original table.</p>
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import scale
+from sklearn.cluster import KMeans
+
+df = pd.DataFrame({
+    &quot;height&quot;: [160, 165, 158, 180, 185, 178, 170, 172],
+    &quot;weight&quot;: [55, 60, 52, 85, 90, 80, 70, 68],
+    &quot;age&quot;:    [20, 22, 19, 45, 50, 40, 30, 33],
+})
+X = pd.DataFrame(scale(df), columns=df.columns)
+
+kmeans = KMeans(n_clusters=2, random_state=1, n_init=10)
+kmeans.fit(X)
+df[&quot;cluster&quot;] = kmeans.labels_
+print(df)
+print(df.groupby(&quot;cluster&quot;).mean())</code></pre>
+<pre class="code-out stream"><code>   height  weight  age  cluster
+0     160      55   20        0
+1     165      60   22        0
+2     158      52   19        0
+3     180      85   45        1
+4     185      90   50        1
+5     178      80   40        1
+6     170      70   30        0
+7     172      68   33        0
+         height  weight   age
+cluster
+0         165.0    61.0  24.8
+1         181.0    85.0  45.0</code></pre>
+</div>
+<p>Cluster 0 = smaller, lighter, younger people; cluster 1 = taller, heavier, older ones.</p>
+<p>Chart – 2 of the 3 attributes, color = cluster. The model was trained on scaled data, so <code>kmeans.cluster_centers_</code> are scaled too; in original units the centers are the cluster means.</p>
+<div class="code-block">
+<pre class="code-in"><code>centers = df.groupby(&quot;cluster&quot;).mean()
+plt.scatter(df[&quot;height&quot;], df[&quot;weight&quot;], c=df[&quot;cluster&quot;], s=80)
+plt.scatter(centers[&quot;height&quot;], centers[&quot;weight&quot;], c=&quot;red&quot;, marker=&quot;x&quot;, s=200)
+plt.xlabel(&quot;height&quot;)
+plt.ylabel(&quot;weight&quot;)
+plt.title(&quot;k-means – 2 clusters&quot;)
+plt.show()</code></pre>
+</div>
+
+<h4>Hierarchical clustering</h4>
+<p>The same data, 3 clusters. The dendrogram shows how the records were merged.</p>
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.cluster import AgglomerativeClustering
+import scipy.cluster.hierarchy as shc
+
+df2 = df.drop(columns=[&quot;cluster&quot;])   # X = scaled data from the k-means example
+
+hc = AgglomerativeClustering(n_clusters=3, linkage=&quot;average&quot;)
+hc.fit(X)
+df2[&quot;group&quot;] = hc.labels_
+print(df2)
+print(df2[&quot;group&quot;].value_counts().sort_index())</code></pre>
+<pre class="code-out stream"><code>   height  weight  age  group
+0     160      55   20      1
+1     165      60   22      1
+2     158      52   19      1
+3     180      85   45      0
+4     185      90   50      0
+5     178      80   40      0
+6     170      70   30      2
+7     172      68   33      2
+group
+0    3
+1    3
+2    2
+Name: count, dtype: int64</code></pre>
+</div>
+<p>Compared with k-means (k = 2), the two middle records 6 and 7 got their own group.</p>
+<p>Chart – dendrogram. The dashed line at distance 1.5 crosses 3 vertical lines = 3 clusters: {3, 4, 5}, {6, 7}, {0, 1, 2}.</p>
+<div class="code-block">
+<pre class="code-in"><code>shc.dendrogram(shc.linkage(X, method=&quot;average&quot;), labels=list(df2.index))
+plt.axhline(y=1.5, c=&quot;k&quot;, linestyle=&quot;--&quot;)
+plt.xlabel(&quot;record (row index)&quot;)
+plt.ylabel(&quot;distance&quot;)
+plt.title(&quot;Dendrogram&quot;)
+plt.show()</code></pre>
+</div>
+
+<h4>Association rules</h4>
+<p>5 baskets with 4 items → True/False table → frequent itemsets → rules.</p>
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import matplotlib.pyplot as plt
+from mlxtend.preprocessing import TransactionEncoder
+from mlxtend.frequent_patterns import apriori, association_rules
+
+transactions = [
+    [&quot;bread&quot;, &quot;butter&quot;, &quot;milk&quot;],
+    [&quot;bread&quot;, &quot;butter&quot;],
+    [&quot;milk&quot;, &quot;cereal&quot;],
+    [&quot;bread&quot;, &quot;butter&quot;, &quot;milk&quot;],
+    [&quot;milk&quot;, &quot;cereal&quot;, &quot;bread&quot;],
+]
+te = TransactionEncoder()
+basket = pd.DataFrame(te.fit(transactions).transform(transactions), columns=te.columns_)
+print(basket)</code></pre>
+<pre class="code-out stream"><code>   bread  butter  cereal   milk
+0   True    True   False   True
+1   True    True   False  False
+2  False   False    True   True
+3   True    True   False   True
+4   True   False    True   True</code></pre>
+</div>
+<div class="code-block">
+<pre class="code-in"><code>freq = apriori(basket, min_support=0.4, use_colnames=True)   # in at least 2 of 5 baskets
+rules = association_rules(freq, metric=&quot;confidence&quot;, min_threshold=0.7)
+rules[&quot;antecedents&quot;] = rules[&quot;antecedents&quot;].apply(lambda s: &quot;, &quot;.join(sorted(s)))   # frozenset → text
+rules[&quot;consequents&quot;] = rules[&quot;consequents&quot;].apply(lambda s: &quot;, &quot;.join(sorted(s)))
+print(rules[[&quot;antecedents&quot;, &quot;consequents&quot;, &quot;support&quot;, &quot;confidence&quot;, &quot;lift&quot;]].round(2))</code></pre>
+<pre class="code-out stream"><code>    antecedents consequents  support  confidence  lift
+0         bread      butter      0.6        0.75  1.25
+1        butter       bread      0.6        1.00  1.25
+2          milk       bread      0.6        0.75  0.94
+3         bread        milk      0.6        0.75  0.94
+4        cereal        milk      0.4        1.00  1.25
+5  butter, milk       bread      0.4        1.00  1.25</code></pre>
+</div>
+<p><em>butter → bread</em>: everyone who bought butter also bought bread (confidence 1.00), and that is more often than bread alone (lift 1.25 &gt; 1). <em>bread → milk</em> has lift 0.94 &lt; 1, so it is not a useful rule.</p>
+<p>Chart – lift of each rule; the red line at 1 separates useful rules (right) from useless ones (left).</p>
+<div class="code-block">
+<pre class="code-in"><code>rules = rules.sort_values(&quot;lift&quot;)
+plt.barh(rules[&quot;antecedents&quot;] + &quot; → &quot; + rules[&quot;consequents&quot;], rules[&quot;lift&quot;])
+plt.axvline(1, color=&quot;red&quot;, linestyle=&quot;--&quot;)
+plt.xlabel(&quot;lift&quot;)
+plt.title(&quot;Association rules – lift &gt; 1 = useful rule&quot;)
+plt.show()</code></pre>
+</div>
+
+<h4>Naive Bayes (supervised – it has a target)</h4>
+<p><code>GaussianNB</code> – 3 <strong>numeric</strong> attributes, target <code>play</code>. With such a small table we train on everything and predict new days.</p>
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.naive_bayes import GaussianNB
+
+df = pd.DataFrame({
+    &quot;temp&quot;:     [30, 25, 18, 10, 28, 12, 22, 8, 20, 15],
+    &quot;humidity&quot;: [40, 70, 80, 90, 45, 60, 60, 95, 85, 50],
+    &quot;wind&quot;:     [5, 20, 25, 30, 8, 10, 12, 35, 15, 18],
+    &quot;play&quot;:     [&quot;yes&quot;, &quot;yes&quot;, &quot;no&quot;, &quot;no&quot;, &quot;yes&quot;, &quot;yes&quot;, &quot;yes&quot;, &quot;no&quot;, &quot;no&quot;, &quot;no&quot;],
+})
+X = df[[&quot;temp&quot;, &quot;humidity&quot;, &quot;wind&quot;]]
+y = df[&quot;play&quot;]
+
+nb = GaussianNB()
+nb.fit(X, y)
+
+new = pd.DataFrame({&quot;temp&quot;: [26, 16], &quot;humidity&quot;: [55, 75], &quot;wind&quot;: [9, 20]})
+print(nb.predict(new))
+print(nb.classes_)
+print(nb.predict_proba(new).round(3))</code></pre>
+<pre class="code-out stream"><code>['yes' 'no']
+['no' 'yes']
+[[0.001 0.999]
+ [0.96  0.04 ]]</code></pre>
+</div>
+<p>Day 1 (warm, dry, calm) → <code>yes</code> with probability 0.999; day 2 → <code>no</code> with 0.96. The columns of <code>predict_proba</code> follow <code>nb.classes_</code>.</p>
+<p>Chart – training days colored by class, the new days as X (2 of the 3 attributes).</p>
+<div class="code-block">
+<pre class="code-in"><code>colors = df[&quot;play&quot;].map({&quot;yes&quot;: &quot;green&quot;, &quot;no&quot;: &quot;red&quot;})
+plt.scatter(df[&quot;temp&quot;], df[&quot;humidity&quot;], c=colors, s=80)
+plt.scatter(new[&quot;temp&quot;], new[&quot;humidity&quot;], c=&quot;black&quot;, marker=&quot;x&quot;, s=150)
+plt.xlabel(&quot;temp&quot;)
+plt.ylabel(&quot;humidity&quot;)
+plt.title(&quot;play: green = yes, red = no, X = new days&quot;)
+plt.show()</code></pre>
+</div>
+
+<p><code>CategoricalNB</code> – 3 <strong>categorical</strong> attributes, which must first be converted to numbers 0, 1, 2…</p>
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.naive_bayes import CategoricalNB
+from sklearn.metrics import ConfusionMatrixDisplay
+
+dfc = pd.DataFrame({
+    &quot;outlook&quot;: [&quot;sunny&quot;, &quot;sunny&quot;, &quot;rain&quot;, &quot;rain&quot;, &quot;sunny&quot;, &quot;rain&quot;, &quot;cloudy&quot;, &quot;cloudy&quot;],
+    &quot;temp&quot;:    [&quot;hot&quot;, &quot;mild&quot;, &quot;cool&quot;, &quot;mild&quot;, &quot;hot&quot;, &quot;cool&quot;, &quot;mild&quot;, &quot;cool&quot;],
+    &quot;windy&quot;:   [&quot;no&quot;, &quot;yes&quot;, &quot;yes&quot;, &quot;no&quot;, &quot;no&quot;, &quot;yes&quot;, &quot;no&quot;, &quot;yes&quot;],
+    &quot;play&quot;:    [&quot;yes&quot;, &quot;yes&quot;, &quot;no&quot;, &quot;yes&quot;, &quot;yes&quot;, &quot;no&quot;, &quot;yes&quot;, &quot;no&quot;],
+})
+Xc = dfc[[&quot;outlook&quot;, &quot;temp&quot;, &quot;windy&quot;]].astype(&quot;category&quot;)
+for c in Xc:
+    print(c, dict(enumerate(Xc[c].cat.categories)))   # which number means which value
+codes = Xc.apply(lambda c: c.cat.codes)
+
+cnb = CategoricalNB()
+cnb.fit(codes, dfc[&quot;play&quot;])
+
+new = pd.DataFrame({&quot;outlook&quot;: [2, 1], &quot;temp&quot;: [0, 2], &quot;windy&quot;: [1, 0]})   # sunny/cool/yes, rain/mild/no
+print(cnb.predict(new))
+print(cnb.predict_proba(new).round(3))</code></pre>
+<pre class="code-out stream"><code>outlook {0: 'cloudy', 1: 'rain', 2: 'sunny'}
+temp {0: 'cool', 1: 'hot', 2: 'mild'}
+windy {0: 'no', 1: 'yes'}
+['no' 'yes']
+[[0.749 0.251]
+ [0.101 0.899]]</code></pre>
+</div>
+<p>Categories are numbered <strong>alphabetically</strong>, so print the mapping before you build new records.</p>
+<p>Chart – confusion matrix. Here on the training data because the table is tiny; normally use <code>y_test, y_pred</code>.</p>
+<div class="code-block">
+<pre class="code-in"><code>ConfusionMatrixDisplay.from_predictions(dfc[&quot;play&quot;], cnb.predict(codes), cmap=&quot;Blues&quot;)
+plt.title(&quot;Confusion matrix (training data)&quot;)
+plt.show()</code></pre>
+</div>
+
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Supervised (with a teacher)</th>
+<th>Unsupervised (without a teacher)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>target <code>y</code></td>
+<td>yes</td>
+<td>no (classes are used only for checking)</td>
+</tr>
+<tr>
+<td>split</td>
+<td><code>train_test_split</code></td>
+<td>no – all data</td>
+</tr>
+<tr>
+<td>training</td>
+<td><code>model.fit(X_train, y_train)</code></td>
+<td><code>model.fit(X)</code>; <code>apriori(basket, ...)</code></td>
+</tr>
+<tr>
+<td>result</td>
+<td><code>model.predict(X_test)</code></td>
+<td><code>model.labels_</code>, <code>cluster_centers_</code>; table <code>rules</code></td>
+</tr>
+<tr>
+<td>evaluation</td>
+<td>MAE/RMSE/R², accuracy/precision/recall/F1</td>
+<td>inertia, silhouette, crosstab with classes; support/confidence/lift</td>
+</tr>
+</tbody>
+</table>
+
 <h3>Imports</h3>
 <div class="code-block"><pre class="code-snippet"><code>import pandas as pd
 import numpy as np
@@ -631,7 +888,7 @@ import seaborn as sns
 
 # preparation
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import minmax_scale, scale
+from sklearn.preprocessing import minmax_scale, scale, StandardScaler
 
 # models
 from sklearn.linear_model import LinearRegression
@@ -650,6 +907,185 @@ from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_s
                              confusion_matrix, classification_report, ConfusionMatrixDisplay)
 # evaluation – clustering
 from sklearn.metrics import silhouette_score, adjusted_rand_score</code></pre></div>
+
+<h3>How to use each model</h3>
+
+<h4>Linear regression – predicts a number</h4>
+<p>Simple (one input) or multiple (several inputs) regression. <code>X</code> must be a DataFrame (double brackets), <code>y</code> a numeric column.</p>
+<div class="code-block"><pre class="code-snippet"><code>state = pd.read_csv(&quot;state.csv&quot;, index_col=0)
+X = state[[&quot;Illiteracy&quot;, &quot;Life_Exp&quot;]]
+y = state[&quot;Murder&quot;]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
+
+model = LinearRegression()
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+
+print(&quot;intercept:&quot;, model.intercept_)                  # value of y when all x = 0
+print(&quot;coefficients:&quot;, dict(zip(X.columns, model.coef_)))  # change of y when x grows by 1
+pd.DataFrame({&quot;actual&quot;: y_test, &quot;predicted&quot;: y_pred.round(2)})</code></pre></div>
+
+<h4>Decision tree – predicts a category, gives readable rules</h4>
+<p>Text inputs → <code>pd.get_dummies(X)</code>. <code>max_depth</code> limits the depth (smaller = simpler, less overfitting). No normalization needed.</p>
+<div class="code-block"><pre class="code-snippet"><code>CO2 = pd.read_csv(&quot;CO2.csv&quot;).drop(columns=[&quot;Unnamed: 0&quot;, &quot;Plant&quot;])
+X = pd.get_dummies(CO2.drop(columns=[&quot;Treatment&quot;]))
+y = CO2[&quot;Treatment&quot;]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
+
+tree = DecisionTreeClassifier(max_depth=3, random_state=1)   # also criterion=&quot;entropy&quot;, min_samples_leaf=5
+tree.fit(X_train, y_train)
+y_pred = tree.predict(X_test)
+
+print(export_text(tree, feature_names=list(X.columns)))        # rules as text
+print(dict(zip(X.columns, tree.feature_importances_.round(3))))  # importance of inputs</code></pre></div>
+
+<h4>Naive Bayes – predicts a category from probabilities</h4>
+<p><code>GaussianNB</code> for <strong>numeric</strong> inputs, <code>CategoricalNB</code> for <strong>categorical</strong> inputs coded as numbers 0, 1, 2… (<code>pd.qcut(..., labels=False)</code> or <code>.cat.codes</code>).</p>
+<div class="code-block"><pre class="code-snippet"><code># numeric inputs
+nb = GaussianNB()
+nb.fit(X_train[[&quot;conc&quot;, &quot;uptake&quot;]], y_train)
+y_pred_nb = nb.predict(X_test[[&quot;conc&quot;, &quot;uptake&quot;]])
+nb.predict_proba(X_test[[&quot;conc&quot;, &quot;uptake&quot;]])[:5]   # probability of each class (order: nb.classes_)
+
+# categorical inputs – numbers 0, 1, 2…
+CO2[&quot;uptake_cat&quot;] = pd.qcut(CO2[&quot;uptake&quot;], q=4, labels=False)
+CO2[&quot;conc_cat&quot;] = CO2[&quot;conc&quot;].astype(&quot;category&quot;).cat.codes
+X_cat = CO2[[&quot;conc_cat&quot;, &quot;uptake_cat&quot;]]
+nb_cat = CategoricalNB()
+nb_cat.fit(X_cat.loc[X_train.index], y_train)          # same rows as in the split above
+y_pred_cat = nb_cat.predict(X_cat.loc[X_test.index])</code></pre></div>
+
+<h4>k-NN – predicts a category from the k nearest neighbors</h4>
+<p>Works with distances → inputs must be <strong>numeric and normalized</strong>. <code>n_neighbors</code> = k (odd numbers avoid ties for 2 classes).</p>
+<div class="code-block"><pre class="code-snippet"><code>X = CO2[[&quot;conc&quot;, &quot;uptake&quot;]]
+y = CO2[&quot;Treatment&quot;]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=1)
+
+scaler = StandardScaler().fit(X_train)       # learn mean/deviation on the training set only
+X_train_s = scaler.transform(X_train)
+X_test_s = scaler.transform(X_test)
+
+knn = KNeighborsClassifier(n_neighbors=5)
+knn.fit(X_train_s, y_train)
+y_pred = knn.predict(X_test_s)
+
+# choosing k – accuracy on the test set for k = 1 … 20
+scores = [KNeighborsClassifier(n_neighbors=k).fit(X_train_s, y_train).score(X_test_s, y_test)
+          for k in range(1, 21)]</code></pre></div>
+
+<h4>k-means – splits the data into k clusters</h4>
+<p>Numeric inputs only, ideally normalized. You choose <code>n_clusters</code> (or use the elbow method). Each cluster has a center (centroid).</p>
+<div class="code-block"><pre class="code-snippet"><code>iris = sns.load_dataset(&quot;iris&quot;)
+species = iris[&quot;species&quot;]                  # actual classes – for checking only
+X = iris.drop(columns=[&quot;species&quot;])
+
+kmeans = KMeans(n_clusters=3, random_state=42, n_init=10)
+kmeans.fit(X)
+labels = kmeans.labels_                    # cluster of each row: 0, 1, 2
+centers = kmeans.cluster_centers_          # one row per cluster, columns in the order of X.columns
+
+iris[&quot;cluster&quot;] = labels
+print(iris.groupby(&quot;cluster&quot;).mean(numeric_only=True))   # profile of each cluster
+print(pd.crosstab(species, labels))                       # which species ended up in which cluster
+kmeans.predict(X.head(3))                                 # cluster for new records</code></pre></div>
+
+<h4>Hierarchical clustering – a tree of clusters (dendrogram)</h4>
+<p>Gradually merges the closest records/clusters. <code>linkage</code>: <code>"average"</code> (mean distance), <code>"complete"</code> (largest), <code>"single"</code> (smallest), <code>"ward"</code> (smallest increase of variance). Use the same method in <code>AgglomerativeClustering</code> and in <code>shc.linkage</code>. For many rows the dendrogram is unreadable → use <code>sample(40)</code>.</p>
+<div class="code-block"><pre class="code-snippet"><code>mtcars = pd.read_csv(&quot;mtcars.csv&quot;, index_col=0)
+X = mtcars[[&quot;mpg&quot;, &quot;qsec&quot;]]
+
+hc = AgglomerativeClustering(n_clusters=3, linkage=&quot;average&quot;)
+hc.fit(X)
+mtcars[&quot;groups&quot;] = hc.labels_
+print(mtcars[&quot;groups&quot;].value_counts())
+print(mtcars.sort_values(&quot;groups&quot;)[[&quot;mpg&quot;, &quot;qsec&quot;, &quot;groups&quot;]])
+
+# the same clusters straight from scipy – cut the tree into 3 clusters (numbered from 1)
+Z = shc.linkage(X, method=&quot;average&quot;)
+mtcars[&quot;groups2&quot;] = shc.fcluster(Z, t=3, criterion=&quot;maxclust&quot;)</code></pre></div>
+
+<h4>Association rules (apriori) – “who buys A also buys B”</h4>
+<div class="code-block"><pre class="code-snippet"><code>transactions = [[&quot;bread&quot;, &quot;butter&quot;, &quot;milk&quot;], [&quot;bread&quot;, &quot;eggs&quot;], [&quot;milk&quot;, &quot;eggs&quot;, &quot;butter&quot;]]
+
+# list of baskets → True/False table
+te = TransactionEncoder()
+basket = pd.DataFrame(te.fit(transactions).transform(transactions), columns=te.columns_)
+# or already in 0/1 format: basket = pd.read_csv(&quot;Market_Basket_OneHot.csv&quot;)
+
+freq = apriori(basket, min_support=0.2, use_colnames=True)             # frequent itemsets
+freq[&quot;length&quot;] = freq[&quot;itemsets&quot;].apply(len)                           # number of items in the set
+
+rules = association_rules(freq, metric=&quot;confidence&quot;, min_threshold=0.5)
+rules[&quot;antecedents&quot;] = rules[&quot;antecedents&quot;].apply(lambda s: &quot;, &quot;.join(s))   # frozenset → text
+rules[&quot;consequents&quot;] = rules[&quot;consequents&quot;].apply(lambda s: &quot;, &quot;.join(s))
+rules = rules.sort_values([&quot;lift&quot;, &quot;confidence&quot;], ascending=False)
+print(rules[[&quot;antecedents&quot;, &quot;consequents&quot;, &quot;support&quot;, &quot;confidence&quot;, &quot;lift&quot;]])
+
+# rules containing a specific item on the left side
+rules[rules[&quot;antecedents&quot;].str.contains(&quot;bread&quot;)]</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Type of <code>y</code></th>
+<th>Inputs</th>
+<th>Normalize?</th>
+<th>Main parameter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LinearRegression</code></td>
+<td>number</td>
+<td>numeric (text via <code>get_dummies</code>)</td>
+<td>not needed</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>DecisionTreeClassifier</code></td>
+<td>category</td>
+<td>numeric, text via <code>get_dummies</code></td>
+<td>not needed</td>
+<td><code>max_depth</code></td>
+</tr>
+<tr>
+<td><code>GaussianNB</code> / <code>CategoricalNB</code></td>
+<td>category</td>
+<td>numeric / categories as 0, 1, 2…</td>
+<td>not needed</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>KNeighborsClassifier</code></td>
+<td>category</td>
+<td>numeric</td>
+<td><strong>yes</strong></td>
+<td><code>n_neighbors</code></td>
+</tr>
+<tr>
+<td><code>KMeans</code></td>
+<td>none</td>
+<td>numeric</td>
+<td><strong>yes</strong></td>
+<td><code>n_clusters</code></td>
+</tr>
+<tr>
+<td><code>AgglomerativeClustering</code></td>
+<td>none</td>
+<td>numeric</td>
+<td><strong>yes</strong></td>
+<td><code>n_clusters</code>, <code>linkage</code></td>
+</tr>
+<tr>
+<td><code>apriori</code></td>
+<td>none</td>
+<td>True/False (0/1) table</td>
+<td>–</td>
+<td><code>min_support</code>, <code>min_threshold</code></td>
+</tr>
+</tbody>
+</table>
 
 <h3>Regression – evaluation</h3>
 <p>The target is a <strong>number</strong>, so we measure how far the predictions are from the actual values.</p>
@@ -858,6 +1294,200 @@ rules = rules[rules[&quot;lift&quot;] &gt; 1].sort_values(&quot;lift&quot;, asce
 print(rules[[&quot;antecedents&quot;, &quot;consequents&quot;, &quot;support&quot;, &quot;confidence&quot;, &quot;lift&quot;]])</code></pre></div>
 <p><code>support</code> = how often the items occur together, <code>confidence</code> = P(consequent | antecedent), <code>lift</code> &gt; 1 = positive dependence, = 1 independence, &lt; 1 negative dependence.</p>
 
+<h3>Graphical evaluation</h3>
+<p>Every chart ends with <code>plt.title()</code>, axis labels and <code>plt.show()</code>. Variable names are the same as in <em>How to use each model</em>.</p>
+
+<h4>Linear regression</h4>
+<div class="code-block"><pre class="code-snippet"><code># 1. one input – data points and the regression line
+plt.scatter(X_test, y_test, color=&quot;green&quot;, label=&quot;test data&quot;)
+plt.plot(X_test, y_pred, color=&quot;orange&quot;, label=&quot;regression line&quot;)
+plt.xlabel(&quot;YearsExperience&quot;)
+plt.ylabel(&quot;Salary&quot;)
+plt.legend()
+plt.show()
+
+# 2. any number of inputs – actual vs. predicted
+plt.scatter(y_test, y_pred)
+plt.plot([y_test.min(), y_test.max()], [y_test.min(), y_test.max()], &quot;r--&quot;)   # ideal line
+plt.xlabel(&quot;actual&quot;)
+plt.ylabel(&quot;predicted&quot;)
+plt.title(&quot;Actual vs. predicted&quot;)
+plt.show()
+
+# 3. residuals (errors) – should be randomly scattered around 0
+residuals = y_test - y_pred
+plt.scatter(y_pred, residuals)
+plt.axhline(0, color=&quot;r&quot;, linestyle=&quot;--&quot;)
+plt.xlabel(&quot;predicted&quot;)
+plt.ylabel(&quot;error (actual − predicted)&quot;)
+plt.show()</code></pre></div>
+
+<h4>Classification (decision tree, naive Bayes, k-NN)</h4>
+<div class="code-block"><pre class="code-snippet"><code># 1. confusion matrix
+ConfusionMatrixDisplay.from_predictions(y_test, y_pred, cmap=&quot;Blues&quot;)
+plt.title(&quot;Confusion matrix&quot;)
+plt.show()
+# or with seaborn
+sns.heatmap(pd.crosstab(y_test, y_pred, rownames=[&quot;actual&quot;], colnames=[&quot;predicted&quot;]),
+            annot=True, fmt=&quot;d&quot;, cmap=&quot;Blues&quot;)
+plt.show()
+
+# 2. decision tree
+plt.figure(figsize=(16, 8))
+plot_tree(tree, feature_names=list(X.columns), class_names=[str(c) for c in tree.classes_], filled=True)
+plt.show()
+
+# 3. importance of inputs (decision tree)
+pd.Series(tree.feature_importances_, index=X.columns).sort_values().plot(kind=&quot;barh&quot;)
+plt.title(&quot;Feature importance&quot;)
+plt.show()
+
+# 4. k-NN – accuracy depending on k
+plt.plot(range(1, 21), scores, marker=&quot;o&quot;)
+plt.xlabel(&quot;k (n_neighbors)&quot;)
+plt.ylabel(&quot;accuracy&quot;)
+plt.xticks(range(1, 21))
+plt.show()
+
+# 5. comparison of models (table results from &quot;Comparing several models&quot;)
+pd.DataFrame(results).set_index(&quot;model&quot;).plot(kind=&quot;bar&quot;, rot=0)
+plt.ylim(0, 1)
+plt.ylabel(&quot;score&quot;)
+plt.title(&quot;Comparison of models&quot;)
+plt.show()</code></pre></div>
+
+<h4>k-means</h4>
+<div class="code-block"><pre class="code-snippet"><code># 1. points colored by cluster + centers (2 chosen columns; centers[:, i] = column i of X)
+plt.scatter(X[&quot;sepal_length&quot;], X[&quot;sepal_width&quot;], c=labels, s=50, alpha=0.5)
+plt.scatter(centers[:, 0], centers[:, 1], c=&quot;red&quot;, marker=&quot;x&quot;, s=150)
+plt.xlabel(&quot;sepal_length&quot;)
+plt.ylabel(&quot;sepal_width&quot;)
+plt.title(&quot;K-means – clusters&quot;)
+plt.show()
+
+# 2. all pairs of columns at once
+sns.pairplot(iris, hue=&quot;cluster&quot;, vars=list(X.columns))
+plt.show()
+
+# 3. elbow method – choose k where the curve bends
+inertia = [KMeans(n_clusters=k, random_state=42, n_init=10).fit(X).inertia_ for k in range(1, 10)]
+plt.plot(range(1, 10), inertia, marker=&quot;o&quot;)
+plt.xlabel(&quot;k&quot;)
+plt.ylabel(&quot;inertia&quot;)
+plt.title(&quot;Elbow method&quot;)
+plt.show()
+
+# 4. silhouette by k (k from 2) – choose the highest
+sil = [silhouette_score(X, KMeans(n_clusters=k, random_state=42, n_init=10).fit_predict(X)) for k in range(2, 10)]
+plt.plot(range(2, 10), sil, marker=&quot;o&quot;)
+plt.xlabel(&quot;k&quot;)
+plt.ylabel(&quot;silhouette&quot;)
+plt.show()
+
+# 5. clusters vs. actual classes
+sns.heatmap(pd.crosstab(species, labels), annot=True, fmt=&quot;d&quot;, cmap=&quot;Blues&quot;)
+plt.xlabel(&quot;cluster&quot;)
+plt.show()</code></pre></div>
+
+<h4>Hierarchical clustering</h4>
+<div class="code-block"><pre class="code-snippet"><code># 1. dendrogram – the horizontal line &quot;cuts&quot; the tree; the number of vertical lines it crosses = number of clusters
+plt.figure(figsize=(14, 6))
+shc.dendrogram(shc.linkage(X, method=&quot;average&quot;), labels=list(X.index), color_threshold=6)
+plt.axhline(y=6, c=&quot;k&quot;, linestyle=&quot;--&quot;)
+plt.ylabel(&quot;distance&quot;)
+plt.title(&quot;Dendrogram&quot;)
+plt.show()
+
+# 2. points colored by cluster
+plt.scatter(X[&quot;mpg&quot;], X[&quot;qsec&quot;], c=hc.labels_, s=50)
+plt.xlabel(&quot;mpg&quot;)
+plt.ylabel(&quot;qsec&quot;)
+plt.show()</code></pre></div>
+
+<h4>Association rules</h4>
+<div class="code-block"><pre class="code-snippet"><code># 1. most frequent items
+basket.sum().sort_values(ascending=False).head(10).plot(kind=&quot;bar&quot;)
+plt.ylabel(&quot;number of transactions&quot;)
+plt.show()
+
+# 2. support vs. confidence, color = lift – the best rules are top right and yellow
+plt.scatter(rules[&quot;support&quot;], rules[&quot;confidence&quot;], c=rules[&quot;lift&quot;], cmap=&quot;viridis&quot;, s=60)
+plt.colorbar(label=&quot;lift&quot;)
+plt.xlabel(&quot;support&quot;)
+plt.ylabel(&quot;confidence&quot;)
+plt.title(&quot;Association rules&quot;)
+plt.show()
+
+# 3. heatmap of confidence (antecedents and consequents already as text, see above)
+heat = rules.pivot_table(index=&quot;antecedents&quot;, columns=&quot;consequents&quot;, values=&quot;confidence&quot;)
+plt.figure(figsize=(12, 8))
+sns.heatmap(heat, annot=True, fmt=&quot;.2f&quot;, cmap=&quot;YlGnBu&quot;, linewidths=0.5)
+plt.show()
+
+# 4. top 10 rules by lift
+top = rules.nlargest(10, &quot;lift&quot;)
+plt.barh(top[&quot;antecedents&quot;] + &quot; → &quot; + top[&quot;consequents&quot;], top[&quot;lift&quot;])
+plt.xlabel(&quot;lift&quot;)
+plt.gca().invert_yaxis()
+plt.show()</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Chart</th>
+<th>Good result</th>
+<th>Bad result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>actual vs. predicted</td>
+<td>points close to the red diagonal</td>
+<td>points far from it, or a horizontal “cloud”</td>
+</tr>
+<tr>
+<td>residuals</td>
+<td>random cloud around 0</td>
+<td>a pattern (curve, funnel) – the relationship is not linear</td>
+</tr>
+<tr>
+<td>confusion matrix</td>
+<td>large numbers on the diagonal</td>
+<td>large numbers outside the diagonal – those classes get confused</td>
+</tr>
+<tr>
+<td>accuracy by k (k-NN)</td>
+<td>choose k at the peak where the curve is stable</td>
+<td>k = 1 often overfits, a very large k underfits</td>
+</tr>
+<tr>
+<td>scatter plot of clusters</td>
+<td>compact, separated groups; centers in the middle of them</td>
+<td>clusters overlap (but the chart shows only 2 of the columns)</td>
+</tr>
+<tr>
+<td>elbow</td>
+<td>a clear bend – that k</td>
+<td>a smooth curve – use silhouette instead</td>
+</tr>
+<tr>
+<td>dendrogram</td>
+<td>long vertical lines before a merge = clearly separated clusters → cut there</td>
+<td>everything merges at similar heights</td>
+</tr>
+<tr>
+<td>crosstab clusters × classes</td>
+<td>each row has one large number</td>
+<td>a class split evenly across several clusters</td>
+</tr>
+<tr>
+<td>support × confidence</td>
+<td>rules at the top right with a high lift</td>
+<td>lift ≤ 1 – the rule says nothing</td>
+</tr>
+</tbody>
+</table>
+
 <div class="admonition">
 <p class="admonition-title">Common mistakes</p>
 <ul>
@@ -866,6 +1496,10 @@ print(rules[[&quot;antecedents&quot;, &quot;consequents&quot;, &quot;support&quo
 <li>Argument order: <code>metric(y_test, y_pred)</code>.</li>
 <li>Regression → <code>LinearRegression</code> + MAE/MSE/RMSE/R²; classification → <code>...Classifier</code> + accuracy/precision/recall/F1. Accuracy on a regression (or RMSE on categories) makes no sense.</li>
 <li>For the same results on each run, set <code>random_state</code> in both <code>train_test_split</code> and the model.</li>
+<li>Clustering: remove the class column (e.g. <code>species</code>) from <code>X</code> before <code>fit</code> – otherwise the model “cheats”. Use it only in <code>pd.crosstab</code>.</li>
+<li>Clustering and k-NN: normalize first, otherwise the column with the largest values decides everything.</li>
+<li>Cluster numbers (0, 1, 2) are just names – cluster 0 does not have to match the first class.</li>
+<li><code>apriori</code> needs a True/False (0/1) table, not a list of baskets or text.</li>
 </ul>
 </div>
 
