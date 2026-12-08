@@ -1,9 +1,9 @@
 <!-- ===== Overview: basic pandas functions ===== -->
 <section id="overview-basic-pandas-functions" class="sekcia" hidden>
 
-<p class="subory">Downloads: <a href="cvicenia/prehlad_funkcii.ipynb" download><code>prehlad_funkcii.ipynb</code></a> (notebook with all examples), <a href="cvicenia/winequality-red.csv" download><code>winequality-red.csv</code></a> (data for the test)</p>
+<p class="subory">Downloads: <a href="cvicenia/prehlad_funkcii.ipynb" download><code>prehlad_funkcii.ipynb</code></a> (notebook with all examples)</p>
 
-<p>Only the functions that were used in the solutions of exercises 3, 6, 7 and 8 and that are needed for the test. At the end there is a complete solution of the test (wine) with outputs.</p>
+<p>Only the functions that were used in the solutions of exercises 3, 6, 7 and 8 and that are needed for the test.</p>
 
 <div class="code-block">
 <pre class="code-in"><code>import pandas as pd
@@ -482,11 +482,15 @@ dtype: datetime64[ns]</code></pre>
 </tr>
 <tr>
 <td><code>minmax_scale(x, feature_range=(-1, 1))</code></td>
-<td>the same via sklearn</td>
+<td>the same via sklearn (<code>from sklearn.preprocessing import minmax_scale</code>)</td>
 </tr>
 <tr>
-<td><code>(x - x.mean()) / x.std()</code>, <code>scale(x)</code></td>
-<td>standardization (mean 0, deviation 1)</td>
+<td><code>X[cols] = StandardScaler().fit_transform(X[cols])</code></td>
+<td>standardization (mean 0, deviation 1) – library <strong>scikit-learn</strong>: <code>from sklearn.preprocessing import StandardScaler</code></td>
+</tr>
+<tr>
+<td><code>scale(x)</code></td>
+<td>the same as a single function – <code>from sklearn.preprocessing import scale</code></td>
 </tr>
 <tr>
 <td><code>pd.get_dummies(X)</code></td>
@@ -863,241 +867,6 @@ print(rules[[&quot;antecedents&quot;, &quot;consequents&quot;, &quot;support&quo
 <li>Regression → <code>LinearRegression</code> + MAE/MSE/RMSE/R²; classification → <code>...Classifier</code> + accuracy/precision/recall/F1. Accuracy on a regression (or RMSE on categories) makes no sense.</li>
 <li>For the same results on each run, set <code>random_state</code> in both <code>train_test_split</code> and the model.</li>
 </ul>
-</div>
-
-<hr />
-<h2>Test: wine – solution</h2>
-<p>Dataset <code>winequality-red.csv</code>, target attribute <code>quality</code> (grade 0–10). The test variants differ only in the split ratio, the type of discretization / normalization and the model.</p>
-<table>
-<thead>
-<tr>
-<th>In the assignment</th>
-<th>Column</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>acids</td>
-<td><code>fixed acidity</code>, <code>volatile acidity</code>, <code>citric acid</code></td>
-</tr>
-<tr>
-<td>amount of SO₂</td>
-<td><code>free sulfur dioxide</code>, <code>total sulfur dioxide</code></td>
-</tr>
-<tr>
-<td>residual sugar, salts, density</td>
-<td><code>residual sugar</code>, <code>chlorides</code>, <code>density</code></td>
-</tr>
-<tr>
-<td>sulphates, alcohol</td>
-<td><code>sulphates</code>, <code>alcohol</code></td>
-</tr>
-</tbody>
-</table>
-<p><strong>1. Loading</strong> – the separator is <code>;</code>, <code>quality</code> is a grade → category.</p>
-
-<div class="code-block">
-<pre class="code-in"><code>wine = pd.read_csv(&quot;winequality-red.csv&quot;, sep=&quot;;&quot;)
-wine[&quot;quality&quot;] = wine[&quot;quality&quot;].astype(&quot;category&quot;)
-wine.info()</code></pre>
-<pre class="code-out stream"><code>&lt;class &#x27;pandas.core.frame.DataFrame&#x27;&gt;
-RangeIndex: 1599 entries, 0 to 1598
-Data columns (total 12 columns):
- #   Column                Non-Null Count  Dtype
----  ------                --------------  -----
- 0   fixed acidity         1599 non-null   float64
- 1   volatile acidity      1599 non-null   float64
- 2   citric acid           1599 non-null   float64
- 3   residual sugar        1599 non-null   float64
- 4   chlorides             1599 non-null   float64
- 5   free sulfur dioxide   1599 non-null   float64
- 6   total sulfur dioxide  1599 non-null   float64
- 7   density               1599 non-null   float64
- 8   pH                    1599 non-null   float64
- 9   sulphates             1599 non-null   float64
- 10  alcohol               1599 non-null   float64
- 11  quality               1599 non-null   category
-dtypes: category(1), float64(11)
-memory usage: 139.3 KB</code></pre>
-</div>
-
-<p><strong>2. Bar chart of quality and boxplot of pH</strong> (outliers are shown as circles).</p>
-
-<div class="code-block">
-<pre class="code-in"><code>wine[&quot;quality&quot;].value_counts().sort_index().plot(kind=&quot;bar&quot;)
-plt.title(&quot;Count of quality grades&quot;)
-plt.show()
-
-plt.boxplot(wine[&quot;pH&quot;])
-plt.title(&quot;pH&quot;)
-plt.show()</code></pre>
-<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-1.png" alt="chart 1">
-<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-2.png" alt="chart 2">
-</div>
-
-<p><strong>3.–4. Copy, target attribute to a number and normalization</strong> (<code>quality_scaled</code> to <code>&lt;-1, 1&gt;</code>).</p>
-
-<div class="code-block">
-<pre class="code-in"><code>wine1 = wine.copy()
-wine1[&quot;quality&quot;] = wine1[&quot;quality&quot;].astype(int)
-q = wine1[&quot;quality&quot;]
-wine1[&quot;quality_01&quot;] = (q - q.min()) / (q.max() - q.min())               # &lt;0, 1&gt;
-wine1[&quot;quality_scaled&quot;] = 2 * (q - q.min()) / (q.max() - q.min()) - 1   # &lt;-1, 1&gt;
-wine1[[&quot;quality&quot;, &quot;quality_01&quot;, &quot;quality_scaled&quot;]].drop_duplicates().sort_values(&quot;quality&quot;)</code></pre>
-<pre class="code-out"><code>     quality  quality_01  quality_scaled
-459        3         0.0            -1.0
-18         4         0.2            -0.6
-0          5         0.4            -0.2
-3          6         0.6             0.2
-7          7         0.8             0.6
-267        8         1.0             1.0</code></pre>
-</div>
-
-<p><strong>5. Correlogram and the most correlated attributes</strong> – by absolute value, without the attribute itself.</p>
-
-<div class="code-block">
-<pre class="code-in"><code>cols = [&quot;fixed acidity&quot;, &quot;volatile acidity&quot;, &quot;citric acid&quot;,
-        &quot;free sulfur dioxide&quot;, &quot;total sulfur dioxide&quot;, &quot;pH&quot;]
-corr = wine1[cols].corr()
-sns.heatmap(corr, annot=True, fmt=&quot;.2f&quot;, cmap=&quot;coolwarm&quot;, vmin=-1, vmax=1)
-plt.show()
-
-top = corr[&quot;citric acid&quot;].drop(&quot;citric acid&quot;).abs().sort_values(ascending=False)
-selected = [&quot;citric acid&quot;] + list(top.index[:2])
-print(selected)</code></pre>
-<pre class="code-out stream"><code>[&#x27;citric acid&#x27;, &#x27;fixed acidity&#x27;, &#x27;volatile acidity&#x27;]</code></pre>
-<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-3.png" alt="chart 3">
-</div>
-
-<p><strong>6.–8. Linear regression (90:10) and MAE, MSE, RMSE</strong></p>
-
-<div class="code-block">
-<pre class="code-in"><code>from sklearn.model_selection import train_test_split
-from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_absolute_error, mean_squared_error
-
-X_train, X_test, y_train, y_test = train_test_split(wine1[selected], wine1[&quot;quality_scaled&quot;],
-                                                    test_size=0.1, random_state=1)
-model = LinearRegression()
-model.fit(X_train, y_train)
-y_pred = model.predict(X_test)
-
-mse = mean_squared_error(y_test, y_pred)
-print(&quot;MAE: &quot;, round(mean_absolute_error(y_test, y_pred), 4))
-print(&quot;MSE: &quot;, round(mse, 4))
-print(&quot;RMSE:&quot;, round(np.sqrt(mse), 4))</code></pre>
-<pre class="code-out stream"><code>MAE:  0.1952
-MSE:  0.0585
-RMSE: 0.2418</code></pre>
-</div>
-
-<p><strong>9.–10. Discretization into 3 categories</strong> – <code>cut</code> = equal-width, <code>qcut</code> = equal-frequency. The category has to be converted back to a number first.</p>
-
-<div class="code-block">
-<pre class="code-in"><code>wine2 = wine.copy()
-quality = wine2[&quot;quality&quot;].astype(int)
-wine2[&quot;cat&quot;] = pd.cut(quality, bins=3, labels=[&quot;bad&quot;, &quot;medium&quot;, &quot;great&quot;])       # equal-width
-wine2[&quot;cat_q&quot;] = pd.qcut(quality, q=3, labels=[&quot;bad&quot;, &quot;medium&quot;, &quot;great&quot;])      # equal-frequency
-print(wine2[&quot;cat&quot;].value_counts(sort=False))
-print(wine2[&quot;cat_q&quot;].value_counts(sort=False))</code></pre>
-<pre class="code-out stream"><code>cat
-bad         63
-medium    1319
-great      217
-Name: count, dtype: int64
-cat_q
-bad       744
-medium    638
-great     217
-Name: count, dtype: int64</code></pre>
-</div>
-
-<p><strong>11.–13. Decision tree (80:20) with depth 3 and plotting it</strong></p>
-
-<div class="code-block">
-<pre class="code-in"><code>from sklearn.tree import DecisionTreeClassifier, plot_tree
-
-X = wine2[[&quot;alcohol&quot;, &quot;pH&quot;, &quot;sulphates&quot;, &quot;residual sugar&quot;]]
-X_train, X_test, y_train, y_test = train_test_split(X, wine2[&quot;cat&quot;], test_size=0.2, random_state=1)
-tree = DecisionTreeClassifier(max_depth=3, random_state=1)
-tree.fit(X_train, y_train)
-y_pred = tree.predict(X_test)
-
-plt.figure(figsize=(18, 8))
-plot_tree(tree, feature_names=list(X.columns), class_names=list(tree.classes_), filled=True, fontsize=9)
-plt.show()</code></pre>
-<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-4.png" alt="chart 4">
-</div>
-
-<p><strong>14. Evaluation – accuracy, precision, recall, F1, confusion matrix</strong> (with 3 classes <code>average="macro"</code>).</p>
-
-<div class="code-block">
-<pre class="code-in"><code>from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
-
-print(&quot;accuracy: &quot;, round(accuracy_score(y_test, y_pred), 3))
-print(&quot;precision:&quot;, round(precision_score(y_test, y_pred, average=&quot;macro&quot;, zero_division=0), 3))
-print(&quot;recall:   &quot;, round(recall_score(y_test, y_pred, average=&quot;macro&quot;, zero_division=0), 3))
-print(&quot;F1:       &quot;, round(f1_score(y_test, y_pred, average=&quot;macro&quot;, zero_division=0), 3))
-print(pd.crosstab(y_test, y_pred, rownames=[&quot;actual&quot;], colnames=[&quot;predicted&quot;]))</code></pre>
-<pre class="code-out stream"><code>accuracy:  0.847
-precision: 0.428
-recall:    0.394
-F1:        0.4
-predicted  great  medium
-actual
-bad            0      14
-medium        10     264
-great          7      25</code></pre>
-</div>
-
-<p><strong>Variant: standardization + k-NN (80:20)</strong> – salts = <code>chlorides</code>.</p>
-
-<div class="code-block">
-<pre class="code-in"><code>from sklearn.neighbors import KNeighborsClassifier
-
-wine1 = wine.copy()
-wine1[&quot;quality_cat&quot;] = pd.cut(wine1[&quot;quality&quot;].astype(int), bins=3, labels=[&quot;poor&quot;, &quot;good&quot;, &quot;great&quot;])
-cols = [&quot;alcohol&quot;, &quot;sulphates&quot;, &quot;density&quot;, &quot;chlorides&quot;]
-wine1[cols] = (wine1[cols] - wine1[cols].mean()) / wine1[cols].std()
-
-X_train, X_test, y_train, y_test = train_test_split(wine1[cols], wine1[&quot;quality_cat&quot;], test_size=0.2, random_state=1)
-knn = KNeighborsClassifier(n_neighbors=5)
-knn.fit(X_train, y_train)
-y_pred = knn.predict(X_test)
-print(&quot;accuracy:&quot;, round(accuracy_score(y_test, y_pred), 3))
-print(pd.crosstab(y_test, y_pred, rownames=[&quot;actual&quot;], colnames=[&quot;predicted&quot;]))</code></pre>
-<pre class="code-out stream"><code>accuracy: 0.828
-predicted  good  great  poor
-actual
-poor         14      0     0
-good        254     19     1
-great        21     11     0</code></pre>
-</div>
-
-<p><strong>Variant: k-means (k=3)</strong> – the 3 attributes most correlated with <code>free sulfur dioxide</code>, normalization to <code>&lt;-1, 1&gt;</code>, chart of density and residual sugar. Centers in the original units = cluster means via <code>groupby</code>.</p>
-
-<div class="code-block">
-<pre class="code-in"><code>from sklearn.cluster import KMeans
-
-wine2 = wine.copy()
-corr = wine2.drop(columns=&quot;quality&quot;).corr()
-top3 = corr[&quot;free sulfur dioxide&quot;].drop(&quot;free sulfur dioxide&quot;).abs().sort_values(ascending=False).head(3)
-cols = [&quot;free sulfur dioxide&quot;] + list(top3.index)
-print(cols)
-
-X = 2 * (wine2[cols] - wine2[cols].min()) / (wine2[cols].max() - wine2[cols].min()) - 1
-kmeans = KMeans(n_clusters=3, random_state=1, n_init=10)
-wine2[&quot;cluster&quot;] = kmeans.fit(X).labels_
-
-centers = wine2.groupby(&quot;cluster&quot;)[[&quot;density&quot;, &quot;residual sugar&quot;]].mean()
-plt.scatter(wine2[&quot;density&quot;], wine2[&quot;residual sugar&quot;], c=wine2[&quot;cluster&quot;], s=10, alpha=0.6)
-plt.scatter(centers[&quot;density&quot;], centers[&quot;residual sugar&quot;], c=&quot;red&quot;, marker=&quot;X&quot;, s=200, label=&quot;centers&quot;)
-plt.xlabel(&quot;density&quot;)
-plt.ylabel(&quot;residual sugar&quot;)
-plt.legend()
-plt.show()</code></pre>
-<pre class="code-out stream"><code>[&#x27;free sulfur dioxide&#x27;, &#x27;total sulfur dioxide&#x27;, &#x27;residual sugar&#x27;, &#x27;fixed acidity&#x27;]</code></pre>
-<img class="code-img" src="sekcie/img/prehlad-zakladne-funkcie-pandas-5.png" alt="chart 5">
 </div>
 
 </section>
