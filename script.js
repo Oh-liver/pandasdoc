@@ -29,17 +29,16 @@ const sections = [
     "Sparse data structures",
     "Frequently Asked Questions (FAQ)",
     "Cookbook",
-    // School exercises (sekcie/exercise-*.html, source: the cvicenia/ folder)
-    "Exercise 3: ETL in data warehouses",
-    "Exercise 6: Data understanding and preparation",
-    "Exercise 7: Predictive DM methods",
-    "Exercise 8: Descriptive DM methods",
-    "Overview: basic pandas functions",
-    "Exam templates: typical tasks"
+    // School exercises (source: the cvicenia/ folder)
+    "ETL in data warehouses",
+    "Data understanding and preparation",
+    "Predictive DM methods",
+    "Descriptive DM methods",
+    "Overview: basic pandas functions"
 ];
 
 // "IO tools (text, CSV, HDF5, …)" -> "io-tools-text-csv-hdf5"
-// "Exercise 6: Data preparation" -> "exercise-6-data-preparation" (diacritics are removed)
+// "Data preparation: overview" -> "data-preparation-overview" (diacritics are removed)
 const slug = text => text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
