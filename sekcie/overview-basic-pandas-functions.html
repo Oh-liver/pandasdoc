@@ -624,8 +624,147 @@ dtype: datetime64[ns]</code></pre>
 <li><strong>Evaluate</strong> – always <code>metric(y_test, y_pred)</code>: actual values first, predicted second.</li>
 </ol>
 
-<h3>Short examples – unsupervised learning and naive Bayes</h3>
-<p>k-means, hierarchical clustering and association rules have <strong>no target <code>y</code></strong>, no <code>train_test_split</code> and no <code>predict</code> on a test set – the model looks for structure in all the data. Each example uses a small table with 3 attributes.</p>
+<h3>Short examples – all models</h3>
+<p>Each example uses a small table with 3 attributes. Because the tables are tiny, the supervised models (linear regression, decision tree, k-NN, naive Bayes) are trained on all rows and then predict new records – on real data use <code>train_test_split</code> as in the steps above.</p>
+
+<h4>Linear regression (supervised – predicts a number)</h4>
+<p>3 inputs (<code>area</code>, <code>rooms</code>, <code>age</code>) → <code>price</code> of a flat in thousands.</p>
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression
+
+df = pd.DataFrame({
+    &quot;area&quot;:  [50, 60, 70, 80, 90, 100, 110, 120],
+    &quot;rooms&quot;: [2, 2, 3, 3, 3, 4, 4, 5],
+    &quot;age&quot;:   [30, 10, 25, 5, 20, 15, 2, 10],
+    &quot;price&quot;: [110, 150, 160, 205, 200, 240, 285, 300],
+})
+X = df[[&quot;area&quot;, &quot;rooms&quot;, &quot;age&quot;]]
+y = df[&quot;price&quot;]
+
+lr = LinearRegression()
+lr.fit(X, y)
+print(round(lr.intercept_, 2))
+print(pd.Series(lr.coef_, index=X.columns).round(2))
+print(round(lr.score(X, y), 3))   # R²
+
+new = pd.DataFrame({&quot;area&quot;: [75, 105], &quot;rooms&quot;: [3, 4], &quot;age&quot;: [8, 25]})
+print(lr.predict(new).round(1))</code></pre>
+<pre class="code-out stream"><code>33.2
+area      1.68
+rooms    15.82
+age      -1.47
+dtype: float64
+0.997
+[195.2 236.5]</code></pre>
+</div>
+<p>price ≈ 33.2 + 1.68·area + 15.82·rooms − 1.47·age: every extra m² adds 1.68, every year of age takes 1.47 away. R² = 0.997 → the model explains almost all of the variability.</p>
+<p>Chart – actual vs. predicted; the closer to the red diagonal, the better.</p>
+<div class="code-block">
+<pre class="code-in"><code>df[&quot;predicted&quot;] = lr.predict(X)
+plt.scatter(df[&quot;price&quot;], df[&quot;predicted&quot;], s=80)
+plt.plot([100, 300], [100, 300], &quot;r--&quot;)
+plt.xlabel(&quot;actual price&quot;)
+plt.ylabel(&quot;predicted price&quot;)
+plt.title(&quot;Linear regression – actual vs. predicted&quot;)
+plt.show()</code></pre>
+</div>
+
+<h4>Decision tree (supervised – predicts a category)</h4>
+<p>3 inputs (<code>age</code>, <code>income</code>, <code>kids</code>) → will the customer buy the product (<code>buys</code>)?</p>
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.tree import DecisionTreeClassifier, export_text, plot_tree
+
+df = pd.DataFrame({
+    &quot;age&quot;:    [22, 25, 47, 52, 46, 56, 23, 30, 60, 35],
+    &quot;income&quot;: [20, 25, 60, 70, 65, 80, 18, 45, 30, 55],
+    &quot;kids&quot;:   [0, 0, 2, 1, 3, 2, 0, 1, 2, 4],
+    &quot;buys&quot;:   [&quot;no&quot;, &quot;no&quot;, &quot;yes&quot;, &quot;yes&quot;, &quot;no&quot;, &quot;yes&quot;, &quot;no&quot;, &quot;yes&quot;, &quot;no&quot;, &quot;no&quot;],
+})
+X = df[[&quot;age&quot;, &quot;income&quot;, &quot;kids&quot;]]
+y = df[&quot;buys&quot;]
+
+tree = DecisionTreeClassifier(max_depth=2, random_state=1)
+tree.fit(X, y)
+print(export_text(tree, feature_names=list(X.columns)))
+print(pd.Series(tree.feature_importances_, index=X.columns).round(3))
+
+new = pd.DataFrame({&quot;age&quot;: [40, 28, 50], &quot;income&quot;: [50, 22, 75], &quot;kids&quot;: [1, 0, 3]})
+print(tree.predict(new))</code></pre>
+<pre class="code-out stream"><code>|--- income &lt;= 37.50
+|   |--- class: no
+|--- income &gt;  37.50
+|   |--- kids &lt;= 2.50
+|   |   |--- class: yes
+|   |--- kids &gt;  2.50
+|   |   |--- class: no
+
+age       0.000
+income    0.444
+kids      0.556
+dtype: float64
+['yes' 'no' 'no']</code></pre>
+</div>
+<p>Rule: low income → <code>no</code>; higher income and at most 2 kids → <code>yes</code>; 3 or more kids → <code>no</code>. <code>age</code> is not used at all (importance 0). New customer 3 has a high income but 3 kids → <code>no</code>.</p>
+<p>Chart – the tree itself; each box shows the condition, number of records (<code>samples</code>) and counts per class (<code>value</code>).</p>
+<div class="code-block">
+<pre class="code-in"><code>plt.figure(figsize=(10, 6))
+plot_tree(tree, feature_names=list(X.columns), class_names=list(tree.classes_), filled=True)
+plt.title(&quot;Decision tree&quot;)
+plt.show()</code></pre>
+</div>
+
+<h4>k-NN (supervised – predicts a category from neighbors)</h4>
+<p>3 inputs (<code>height</code>, <code>weight</code>, <code>shoe</code>) → T-shirt <code>size</code>. Normalize first – k-NN works with distances.</p>
+<div class="code-block">
+<pre class="code-in"><code>import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import StandardScaler
+from sklearn.neighbors import KNeighborsClassifier
+
+df = pd.DataFrame({
+    &quot;height&quot;: [150, 155, 160, 158, 175, 180, 178, 185, 165, 170],
+    &quot;weight&quot;: [45, 50, 55, 52, 75, 85, 80, 90, 60, 68],
+    &quot;shoe&quot;:   [36, 37, 38, 37, 43, 45, 44, 46, 39, 42],
+    &quot;size&quot;:   [&quot;S&quot;, &quot;S&quot;, &quot;S&quot;, &quot;S&quot;, &quot;L&quot;, &quot;L&quot;, &quot;L&quot;, &quot;L&quot;, &quot;S&quot;, &quot;L&quot;],
+})
+X = df[[&quot;height&quot;, &quot;weight&quot;, &quot;shoe&quot;]]
+y = df[&quot;size&quot;]
+
+scaler = StandardScaler().fit(X)
+knn = KNeighborsClassifier(n_neighbors=3)
+knn.fit(scaler.transform(X), y)
+
+new = pd.DataFrame({&quot;height&quot;: [168, 172], &quot;weight&quot;: [62, 74], &quot;shoe&quot;: [40, 43]})
+new_s = scaler.transform(new)          # new records with the same scaler!
+print(knn.predict(new_s))
+print(knn.classes_)
+print(knn.predict_proba(new_s).round(3))
+dist, idx = knn.kneighbors(new_s)      # which rows are the 3 nearest neighbors
+print(idx)</code></pre>
+<pre class="code-out stream"><code>['S' 'L']
+['L' 'S']
+[[0.333 0.667]
+ [1.    0.   ]]
+[[8 9 2]
+ [4 9 6]]</code></pre>
+</div>
+<p>Person 1: neighbors are rows 8 (S), 9 (L), 2 (S) → 2 of 3 say S → <code>S</code> (0.667). Person 2: rows 4, 9, 6 are all L → <code>L</code> (1.0).</p>
+<p>Chart – training records colored by class, new records as X (2 of the 3 attributes).</p>
+<div class="code-block">
+<pre class="code-in"><code>colors = df[&quot;size&quot;].map({&quot;S&quot;: &quot;blue&quot;, &quot;L&quot;: &quot;orange&quot;})
+plt.scatter(df[&quot;height&quot;], df[&quot;weight&quot;], c=colors, s=80)
+plt.scatter(new[&quot;height&quot;], new[&quot;weight&quot;], c=&quot;black&quot;, marker=&quot;x&quot;, s=150)
+plt.xlabel(&quot;height&quot;)
+plt.ylabel(&quot;weight&quot;)
+plt.title(&quot;k-NN: blue = S, orange = L, X = new records&quot;)
+plt.show()</code></pre>
+</div>
+
+<p>k-means, hierarchical clustering and association rules have <strong>no target <code>y</code></strong>, no <code>train_test_split</code> and no <code>predict</code> on a test set – the model looks for structure in all the data.</p>
 
 <h4>k-means</h4>
 <p>Normalize first (<code>scale</code>), otherwise <code>height</code> would outweigh <code>age</code>. Clusters are assigned to the original table.</p>
